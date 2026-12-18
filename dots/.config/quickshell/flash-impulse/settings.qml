@@ -376,6 +376,15 @@ ApplicationWindow {
         },
 
         {
+            id: "diagnostics",
+            name: Translation.tr("Diagnostics"),
+            icon: "monitor_heart",
+            category: Translation.tr("About"),
+            description: Translation.tr("Session health, automatic profiles and recovery"),
+            keywords: "crash GPU Hyprland Qt Polkit battery games monitors shortcuts recovery диагностика вылеты батарея экраны",
+            component: "modules/settings/pages/Diagnostics.qml"
+        },
+        {
             id: "advanced",
             name: Translation.tr("Advanced"),
             icon: "construction",

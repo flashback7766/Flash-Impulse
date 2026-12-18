@@ -395,10 +395,12 @@ Singleton {
                 }
             }
 
-            // Game mode: what gets stripped down while a game is running. Every
-            // one of these is a live `hyprctl keyword`, undone by a reload — the
-            // one exception is performanceMode, which persists on purpose and is
-            // why GameMode keeps a restore record; see that service.
+            property JsonObject desktop: JsonObject {
+                property bool batteryEffects: true
+                property bool steamGames: true
+                property bool autoDisplays: true
+            }
+            // Automatic modes only override the current compositor session.
             property JsonObject gameMode: JsonObject {
                 property bool followGamemoded: true // React to Feral GameMode starting a game
                 property bool performanceMode: true // Also switch on the low-end profile

@@ -5,6 +5,8 @@ import qs.modules.common
 import qs.modules.common.functions
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
+import qs
 import QtQuick
 
 /**
@@ -36,7 +38,82 @@ Singleton {
     // Called from shell.qml purely to construct this singleton, which is what
     // registers the IPC handler below. Lazy construction would mean the target
     // only exists once something happened to read a property here.
-    function ensureLoaded(): void {}
+    property bool owner: false
+    property bool preview: false
+    property string lastKey: ""
+    property string lastResult: ""
+    readonly property bool busy: confirmPending || reloadWhenSaved || preview || previewProc.running
+    function ensureLoaded(): void {
+        root.owner = true;
+        hotplug.restart();
+    }
+
+    // A hotplug preview never touches monitors.lua. A failed preview, shutdown,
+    // or missed confirmation cannot persist an unusable mode at next login.
+    function profile(action) {
+        if (root.busy || profiles.running || !root.owner || GlobalStates.screenLocked) return "busy";
+        profiles.action = action;
+        profiles.exec(["python3", Quickshell.shellPath("scripts/desktop/desktop.py"),
+            action, root.primaryFrom(monitorsFile.text())]);
+        return "ok";
+    }
+    Process {
+        id: profiles
+        property string action
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const result = JSON.parse(text);
+                    root.lastResult = result.error ?? result.names;
+                    if (result.error || root.busy || GlobalStates.screenLocked) return;
+                    const changed = root.lastKey !== result.key;
+                    root.lastKey = result.key;
+                    if (profiles.action !== "auto" || !changed || !result.profile || result.matches ||
+                        !Config.options.desktop.autoDisplays) return;
+                    const layout = result.profile;
+                    const lines = layout.monitors.map(m => root.buildLine(m));
+                    if (layout.primary) lines.push(root.buildPrimaryLine(layout.primary));
+                    root.preview = true;
+                    previewProc.exec(["hyprctl", "eval", lines.join(";")]);
+                } catch (e) { console.warn("[DisplayManager]", e.message); }
+            }
+        }
+    }
+    Process {
+        id: previewProc
+        onExited: code => {
+            if (!root.preview) return;
+            if (code !== 0 || GlobalStates.screenLocked) root.revertNow();
+            else root.startConfirm();
+        }
+    }
+    Timer {
+        id: hotplug
+        interval: 1500
+        onTriggered: {
+            if (!root.owner || !Config.ready || GlobalStates.screenLocked) return;
+            if (root.profile("auto") === "busy") hotplug.restart();
+        }
+    }
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            if (root.owner && ["monitoradded", "monitoraddedv2", "monitorremoved", "monitorremovedv2"].includes(event.name))
+                hotplug.restart();
+        }
+    }
+    Connections {
+        target: Config
+        function onReadyChanged() { if (root.owner) hotplug.restart() }
+    }
+    Connections {
+        target: GlobalStates
+        function onScreenLockedChanged() {
+            if (!root.owner) return;
+            if (GlobalStates.screenLocked && root.confirmPending) root.revertNow();
+            if (!GlobalStates.screenLocked) hotplug.restart();
+        }
+    }
 
     // One line per known output, keyed by name — existing entries for a
     // monitor that's unplugged right now are carried through untouched, so
@@ -120,6 +197,23 @@ Singleton {
     // Displays page was showing (connected monitors only — parseOutputLines is
     // what preserves the rest).
     function applyMonitors(edited, primary) {
+        if (root.busy || GlobalStates.screenLocked) throw new Error("Display change in progress");
+        if (!edited.some(m => !m.disabled && !m.mirror)) throw new Error("No usable display");
+        const validName = /^[a-z0-9_.:-]+$/i;
+        const validMode = /^[0-9]+x[0-9]+(@[0-9.]+(Hz)?)?$/i;
+        if (primary && !validName.test(primary)) throw new Error("Invalid primary");
+        for (const m of edited) {
+            if (!validName.test(m.output)) throw new Error("Invalid output");
+            if (m.disabled) continue;
+            if (m.mirror && !validName.test(m.mirror)) throw new Error("Invalid mirror");
+            if (m.cm && !/^[a-z0-9_-]+$/i.test(m.cm)) throw new Error("Invalid color mode");
+            if (!validMode.test(m.modeStr)) throw new Error("Invalid resolution");
+            if (![m.x, m.y, m.transform, m.vrr, m.bitdepth].every(Number.isInteger))
+                throw new Error("Invalid monitor data");
+            if (!m.scaleAuto && (!Number.isFinite(m.scale) || m.scale <= 0))
+                throw new Error("Invalid scale");
+        }
+        monitorsFile.reload();
         // A blocking read, and an abort if it comes back empty while the file
         // is non-empty on disk. The first version read through an async
         // FileView that had not finished loading yet, got "" for the existing
@@ -185,15 +279,22 @@ Singleton {
     }
 
     function confirmKeep() {
+        if (!root.confirmPending) return;
+        root.preview = false;
         confirmTimer.stop();
         root.confirmPending = false;
+        if (Config.options.desktop.autoDisplays) root.profile("save");
     }
 
     function revertNow() {
+        if (!root.confirmPending && !root.preview) return;
         confirmTimer.stop();
         root.confirmPending = false;
-        if (root.previousConf.length === 0)
+        if (root.preview) {
+            root.preview = false;
+            Quickshell.execDetached(["hyprctl", "reload"]);
             return;
+        }
         root.reloadWhenSaved = true;
         root.confirmAfterReload = false;
         monitorsFile.setText(root.previousConf);
@@ -274,6 +375,12 @@ Singleton {
         // page can seed its control without parsing monitors.lua itself.
         function primary(): string {
             return root.primaryFrom(monitorsFile.text());
+        }
+
+        function profile(action: string): string {
+            if (!["save", "forget", "auto"].includes(action)) return "unknown action";
+            if (action === "auto") root.lastKey = "";
+            return root.profile(action);
         }
 
         function keep(): string {

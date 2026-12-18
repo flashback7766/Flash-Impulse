@@ -8,7 +8,7 @@ _prefix='flash-impulse'
 _pkgname=quickshell
 pkgname="$_prefix-$_pkgname-git"
 pkgver=0.1.0.r1
-pkgrel=11
+pkgrel=12
 pkgdesc="$_pkgname-git pinned commit and extra deps for $_prefix"
 arch=(x86_64 aarch64)
 # Renamed from illogical-impulse-*. `replaces` is what makes pacman swap the old
@@ -21,6 +21,7 @@ url='https://git.outfoxxed.me/quickshell/quickshell'
 options=(!strip)
 license=('LGPL-3.0-only')
 depends=(
+  'ninja'
   'cpptrace'
   'jemalloc'
   'mesa'
@@ -52,7 +53,6 @@ makedepends=(
   'cli11'
   'cmake'
   'git'
-  'ninja'
   'qt6-shadertools'
   'spirv-tools'
   'vulkan-headers'

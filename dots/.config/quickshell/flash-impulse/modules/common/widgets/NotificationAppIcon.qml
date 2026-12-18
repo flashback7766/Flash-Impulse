@@ -1,4 +1,5 @@
 import qs.modules.common
+import qs.services
 import qs.modules.common.functions
 import Qt5Compat.GraphicalEffects
 import QtQuick
@@ -13,6 +14,8 @@ MaterialShape { // App icon
     property var urgency: NotificationUrgency.Normal
     property bool isUrgent: urgency === NotificationUrgency.Critical
     property var image: ""
+    property string failedSource: ""
+    readonly property bool hasImage: !!image && image !== failedSource
     property real materialIconScale: 0.57
     property real appIconScale: 0.8
     property real smallAppIconScale: 0.49
@@ -30,7 +33,7 @@ MaterialShape { // App icon
     color: isUrgent ? Appearance.colors.colPrimaryContainer : Appearance.colors.colSecondaryContainer
     Loader {
         id: materialSymbolLoader
-        active: root.appIcon == "" && root.image == ""
+        active: root.appIcon == "" && !root.hasImage
         anchors.fill: parent
         sourceComponent: MaterialSymbol {
             text: {
@@ -48,7 +51,7 @@ MaterialShape { // App icon
     }
     Loader {
         id: appIconLoader
-        active: root.image == "" && root.appIcon != ""
+        active: !root.hasImage && root.appIcon != ""
         anchors.centerIn: parent
         sourceComponent: IconImage {
             id: appIconImage
@@ -59,7 +62,7 @@ MaterialShape { // App icon
     }
     Loader {
         id: notifImageLoader
-        active: root.image != ""
+        active: root.hasImage
         anchors.fill: parent
         sourceComponent: Item {
             anchors.fill: parent
@@ -69,6 +72,18 @@ MaterialShape { // App icon
                 readonly property int size: parent.width
 
                 source: root.image
+                onStatusChanged: {
+                    if (status === Image.Error) root.failedSource = root.image;
+                    if (status === Image.Ready) saveThumbnail.restart();
+                }
+                Timer {
+                    id: saveThumbnail
+                    interval: 160
+                    onTriggered: {
+                        if (notifImage.status === Image.Ready)
+                            Notifications.cacheIcon(notifImage.source.toString(), notifImage);
+                    }
+                }
                 fillMode: Image.PreserveAspectCrop
                 cache: false
                 antialiasing: true

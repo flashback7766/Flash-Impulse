@@ -73,7 +73,7 @@ cmd_update() {
     # mtime — a commit that touches no configs (a script, a doc) must not
     # rewrite the live tree and wake every watcher in the shell for nothing.
     local changed
-    changed=$(rsync -a --checksum --itemize-changes \
+    changed=$(rsync -a --checksum --itemize-changes --exclude=/hypr/custom/ --exclude=/hypr/monitors.lua \
         "$REPO/dots/.config/" "$LIVE_CONFIG/" | grep -c '^>f' || true)
 
     if [ "$changed" -eq 0 ]; then

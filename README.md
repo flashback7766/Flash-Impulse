@@ -204,3 +204,11 @@ suspect) and from brief panel animations — not from the bar sitting there.
   that got merged in.
 
 GPL-3.0, same as upstream. See [LICENSE](LICENSE).
+
+
+### Desktop diagnostics
+
+Open **Settings → Diagnostics** for graphics and Qt checks, shortcut conflicts,
+crash history, display profiles and individual panel recovery. Run
+`./diagnose --desktop` for the local JSON report. See the
+[recovery guide](docs/desktop-recovery.md) for details.

@@ -89,7 +89,7 @@ Scope {
         description: "Toggles right sidebar on press"
 
         onPressed: {
-            // Disabled: let hyprland/ipc handle it to avoid duplicate press toggling
+            GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen;
         }
     }
     GlobalShortcut {

@@ -2,6 +2,7 @@ pragma Singleton
 pragma ComponentBehavior: Bound
 
 import qs.modules.common
+import qs.modules.common.functions
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -19,7 +20,7 @@ Singleton {
     id: root
 
     readonly property string scriptPath:
-        `${Directories.config}/hypr/hyprland/scripts/performance-mode.sh`
+        FileUtils.trimFileProtocol(`${Directories.config}/hypr/hyprland/scripts/performance-mode.sh`)
 
     property bool enabled: false
     property bool busy: false

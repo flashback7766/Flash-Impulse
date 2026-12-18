@@ -4,7 +4,12 @@
 #
 # It should be as independent as possible and should not source other files unless it has to
 #
-# TODO: How to get the Qt version which Quickshell was built against?
+# A local report for the currently running shell. No output file or upload.
+if [[ ${1:-} == --desktop ]]; then
+  set -o pipefail
+  python3 "$(dirname "$0")/dots/.config/quickshell/flash-impulse/scripts/desktop/desktop.py" diagnose | python3 -m json.tool --no-ensure-ascii
+  exit $?
+fi
 
 STY_RED='\e[31m'
 STY_RST='\e[00m'
@@ -59,7 +64,7 @@ _check_quickshell_version() {
   pacman -Q | grep -E 'quickshell|qt6-base'
 }
 _check_PKGBUILD_version() {
-  pacman -Q | grep '^illogical-impulse-'
+  pacman -Q | grep -E '^(flash|illogical)-impulse-'
 }
 
 e "Checking git repo info"

@@ -30,6 +30,8 @@ Singleton {
         property string appName: notification?.appName ?? ""
         property string body: notification?.body ?? ""
         property string image: notification?.image ?? ""
+        property string cachedIcon: ""
+        property bool caching: false
         property string summary: notification?.summary ?? ""
         property double time
         property string urgency: notification?.urgency.toString() ?? "normal"
@@ -42,6 +44,36 @@ Singleton {
         }
     }
 
+    // Provider handles belong to one shell process. Persist only a bounded
+    // thumbnail of the rendered icon, never the original notification payload.
+    readonly property string iconDirectory: Directories.notificationsPath.replace(/[^/]+$/, "icons/")
+    function persistentImage(image) {
+        return image && !image.startsWith("image://qsimage/") ? image : "";
+    }
+    function cacheIcon(source, item) {
+        if (!source.startsWith("image://qsimage/") || !item.Window.window?.visible) return;
+        const notif = root.list.find(n => n.image === source && !n.isTransient);
+        if (!notif || notif.caching || notif.cachedIcon) return;
+        notif.caching = true;
+        if (!item.grabToImage(result => {
+            if (!notif || !root.list.includes(notif)) return;
+            notif.caching = false;
+            if (notif.image !== source) return;
+            const file = root.iconDirectory + Math.floor(notif.time) + "-" + notif.notificationId + ".png";
+            if (result.saveToFile(file)) {
+                notif.cachedIcon = "file://" + file;
+                notifFileView.setText(root.stringifyList(root.list));
+            }
+        }, Qt.size(96, 96))) notif.caching = false;
+    }
+    function removeIcons(items) {
+        const paths = items.map(n => n.cachedIcon || n.image)
+            .filter(img => img?.startsWith("file://" + root.iconDirectory))
+            .map(img => img.slice(7))
+            .filter(path => /^\d+-\d+\.png$/.test(path.slice(root.iconDirectory.length)));
+        if (paths.length) Quickshell.execDetached(["rm", "-f", "--", ...paths]);
+    }
+
     function notifToJSON(notif) {
         return {
             "notificationId": notif.notificationId,
@@ -49,7 +81,7 @@ Singleton {
             "appIcon": notif.appIcon,
             "appName": notif.appName,
             "body": notif.body,
-            "image": notif.image,
+            "image": notif.cachedIcon || root.persistentImage(notif.image),
             "summary": notif.summary,
             "time": notif.time,
             "urgency": notif.urgency,
@@ -97,7 +129,7 @@ Singleton {
     }
 
     function stringifyList(list) {
-        return JSON.stringify(list.map((notif) => notifToJSON(notif)), null, 2);
+        return JSON.stringify(list.filter(n => !n.isTransient).map((notif) => notifToJSON(notif)), null, 2);
     }
     
     onListChanged: {
@@ -201,6 +233,7 @@ Singleton {
         const index = root.list.findIndex((notif) => notif.notificationId === id);
         const notifServerIndex = notifServer.trackedNotifications.values.findIndex((notif) => notif.id + root.idOffset === id);
         if (index !== -1) {
+            root.removeIcons([root.list[index]]);
             root.list.splice(index, 1);
             notifFileView.setText(stringifyList(root.list));
             triggerListChange()
@@ -212,6 +245,7 @@ Singleton {
     }
 
     function discardAllNotifications() {
+        root.removeIcons(root.list);
         root.list = []
         triggerListChange()
         notifFileView.setText(stringifyList(root.list));
@@ -224,7 +258,7 @@ Singleton {
     function cancelTimeout(id) {
         const index = root.list.findIndex((notif) => notif.notificationId === id);
         if (root.list[index] != null)
-            root.list[index].timer.stop();
+            root.list[index].timer?.stop();
     }
 
     function timeoutNotification(id) {
@@ -268,6 +302,7 @@ Singleton {
     }
 
     Component.onCompleted: {
+        Quickshell.execDetached(["mkdir", "-p", "-m", "700", root.iconDirectory]);
         refresh()
     }
 
@@ -276,14 +311,22 @@ Singleton {
         path: Qt.resolvedUrl(filePath)
         onLoaded: {
             const fileContents = notifFileView.text()
-            root.list = JSON.parse(fileContents).map((notif) => {
+            let history;
+            try {
+                history = JSON.parse(fileContents || "[]");
+                if (!Array.isArray(history)) return;
+            } catch (e) {
+                console.warn("[Notifications] Unreadable history");
+                return;
+            }
+            root.list = history.map((notif) => {
                 return notifComponent.createObject(root, {
                     "notificationId": notif.notificationId,
                     "actions": [], // Notification actions are meaningless if they're not tracked by the server or the sender is dead
                     "appIcon": notif.appIcon,
                     "appName": notif.appName,
                     "body": notif.body,
-                    "image": notif.image,
+                    "image": root.persistentImage(notif.image),
                     "summary": notif.summary,
                     "time": notif.time,
                     "urgency": notif.urgency,

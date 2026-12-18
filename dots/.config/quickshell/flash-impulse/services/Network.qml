@@ -21,6 +21,10 @@ Singleton {
     property bool wifiScanning: false
     property bool wifiConnecting: connectProc.running
     property WifiAccessPoint wifiConnectTarget
+    property string pendingSsid: ""
+    function pendingNetwork() {
+        return root.wifiConnectTarget ?? root.wifiNetworks.find(ap => ap.ssid === root.pendingSsid)
+    }
     readonly property list<WifiAccessPoint> wifiNetworks: []
     readonly property WifiAccessPoint active: wifiNetworks.find(n => n.active) ?? null
     readonly property list<var> friendlyWifiNetworks: [...wifiNetworks].sort((a, b) => {
@@ -69,6 +73,8 @@ Singleton {
     }
 
     function connectToWifiNetwork(accessPoint: WifiAccessPoint): void {
+        if (!accessPoint || connectProc.running || changePasswordProc.running) return;
+        root.pendingSsid = accessPoint.ssid;
         accessPoint.askingPassword = false;
         root.wifiConnectTarget = accessPoint;
         // We use this instead of `nmcli connection up SSID` because this also creates a connection profile
@@ -86,6 +92,9 @@ Singleton {
 
     function changePassword(network: WifiAccessPoint, password: string, username = ""): void {
         // TODO: enterprise wifi with username
+        if (!network || connectProc.running || changePasswordProc.running) return;
+        root.pendingSsid = network.ssid;
+        root.wifiConnectTarget = network;
         network.askingPassword = false;
         changePasswordProc.exec({
             "environment": {
@@ -116,12 +125,15 @@ Singleton {
             onRead: line => {
                 // print("err:", line)
                 if (line.includes("Secrets were required")) {
-                    root.wifiConnectTarget.askingPassword = true
+                    const ap = root.pendingNetwork();
+                    if (ap) ap.askingPassword = true;
                 }
             }
         }
         onExited: (exitCode, exitStatus) => {
-            root.wifiConnectTarget.askingPassword = (exitCode !== 0)
+            const ap = root.pendingNetwork();
+            if (ap) ap.askingPassword = (exitCode !== 0);
+            root.pendingSsid = "";
             root.wifiConnectTarget = null
         }
     }
@@ -135,9 +147,15 @@ Singleton {
 
     Process {
         id: changePasswordProc
-        onExited: { // Re-attempt connection after changing password
-            connectProc.running = false
-            connectProc.running = true
+        onExited: code => {
+            const ap = root.pendingNetwork();
+            if (code === 0 && ap) {
+                connectProc.exec(["nmcli", "dev", "wifi", "connect", ap.ssid]);
+            } else {
+                if (ap) ap.askingPassword = true;
+                root.pendingSsid = "";
+                root.wifiConnectTarget = null;
+            }
         }
     }
 
