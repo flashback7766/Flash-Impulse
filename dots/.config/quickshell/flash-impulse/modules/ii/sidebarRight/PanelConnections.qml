@@ -17,7 +17,10 @@ ColumnLayout {
     required property bool compact
     property string expanded: ""
     property var scanningAdapter: null
-    spacing: 8
+    property real entrance: 1
+    property string lastKind: "wifi"
+    spacing: 0
+    onEntranceChanged: if (entrance === 0) expanded = ""
 
     function stopDiscovery() {
         if (scanningAdapter) scanningAdapter.discovering = false
@@ -38,12 +41,15 @@ ColumnLayout {
             }
         }
     }
-    onExpandedChanged: if (expanded !== "bt") stopDiscovery()
+    onExpandedChanged: {
+        if (expanded !== "") lastKind = expanded
+        if (expanded !== "bt") stopDiscovery()
+    }
     Component.onDestruction: stopDiscovery()
     Connections {
         target: GlobalStates
         function onSidebarRightOpenChanged() {
-            if (!GlobalStates.sidebarRightOpen) root.expanded = ""
+            if (!GlobalStates.sidebarRightOpen) root.stopDiscovery()
         }
     }
 
@@ -62,6 +68,8 @@ ColumnLayout {
         color: !model.toggled ? Impulse.surface
             : wifi ? (root.compact ? Impulse.warm : Impulse.warmTint)
             : root.compact ? Impulse.cool : Impulse.coolTint
+        Behavior on color { ColorAnimation { duration: Impulse.ms(200) } }
+        Behavior on radius { ImpulseMove {} }
         enabled: model.available
         opacity: enabled ? 1 : 0.55
 
@@ -70,6 +78,7 @@ ColumnLayout {
             anchors.rightMargin: 8
             spacing: 0
             RippleButton {
+                id: toggle
                 Layout.fillHeight: true
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
@@ -85,7 +94,15 @@ ColumnLayout {
                     anchors.leftMargin: root.compact ? 15 : 13
                     anchors.rightMargin: 4
                     spacing: 10
-                    MaterialSymbol { text: tile.model.icon; color: tile.ink; iconSize: root.compact ? 25 : 21 }
+                    MaterialSymbol {
+                        id: glyph
+                        text: tile.model.icon
+                        color: tile.ink
+                        iconSize: root.compact ? 25 : 21
+                        Behavior on color { ColorAnimation { duration: Impulse.ms(170) } }
+                        transform: ImpulsePop { id: pop; item: glyph; hovered: toggle.hovered; strength: 0.22 }
+                        onTextChanged: pop.play()
+                    }
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 2
@@ -100,6 +117,7 @@ ColumnLayout {
                         ImpulseText {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
+                            roll: true
                             textFormat: Text.PlainText
                             text: !tile.model.available ? Translation.tr("Unavailable")
                                 : tile.wifi && Network.ethernet ? "Ethernet"
@@ -118,7 +136,8 @@ ColumnLayout {
                 colBackground: Qt.alpha("#ffffff", 0.18)
                 colBackgroundHover: Qt.alpha("#ffffff", 0.28)
                 symbolSize: 18
-                symbol: root.expanded === tile.kind ? "expand_less" : "expand_more"
+                symbol: "expand_more"
+                symbolRotation: root.expanded === tile.kind ? 180 : 0
                 hint: tile.wifi ? Translation.tr("Connect to Wi-Fi") : Translation.tr("Bluetooth devices")
                 onClicked: root.reveal(tile.kind)
             }
@@ -130,27 +149,41 @@ ColumnLayout {
         Tile { kind: "wifi"; model: NetworkToggle {} }
         Tile { kind: "bt"; model: BluetoothToggle {} }
     }
-    Rectangle {
-        Layout.fillWidth: true
-        visible: root.expanded !== ""
-        implicitHeight: Math.min(233, Math.max(50, list.item?.contentHeight ?? 0)) + 16
-        color: Impulse.surface
-        radius: 20
-        Loader {
-            id: list
-            anchors.fill: parent
-            anchors.margins: 8
-            active: root.expanded !== ""
-            sourceComponent: root.expanded === "wifi" ? networks : devices
-            ImpulseText {
-                visible: parent.item?.count === 0
-                anchors.centerIn: parent
-                text: root.expanded === "wifi" ? Translation.tr("No networks found") : Translation.tr("No devices found")
+    ImpulseReveal {
+        id: drawer
+        shown: root.expanded !== ""
+        gap: 8
+        Rectangle {
+            width: parent.width
+            implicitHeight: Math.min(233, Math.max(50, list.item?.contentHeight ?? 0)) + 16
+            Behavior on implicitHeight { enabled: drawer.progress === 1; ImpulseMove {} }
+            color: Impulse.surface
+            radius: 20
+            Loader {
+                id: list
+                anchors.fill: parent
+                anchors.margins: 8
+                active: drawer.shown || drawer.progress > 0
+                sourceComponent: root.lastKind === "wifi" ? networks : devices
+                onLoaded: if (drawer.progress > 0) changeList.restart()
+                transform: Translate { id: shift }
+                ParallelAnimation {
+                    id: changeList
+                    ImpulseMove { target: shift; property: "x"; from: root.lastKind === "wifi" ? -16 : 16; to: 0 }
+                    ImpulseMove { target: list; property: "opacity"; from: 0; to: 1 }
+                }
+                ImpulseText {
+                    visible: parent.item?.count === 0
+                    anchors.centerIn: parent
+                    text: root.lastKind === "wifi" ? Translation.tr("No networks found") : Translation.tr("No devices found")
+                }
             }
         }
         Component {
             id: networks
             ListView {
+                add: Transition { ImpulseMove { property: "opacity"; from: 0; to: 1 } }
+                displaced: Transition { ImpulseMove { property: "y" } }
                 clip: true
                 model: ScriptModel { values: Network.friendlyWifiNetworks }
                 delegate: WifiNetworkItem {
@@ -167,6 +200,8 @@ ColumnLayout {
         Component {
             id: devices
             ListView {
+                add: Transition { ImpulseMove { property: "opacity"; from: 0; to: 1 } }
+                displaced: Transition { ImpulseMove { property: "y" } }
                 clip: true
                 model: ScriptModel { values: BluetoothStatus.friendlyDeviceList }
                 delegate: BluetoothDeviceItem {

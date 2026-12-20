@@ -1,9 +1,19 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import qs.services
 
 // The two horizontal layouts share the warm/cool pair in the Flash-Impulse logo.
 Singleton {
+    readonly property bool motion: !(GameMode.active && Config.options.gameMode.disableAnimations)
+    readonly property bool continuous: motion && !GameMode.active && !GameMode.saving
+    function ms(normal) {
+        return motion ? Math.round(normal * (GameMode.saving ? 0.65 : 1)) : 0
+    }
+    function stagger(progress, delay) {
+        return Math.max(0, Math.min(1, (progress - delay) / (1 - delay)))
+    }
+
     readonly property bool dark: Appearance.m3colors.darkmode
     readonly property color base: dark ? "#191b20" : "#f8f6f1"
     readonly property color bar: dark ? "#f91b1d22" : "#faf9f8f4"

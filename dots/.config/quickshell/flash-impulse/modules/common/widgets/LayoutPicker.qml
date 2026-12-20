@@ -19,6 +19,8 @@ ColumnLayout {
     component Choice: RippleButton {
         id: choice
         required property string label
+        transform: ImpulsePop { id: pop; item: choice; hovered: choice.hovered; strength: 0.035; hoverScale: 1.025 }
+        onToggledChanged: if (toggled) pop.play()
         Layout.fillWidth: true
         Layout.preferredWidth: 1
         implicitHeight: 36
@@ -169,14 +171,17 @@ ColumnLayout {
         readonly property var symbols: ({mic: "mic", nightLight: "bedtime", idle: "coffee", game: "gamepad"})
         onVisibleChanged: first = -1
         Repeater {
-            model: Config.panelShortcuts
+            model: Config.panelShortcuts.length
             delegate: Choice {
                 id: slot
                 required property int index
-                required property string modelData
+                readonly property string modelData: Config.panelShortcuts[index]
                 label: modelData
                 toggled: editor.first === index
                 contentItem: MaterialSymbol {
+                    id: slotGlyph
+                    transform: ImpulsePop { id: slotPop; item: slotGlyph; strength: 0.28 }
+                    onTextChanged: slotPop.play()
                     text: editor.symbols[slot.modelData]
                     iconSize: 20
                     horizontalAlignment: Text.AlignHCenter

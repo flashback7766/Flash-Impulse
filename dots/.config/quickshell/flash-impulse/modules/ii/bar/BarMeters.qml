@@ -19,6 +19,8 @@ MouseArea {
         required property real percent
         required property var samples
         required property color tint
+        property real displayed: percent
+        Behavior on displayed { enabled: Impulse.continuous && reading.visible; ImpulseMove { time: 220 } }
         spacing: root.dense ? 3 : 5
         ImpulseText {
             text: reading.label
@@ -31,22 +33,30 @@ MouseArea {
             visible: active
             active: root.graphs && root.visible
             sourceComponent: Canvas {
+                id: chart
                 implicitWidth: 46
                 implicitHeight: 20
                 property var history: reading.samples
                 property color strokeColor: reading.tint
-                onHistoryChanged: requestPaint()
+                property real phase: 1
+                onHistoryChanged: {
+                    if (Impulse.continuous && visible && history.length > 24) advance.restart()
+                    else requestPaint()
+                }
+                ImpulseMove { id: advance; target: chart; property: "phase"; from: 0; to: 1; time: 260 }
+                onPhaseChanged: requestPaint()
                 onStrokeColorChanged: requestPaint()
                 onPaint: {
                     const ctx = getContext("2d")
                     ctx.clearRect(0, 0, width, height)
                     const n = Math.min(history.length, 24)
+                    const offset = phase < 1 && history.length > n ? 1 - phase : 0
                     ctx.beginPath()
-                    for (let j = 0; j < n; ++j) {
+                    for (let j = offset ? -1 : 0; j < n; ++j) {
                         const v = Math.min(1, Math.max(0, history[history.length - n + j]))
-                        const x = j * width / Math.max(1, n - 1)
+                        const x = (j + offset) * width / Math.max(1, n - 1)
                         const y = height - 2 - v * (height - 4)
-                        if (j === 0) ctx.moveTo(x, y)
+                        if (j === (offset ? -1 : 0)) ctx.moveTo(x, y)
                         else ctx.lineTo(x, y)
                     }
                     ctx.strokeStyle = strokeColor
@@ -62,7 +72,7 @@ MouseArea {
             }
         }
         ImpulseText {
-            text: Math.round(reading.percent) + "%"
+            text: Math.round(reading.displayed) + "%"
             // Keep the tray still as utilization crosses a digit boundary.
             Layout.minimumWidth: reading.label === "CPU" && Config.options.bar.resources.cpuPerCoreSum ? (root.dense ? 40 : 46) : (root.dense ? 32 : 37)
             horizontalAlignment: Text.AlignLeft

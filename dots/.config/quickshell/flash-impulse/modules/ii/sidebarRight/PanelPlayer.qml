@@ -11,7 +11,7 @@ import qs.modules.common.widgets
 Rectangle {
     id: root
     readonly property var player: MprisController.activePlayer
-    visible: !!player
+    readonly property bool playing: !!player?.isPlaying
     implicitHeight: 119
     radius: 24
     readonly property color ink: Impulse.dark ? "#f2f0ff" : "#26263c"
@@ -34,6 +34,12 @@ Rectangle {
             Layout.fillWidth: true
             spacing: 5
             ClippingRectangle {
+                id: cover
+                scale: root.playing ? 1 : 0.88
+                rotation: root.playing ? 0 : -5
+                Behavior on rotation { ImpulseMove { time: 350 } }
+                Behavior on scale { ImpulseMove { time: 350; easing.type: Easing.OutBack } }
+                transform: ImpulsePop { id: coverPop; item: cover }
                 Layout.preferredWidth: 62
                 Layout.preferredHeight: 62
                 radius: 14
@@ -42,6 +48,7 @@ Rectangle {
                 Image {
                     anchors.fill: parent
                     source: root.player?.trackArtUrl ?? ""
+                    onStatusChanged: if (status === Image.Ready) coverPop.play()
                     sourceSize: Qt.size(124, 124)
                     asynchronous: true
                     fillMode: Image.PreserveAspectCrop
@@ -52,6 +59,7 @@ Rectangle {
                 Layout.fillWidth: true
                 spacing: 2
                 ImpulseText {
+                    roll: true
                     Layout.fillWidth: true
                     text: StringUtils.cleanMusicTitle(root.player?.trackTitle) || root.player?.identity || ""
                     elide: Text.ElideRight
@@ -61,6 +69,7 @@ Rectangle {
                     color: root.ink
                 }
                 ImpulseText {
+                    roll: true
                     Layout.fillWidth: true
                     opacity: 0.75
                     text: root.player?.trackArtist ?? ""
@@ -85,7 +94,8 @@ Rectangle {
                 symbol: root.player?.isPlaying ? "pause" : "play_arrow"
                 hint: Translation.tr("Play / Pause")
                 toggled: true
-                buttonRadius: 17
+                buttonRadius: root.playing ? 17 : 24
+                Behavior on buttonRadius { ImpulseMove {} }
                 implicitWidth: 48
                 implicitHeight: 48
                 colBackgroundToggled: Impulse.media
@@ -115,7 +125,7 @@ Rectangle {
                 stopIndicatorValues: []
                 highlightColor: root.ink
                 handleColor: root.ink
-                animateWave: GlobalStates.sidebarRightOpen && !!root.player?.isPlaying
+                animateWave: Impulse.continuous && GlobalStates.sidebarRightOpen && root.playing
                 enabled: !!root.player?.canSeek && root.player?.length > 0
                 value: root.player?.length > 0 ? root.player.position / root.player.length : 0
                 trackColor: Qt.alpha(root.ink, 0.25)

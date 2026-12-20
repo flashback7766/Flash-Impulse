@@ -18,12 +18,39 @@ Rectangle {
     readonly property real sideWidth: Math.max(0, (width - center.width) / 2 - inset - 8)
     color: floating ? "transparent" : Impulse.bar
     property bool toolsOpen: false
+    property real toolsProgress: toolsOpen ? 1 : 0
+    Behavior on toolsProgress { ImpulseMove { time: 290; easing.type: Easing.InOutCubic } }
+    readonly property bool showTools: toolsProgress >= 0.5
+    readonly property real toolsOpacity: Math.abs(2 * toolsProgress - 1)
+    Behavior on color { ColorAnimation { duration: Impulse.ms(205) } }
 
     component Section: Rectangle {
         id: section
         default property alias controls: row.data
         property bool central: false
+        property real entrance: 1
+        function enter() {
+            if (Impulse.motion) arrival.restart()
+        }
+        Component.onCompleted: enter()
+        Connections {
+            target: root
+            function onFloatingChanged() { section.enter() }
+        }
+        ImpulseMove {
+            id: arrival
+            target: section
+            property: "entrance"
+            from: 0
+            to: 1
+            time: section.central ? 460 : section.volume ? 395 : 340
+        }
+        opacity: 0.28 + 0.72 * entrance
+        transform: Translate { y: (1 - section.entrance) * (Config.options.bar.bottom ? 19 : -19) }
+        Behavior on color { ColorAnimation { duration: Impulse.ms(210) } }
+        Behavior on implicitWidth { enabled: section.visible; ImpulseMove { time: 230 } }
         property bool volume: true
+        property bool pinRight: false
         property real limit: root.sideWidth
         implicitHeight: root.floating ? 46 : central ? 36 : 44
         implicitWidth: row.implicitWidth > 0 ? Math.min(limit, row.implicitWidth + row.anchors.leftMargin + row.anchors.rightMargin) : 0
@@ -49,7 +76,11 @@ Rectangle {
         }
         RowLayout {
             id: row
-            anchors.fill: parent
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.right: parent.right
+            // The clock stays still while the tray grows out to the left.
+            width: Math.max(section.pinRight ? implicitWidth : 0, parent.width - anchors.leftMargin - anchors.rightMargin)
             anchors.leftMargin: 10
             anchors.rightMargin: section.volume && !section.central && root.floating ? 6 : 10
             spacing: root.narrow ? 5 : 10
@@ -66,6 +97,7 @@ Rectangle {
         anchors.leftMargin: root.inset
         volume: false
         RippleButton {
+            id: launcher
             implicitWidth: 31
             implicitHeight: 31
             buttonRadius: 16
@@ -76,6 +108,8 @@ Rectangle {
             ClippingRectangle {
                 anchors.fill: parent
                 radius: width / 2
+                rotation: GlobalStates.layoutPickerOpen ? 24 : launcher.hovered ? -12 : 0
+                Behavior on rotation { ImpulseMove { time: 345; easing.type: Easing.OutBack } }
                 color: "transparent"
                 Image {
                     anchors.fill: parent
@@ -133,25 +167,42 @@ Rectangle {
     }
     Section {
         id: right
+        pinRight: true
         anchors.right: parent.right
         anchors.rightMargin: root.inset
-        readonly property real room: root.sideWidth - (status.visible ? status.implicitWidth : 0) - (rightClock.visible ? rightClock.implicitWidth : 0) - (rightBell.visible ? rightBell.implicitWidth : 0)
+        // Reserve the actual localized labels and inter-item gaps before showing graphs.
+        readonly property real room: {
+            const gap = root.narrow ? 5 : 10
+            let used = (root.floating ? 16 : 20) + 7 + 1 + gap
+            for (const control of [toolsButton, keyboard, status, clockLine, rightBell, rightClock])
+                if (control.visible) used += control.implicitWidth + gap
+            return root.sideWidth - used - 3
+        }
         BarMeters {
             id: meters
             Layout.leftMargin: 7
-            visible: !root.toolsOpen && root.modules.resources && right.room > 318
-            dense: right.room < 400
-            graphs: root.floating && right.room > 543
+            opacity: root.toolsOpacity
+            transform: Translate { x: root.toolsProgress * 28 }
+            visible: !root.showTools && root.modules.resources && right.room > 220
+            dense: right.room < 268
+            graphs: root.floating && right.room > 425
         }
-        Line { visible: meters.visible }
+        Line { visible: meters.visible; opacity: root.toolsOpacity }
         SysTray {
             id: tray
-            visible: root.modules.tray && hasItems && root.toolsOpen
+            opacity: root.toolsOpacity
+            transform: Translate { x: (root.toolsProgress - 1) * 28 }
+            visible: root.modules.tray && hasItems && root.showTools
             showSeparator: false
             invertSide: Config.options.bar.bottom
         }
-        UtilButtons { visible: root.modules.utilButtons && root.toolsOpen && right.room > 310 }
+        UtilButtons {
+            opacity: root.toolsOpacity
+            transform: Translate { x: (root.toolsProgress - 1) * 28 }
+            visible: root.modules.utilButtons && root.showTools && right.room > 150
+        }
         RippleButton {
+            id: toolsButton
             visible: root.modules.tray && tray.hasItems || root.modules.utilButtons
             implicitWidth: 24
             implicitHeight: 30
@@ -159,14 +210,18 @@ Rectangle {
             onClicked: root.toolsOpen = !root.toolsOpen
             MaterialSymbol {
                 anchors.centerIn: parent
-                text: root.toolsOpen ? "chevron_right" : "more_horiz"
+                rotation: (root.toolsProgress - (root.showTools ? 1 : 0)) * 160
+                scale: 0.65 + 0.35 * root.toolsOpacity
+                text: root.showTools ? "chevron_right" : "more_horiz"
                 color: Impulse.muted
                 iconSize: 19
             }
             StyledToolTip { text: Translation.tr("System tray") }
         }
         ImpulseText {
+            id: keyboard
             visible: root.modules.statusIcons && HyprlandXkb.layoutCodes.length > 1 && root.width > 900
+            roll: true
             text: HyprlandXkb.currentLayoutCode.split(":")[0].toUpperCase().slice(0, 3)
             weight: 670
             Layout.rightMargin: 3
@@ -189,6 +244,10 @@ Rectangle {
                 anchors.centerIn: parent
                 spacing: root.narrow ? 6 : 10
                 component Symbol: MaterialSymbol {
+                    id: symbol
+                    transform: ImpulsePop { id: pop; item: symbol; hovered: status.hovered }
+                    onTextChanged: pop.play()
+                    Behavior on color { ColorAnimation { duration: Impulse.ms(165) } }
                     iconSize: 19
                     color: status.toggled ? Impulse.accent : Impulse.ink
                 }
@@ -215,6 +274,7 @@ Rectangle {
                             color: Battery.isLowAndNotCharging ? Appearance.m3colors.m3error : status.toggled ? Impulse.accent : Impulse.ink
                         }
                         ImpulseText {
+                            roll: true
                             text: Math.round(Battery.percentage * 100) + "%"
                             color: status.toggled ? Impulse.accent : Impulse.ink
                             weight: 640
@@ -222,10 +282,14 @@ Rectangle {
                     }
                     BatteryPopup { hoverTarget: battery }
                 }
-                Symbol { text: status.toggled ? "expand_less" : "expand_more" }
+                Symbol {
+                    text: "expand_more"
+                    rotation: (status.toggled !== Config.options.bar.bottom) ? 180 : 0
+                    Behavior on rotation { ImpulseMove { time: 285 } }
+                }
             }
         }
-        Line { visible: !root.floating && root.width > 950 && (rightBell.visible || rightClock.visible) }
+        Line { id: clockLine; visible: !root.floating && root.width > 950 && (rightBell.visible || rightClock.visible) }
         BarAlertButton { id: rightBell; visible: !root.floating && root.modules.statusIcons && root.width > 900 }
         BarClockReadout { id: rightClock; showDate: root.modules.clockDate && root.width >= 1500; visible: !root.floating && root.modules.clock }
     }

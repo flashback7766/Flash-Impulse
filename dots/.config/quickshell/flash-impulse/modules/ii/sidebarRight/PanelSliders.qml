@@ -44,6 +44,10 @@ ColumnLayout {
                 enabled: level.enabled
                 Accessible.name: level.title
                 value: level.amount
+                // Interpolate external changes only. Dragging always follows the pointer.
+                hoverEnabled: true
+                property real displayed: visualPosition
+                Behavior on displayed { enabled: !slider.pressed && slider.visible; ImpulseMove { time: 195 } }
                 onMoved: level.adjust(value)
                 background: Rectangle {
                     x: 0
@@ -53,22 +57,23 @@ ColumnLayout {
                     radius: height / 2
                     color: Impulse.field
                     Rectangle {
-                        width: slider.visualPosition > 0.985 ? parent.width : Math.max(0, slider.visualPosition * (parent.width - slider.gripWidth) - (root.compact ? 2 : 0))
+                        width: slider.displayed > 0.985 ? parent.width : Math.max(0, slider.displayed * (parent.width - slider.gripWidth) - (root.compact ? 2 : 0))
                         height: parent.height
                         radius: Math.min(width / 2, height / 2)
-                        topRightRadius: slider.visualPosition > 0.985 ? radius : 4
+                        topRightRadius: slider.displayed > 0.985 ? radius : 4
                         bottomRightRadius: topRightRadius
                         color: root.compact ? level.accent : level.thinColor
                     }
                 }
                 handle: Rectangle {
-                    x: Math.round(slider.visualPosition * (slider.width - width))
+                    x: Math.round(slider.displayed * (slider.width - width))
                     y: (slider.height - height) / 2
                     width: slider.gripWidth
-                    height: root.compact ? 49 : 21
+                    height: (root.compact ? 49 : 21) + (slider.pressed ? 6 : slider.hovered ? 3 : 0)
+                    Behavior on height { ImpulseMove { time: 180; easing.type: Easing.OutBack } }
                     radius: 4
                     color: root.compact ? level.accent : level.thinColor
-                    visible: slider.visualPosition > 0.015 && slider.visualPosition < 0.985
+                    visible: slider.displayed > 0.015 && slider.displayed < 0.985
                     Rectangle {
                         anchors.fill: parent
                         anchors.margins: -2
@@ -82,11 +87,11 @@ ColumnLayout {
             PanelAction {
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.left: parent.left
-                anchors.leftMargin: root.compact && slider.visualPosition <= 0.13 && slider.visualPosition > 0.015 ? slider.visualPosition * slider.width + 5 : 0
+                anchors.leftMargin: root.compact && slider.displayed <= 0.13 && slider.displayed > 0.015 ? slider.displayed * slider.width + 5 : 0
                 implicitWidth: root.compact ? 46 : 31
                 symbol: level.icon
                 hint: level.title
-                ink: root.compact && slider.visualPosition > 0.13 ? level.contrast : Impulse.ink
+                ink: root.compact && slider.displayed > 0.13 ? level.contrast : Impulse.ink
                 colBackground: "transparent"
                 colBackgroundHover: Qt.alpha(Impulse.base, 0.18)
                 onClicked: level.toggle()
@@ -95,8 +100,10 @@ ColumnLayout {
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.right: parent.right
                 // At high values put the label just inside the thumb, clear of its outline.
-                anchors.rightMargin: !root.compact ? 0 : slider.visualPosition > 0.81
-                    ? Math.max(8, (1 - slider.visualPosition) * slider.width + 9) : 8
+                anchors.rightMargin: !root.compact ? 0 : slider.displayed > 0.81
+                    ? Math.max(8, (1 - slider.displayed) * slider.width + 9) : 8
+                scale: slider.pressed ? 1.09 : 1
+                Behavior on scale { ImpulseMove { time: 150 } }
                 width: root.compact ? 52 : 43
                 height: 26
                 radius: 10
@@ -104,7 +111,7 @@ ColumnLayout {
                 ImpulseText {
                     anchors.centerIn: parent
                     text: Math.round(level.amount * 100) + "%"
-                    color: root.compact && slider.visualPosition > 0.81 ? level.contrast : Impulse.ink
+                    color: root.compact && slider.displayed > 0.81 ? level.contrast : Impulse.ink
                     font.pixelSize: root.compact ? 14 : 13
                     weight: 640
                 }

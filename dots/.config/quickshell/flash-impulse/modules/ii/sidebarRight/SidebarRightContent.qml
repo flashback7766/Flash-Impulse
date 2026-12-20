@@ -19,6 +19,7 @@ import qs.modules.ii.sidebarRight.wifiNetworks
 
 Item {
     id: root
+    property real entrance: 1
     property int sidebarWidth: Appearance.sizes.sidebarWidth
     readonly property bool modern: ["compact", "full"].includes(Config.options.sidebar.layout)
     readonly property real preferredHeight: {
@@ -74,6 +75,7 @@ Item {
         Component {
             id: dashboard
             ControlPanel {
+                entrance: root.entrance
                 onMixerRequested: sink => {
                     if (sink) root.showAudioOutputDialog = true
                     else root.showAudioInputDialog = true
@@ -138,7 +140,12 @@ Item {
 
     Loader {
         anchors.fill: parent
-        active: GlobalStates.layoutPickerOpen
+        id: pickerLayer
+        property real progress: GlobalStates.layoutPickerOpen ? 1 : 0
+        Behavior on progress { ImpulseMove { time: GlobalStates.layoutPickerOpen ? 305 : 165 } }
+        active: GlobalStates.layoutPickerOpen || progress > 0
+        enabled: GlobalStates.layoutPickerOpen
+        opacity: progress
         sourceComponent: Rectangle {
             color: Appearance.colors.colScrim
             radius: sidebarRightBackground.radius
@@ -149,6 +156,9 @@ Item {
             Rectangle {
                 anchors { top: parent.top; left: parent.left; right: parent.right; margins: 10 }
                 implicitHeight: picker.implicitHeight + 36
+                transformOrigin: Item.TopRight
+                scale: 0.92 + pickerLayer.progress * 0.08
+                transform: Translate { y: (pickerLayer.progress - 1) * 24 }
                 color: Impulse.base
                 border.width: 1
                 border.color: Impulse.line

@@ -10,20 +10,18 @@ import qs.modules.common.widgets
 ColumnLayout {
     id: root
     required property bool compact
+    property real entrance: 1
     property bool expanded: false
+    property real feedHeight: folded ? 73 : compact ? 310 : 160
+    Behavior on feedHeight { enabled: root.entrance > 0; ImpulseMove { time: 320 } }
     readonly property bool folded: compact && !expanded
     readonly property int extra: Math.max(0, Notifications.appNameList.length - 1)
     spacing: 6
     Layout.minimumHeight: implicitHeight
 
-    Connections {
-        target: GlobalStates
-        function onSidebarRightOpenChanged() {
-            if (!GlobalStates.sidebarRightOpen) {
-                root.expanded = false
-                feed.positionViewAtBeginning()
-            }
-        }
+    onEntranceChanged: if (entrance === 0) {
+        expanded = false
+        feed.positionViewAtBeginning()
     }
 
     RowLayout {
@@ -36,12 +34,15 @@ ColumnLayout {
             weight: 670
         }
         Rectangle {
+            id: badge
+            transform: ImpulsePop { id: badgePop; item: badge; strength: 0.25 }
             implicitWidth: Math.max(21, countLabel.implicitWidth + 10)
             implicitHeight: 21
             radius: 11
             color: Impulse.field
             ImpulseText {
                 id: countLabel
+                onTextChanged: badgePop.play()
                 anchors.centerIn: parent
                 text: Notifications.list.length
                 font.pixelSize: 12
@@ -77,12 +78,12 @@ ColumnLayout {
         id: feed
         Layout.fillWidth: true
         Layout.fillHeight: true
-        Layout.minimumHeight: root.folded ? 73 : root.compact ? 310 : 160
+        Layout.minimumHeight: Math.round(root.feedHeight)
         Layout.preferredHeight: Layout.minimumHeight
         clip: true
         spacing: 7
         model: ScriptModel {
-            values: root.folded ? Notifications.appNameList.slice(0, 1) : Notifications.appNameList
+            values: root.folded && root.feedHeight <= 73 ? Notifications.appNameList.slice(0, 1) : Notifications.appNameList
         }
         delegate: NotificationGroup {
             required property int index
@@ -118,7 +119,13 @@ ColumnLayout {
                 font.pixelSize: 13
                 color: Impulse.muted
             }
-            MaterialSymbol { text: root.expanded ? "expand_less" : "expand_more"; iconSize: 17; color: Impulse.muted }
+            MaterialSymbol {
+                text: "expand_more"
+                rotation: root.expanded ? 180 : 0
+                Behavior on rotation { ImpulseMove {} }
+                iconSize: 17
+                color: Impulse.muted
+            }
         }
     }
 }

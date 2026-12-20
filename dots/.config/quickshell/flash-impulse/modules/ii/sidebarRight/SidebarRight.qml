@@ -18,7 +18,18 @@ Scope {
 
     PanelWindow {
         id: panelWindow
-        visible: GlobalStates.sidebarRightOpen
+        property real progress: GlobalStates.sidebarRightOpen ? 1 : 0
+        Behavior on progress {
+            enabled: root.modern && Impulse.motion
+            NumberAnimation {
+                duration: Impulse.ms(GlobalStates.sidebarRightOpen ? 395 : 155)
+                easing.type: GlobalStates.sidebarRightOpen ? Easing.OutQuad : Easing.InQuad
+            }
+        }
+        visible: !GlobalStates.screenLocked && (GlobalStates.sidebarRightOpen || (root.modern && progress > 0))
+        readonly property bool interactive: visible && GlobalStates.sidebarRightOpen
+        // Drop the input region immediately, even while the last frames are painted.
+        mask: Region { width: panelWindow.interactive ? panelWindow.width : 0; height: panelWindow.height }
 
         function hide() {
             GlobalStates.sidebarRightOpen = false;
@@ -39,8 +50,8 @@ Scope {
             bottom: !root.compact || root.fromBottom
         }
 
-        onVisibleChanged: {
-            if (visible) {
+        onInteractiveChanged: {
+            if (interactive) {
                 GlobalFocusGrab.addDismissable(panelWindow);
             } else {
                 GlobalFocusGrab.removeDismissable(panelWindow);
@@ -55,7 +66,15 @@ Scope {
 
         DeferredLoader {
             id: sidebarContentLoader
-            wanted: GlobalStates.sidebarRightOpen
+            wanted: panelWindow.visible
+            enabled: panelWindow.interactive
+            opacity: root.modern ? Math.min(1, panelWindow.progress * 1.6) : 1
+            transformOrigin: root.fromBottom ? Item.BottomRight : Item.TopRight
+            scale: root.compact ? 0.945 + 0.055 * panelWindow.progress : 1
+            transform: Translate {
+                x: root.modern ? (1 - panelWindow.progress) * (root.compact ? 12 : 36) : 0
+                y: root.compact ? (1 - panelWindow.progress) * (root.fromBottom ? 12 : -12) : 0
+            }
             unloadDelay: (Config?.options.sidebar.unloadDelaySeconds ?? 300) * 1000
             anchors {
                 fill: parent
@@ -72,7 +91,10 @@ Scope {
                 }
             }
 
-            sourceComponent: SidebarRightContent { sidebarWidth: panelWindow.width }
+            sourceComponent: SidebarRightContent {
+                sidebarWidth: panelWindow.width
+                entrance: panelWindow.progress
+            }
         }
     }
 

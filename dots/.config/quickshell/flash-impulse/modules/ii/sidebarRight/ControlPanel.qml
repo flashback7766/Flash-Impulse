@@ -15,24 +15,24 @@ ColumnLayout {
         const date = Qt.locale(Translation.languageCode).toString(DateTime.clock.date, "dddd, d MMMM")
         return date.charAt(0).toUpperCase() + date.slice(1)
     }
+    property real entrance: 1
+    onCompactChanged: if (entrance === 1 && Impulse.motion) rearrange.restart()
+    ImpulseMove { id: rearrange; target: root; property: "opacity"; from: 0.4; to: 1; time: 310 }
     property bool agendaOpen: false
     signal mixerRequested(bool sink)
     signal nightLightRequested()
     signal sessionRequested(real x, real y)
     spacing: compact ? 17 : 16
 
-    Connections {
-        target: GlobalStates
-        function onSidebarRightOpenChanged() {
-            if (!GlobalStates.sidebarRightOpen) {
-                root.agendaOpen = false
-                scroller.contentY = 0
-            }
-        }
+    onEntranceChanged: if (entrance === 0) {
+        agendaOpen = false
+        scroller.contentY = 0
     }
     RowLayout {
         Layout.fillWidth: true
         spacing: 7
+        opacity: Impulse.stagger(root.entrance, 0)
+        transform: Translate { y: (1 - Impulse.stagger(root.entrance, 0)) * 9 }
         RippleButton {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
@@ -46,6 +46,7 @@ ColumnLayout {
                 spacing: 1
                 ImpulseText {
                     Layout.fillWidth: true
+                    roll: true
                     text: root.compact ? DateTime.time : root.longDate
                     font.pixelSize: root.compact ? 32 : 20
                     weight: root.compact ? 645 : 680
@@ -55,6 +56,7 @@ ColumnLayout {
                 ImpulseText {
                     Layout.fillWidth: true
                     color: Impulse.muted
+                    roll: true
                     text: root.compact ? root.longDate : Battery.available
                         ? Translation.tr("Battery") + " " + Math.round(Battery.percentage * 100) + "%  ·  " + DateTime.time
                         : Translation.tr("Up %1").arg(DateTime.uptime)
@@ -100,10 +102,14 @@ ColumnLayout {
     component Shortcut: RippleButton {
         id: shortcut
         required property QuickToggleModel actionModel
+        property bool ready: false
+        Component.onCompleted: ready = true
+        onActionModelChanged: if (ready) iconPop.play()
         Layout.fillWidth: true
         Layout.preferredWidth: 1
         Layout.preferredHeight: root.compact ? 69 : 43
         toggled: actionModel.toggled
+        onToggledChanged: iconPop.play()
         enabled: actionModel.available
         onClicked: actionModel.mainAction()
         buttonColor: "transparent"
@@ -118,8 +124,12 @@ ColumnLayout {
             color: shortcut.toggled ? Impulse.warmTint : shortcut.hovered ? Impulse.field : Impulse.surface
             border.width: shortcut.hovered && shortcut.toggled ? 1 : 0
             border.color: Impulse.accent
-            Behavior on radius { NumberAnimation { duration: 150 } }
+            Behavior on radius { ImpulseMove {} }
+            Behavior on color { ColorAnimation { duration: Impulse.ms(165) } }
             MaterialSymbol {
+                id: shortcutIcon
+                transform: ImpulsePop { id: iconPop; item: shortcutIcon; hovered: shortcut.hovered; strength: 0.22 }
+                Behavior on color { ColorAnimation { duration: Impulse.ms(165) } }
                 x: root.compact ? (parent.width - width) / 2 : 13
                 anchors.verticalCenter: parent.verticalCenter
                 iconSize: 21
@@ -132,6 +142,8 @@ ColumnLayout {
                 anchors.right: parent.right
                 anchors.rightMargin: 13
                 anchors.verticalCenter: parent.verticalCenter
+                scale: shortcut.toggled ? 1 : 0.75
+                Behavior on scale { ImpulseMove { easing.type: Easing.OutBack } }
                 width: 7
                 height: 7
                 radius: 4
@@ -168,17 +180,25 @@ ColumnLayout {
             width: scroller.width
             height: Math.max(implicitHeight, scroller.height)
             spacing: 0
-            Loader {
-                Layout.fillWidth: true
-                active: root.agendaOpen
-                visible: active
-                sourceComponent: BottomWidgetGroup {}
+            ImpulseReveal {
+                id: calendar
+                shown: root.agendaOpen
+                Loader {
+                    width: parent.width
+                    active: calendar.shown || calendar.progress > 0
+                    sourceComponent: BottomWidgetGroup {}
+                }
             }
             PanelConnections {
+                opacity: Impulse.stagger(root.entrance, 0.12)
+                transform: Translate { y: (1 - Impulse.stagger(root.entrance, 0.12)) * 15 }
                 Layout.fillWidth: true
                 compact: root.compact
+                entrance: root.entrance
             }
             GridLayout {
+                opacity: Impulse.stagger(root.entrance, 0.23)
+                transform: Translate { y: (1 - Impulse.stagger(root.entrance, 0.23)) * 19 }
                 Layout.fillWidth: true
                 Layout.topMargin: root.compact ? 11 : 9
                 columns: root.compact ? 4 : 2
@@ -189,9 +209,10 @@ ColumnLayout {
                 IdleInhibitorToggle { id: idle }
                 GameModeToggle { id: game }
                 Repeater {
-                    model: Config.panelShortcuts
+                    model: Config.panelShortcuts.length
                     delegate: Shortcut {
-                        required property string modelData
+                        required property int index
+                        readonly property string modelData: Config.panelShortcuts[index]
                         actionModel: ({mic, nightLight, idle, game})[modelData]
                         altAction: modelData === "mic" ? () => root.mixerRequested(false)
                             : modelData === "nightLight" ? () => root.nightLightRequested() : null
@@ -199,18 +220,29 @@ ColumnLayout {
                 }
             }
             PanelSliders {
+                opacity: Impulse.stagger(root.entrance, 0.32)
+                transform: Translate { y: (1 - Impulse.stagger(root.entrance, 0.32)) * 21 }
                 Layout.topMargin: 19
                 Layout.fillWidth: true
                 compact: root.compact
                 onMixerRequested: sink => root.mixerRequested(sink)
                 onNightLightRequested: root.nightLightRequested()
             }
-            PanelPlayer { Layout.fillWidth: true; Layout.topMargin: 18 }
+            ImpulseReveal {
+                shown: !!media.player
+                opacity: Math.min(1, progress * 1.5) * Impulse.stagger(root.entrance, 0.41)
+                transform: Translate { y: (1 - Impulse.stagger(root.entrance, 0.41)) * 24 }
+                gap: 18
+                PanelPlayer { id: media; width: parent.width }
+            }
             PanelNotifications {
+                opacity: Impulse.stagger(root.entrance, 0.5)
+                transform: Translate { y: (1 - Impulse.stagger(root.entrance, 0.5)) * 26 }
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.topMargin: 16
                 compact: root.compact
+                entrance: root.entrance
             }
         }
     }
@@ -222,6 +254,8 @@ ColumnLayout {
     }
     RowLayout {
         visible: !root.compact
+        opacity: Impulse.stagger(root.entrance, 0.54)
+        transform: Translate { y: (1 - Impulse.stagger(root.entrance, 0.54)) * 20 }
         Layout.fillWidth: true
         spacing: 10
         PowerProfilesToggle { id: power }
