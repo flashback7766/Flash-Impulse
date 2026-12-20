@@ -489,7 +489,8 @@ ApplicationWindow {
                 Item { visible: Config.options.windows.centerTitle; Layout.fillWidth: true }
                 ImpulseText {
                     Layout.leftMargin: 10
-                    text: root.currentPage.category || Translation.tr("Settings")
+                    text: root.currentPage.category && root.currentPage.category !== root.currentPage.name
+                        ? root.currentPage.category : Translation.tr("Settings")
                     font.pixelSize: 13
                     color: Impulse.muted
                 }

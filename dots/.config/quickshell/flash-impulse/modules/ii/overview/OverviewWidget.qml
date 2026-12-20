@@ -28,16 +28,18 @@ Item {
     property var windowByAddress: HyprlandData.windowByAddress
     property var windowAddresses: HyprlandData.addresses
     property var monitorData: HyprlandData.monitors.find(m => m.id === root.monitor?.id)
-    property real scale: Config.options.overview.scale
-    property color activeBorderColor: Appearance.colors.colSecondary
-
-    property real workspaceImplicitWidth: (monitorData?.transform % 2 === 1) ?
-        (((monitor?.height ?? 0) - monitorData?.reserved[0] - monitorData?.reserved[2]) * root.scale / (monitor?.scale ?? 1)) :
-        (((monitor?.width ?? 0) - monitorData?.reserved[0] - monitorData?.reserved[2]) * root.scale / (monitor?.scale ?? 1))
-    property real workspaceImplicitHeight: (monitorData?.transform % 2 === 1) ?
-        (((monitor?.width ?? 0) - monitorData?.reserved[1] - monitorData?.reserved[3]) * root.scale / (monitor?.scale ?? 1)) :
-        (((monitor?.height ?? 0) - monitorData?.reserved[1] - monitorData?.reserved[3]) * root.scale / (monitor?.scale ?? 1))
-    property real largeWorkspaceRadius: Appearance.rounding.large
+    // QsScreen has logical dimensions even before hyprctl has replied.
+    // During hotplug, undefined reserved margins used to feed NaN to Grid.
+    readonly property var margins: monitorData?.reserved ?? [0, 0, 0, 0]
+    readonly property real usableWidth: Math.max(1, (screen?.width ?? 1) - margins[0] - margins[2])
+    readonly property real usableHeight: Math.max(1, (screen?.height ?? 1) - margins[1] - margins[3])
+    readonly property real previewScale: Math.max(0.001, Math.min(Config.options.overview.scale,
+        ((usableWidth - 58) / Math.max(1, Config.options.overview.columns) - workspaceSpacing) / usableWidth,
+        ((usableHeight - 145) / Math.max(1, Config.options.overview.rows) - workspaceSpacing) / usableHeight))
+    property color activeBorderColor: Impulse.accent
+    readonly property real workspaceImplicitWidth: Math.max(1, Math.floor(usableWidth * previewScale))
+    readonly property real workspaceImplicitHeight: Math.max(1, Math.floor(usableHeight * previewScale))
+    property real largeWorkspaceRadius: Appearance.rounding.normal
     property real smallWorkspaceRadius: Appearance.rounding.verysmall
 
     property real workspaceNumberMargin: 80
@@ -82,8 +84,10 @@ Item {
 
         implicitWidth: workspaceColumnLayout.implicitWidth + padding * 2
         implicitHeight: workspaceColumnLayout.implicitHeight + padding * 2
-        radius: root.largeWorkspaceRadius + padding
-        color: Appearance.colors.colBackgroundSurfaceContainer
+        radius: Impulse.panelRadius
+        border.width: 1
+        border.color: Impulse.line
+        color: Appearance.colors.colLayer0
 
         Column { // Workspaces
             id: workspaceColumnLayout
@@ -129,11 +133,11 @@ Item {
                                 anchors.centerIn: parent
                                 text: workspace.workspaceValue
                                 font {
-                                    pixelSize: root.workspaceNumberSize * root.scale
+                                    pixelSize: root.workspaceNumberSize * root.previewScale
                                     weight: Font.DemiBold
                                     family: Appearance.font.family.expressive
                                 }
-                                color: ColorUtils.transparentize(Appearance.colors.colOnLayer1, 0.8)
+                                color: workspace.workspaceValue === root.effectiveActiveWorkspaceId ? Impulse.accent : Impulse.muted
                                 horizontalAlignment: Text.AlignHCenter
                                 verticalAlignment: Text.AlignVCenter
                             }
@@ -195,8 +199,8 @@ Item {
                     property var address: `0x${modelData.HyprlandToplevel.address}`
                     toplevel: modelData
                     monitorData: this.monitor
-                    scale: root.scale
-                    widgetMonitor: HyprlandData.monitors.find(m => m.id == root.monitor.id)
+                    scale: root.previewScale
+                    widgetMonitor: root.monitorData
                     windowData: windowByAddress[address]
 
                     property bool atInitPosition: (initX == x && initY == y)
@@ -206,8 +210,8 @@ Item {
                     property int workspaceRowIndex: getWsRow(windowData?.workspace.id)
                     xOffset: (root.workspaceImplicitWidth + workspaceSpacing) * workspaceColIndex
                     yOffset: (root.workspaceImplicitHeight + workspaceSpacing) * workspaceRowIndex
-                    property real xWithinWorkspaceWidget: Math.max((windowData?.at[0] - (monitor?.x ?? 0) - monitorData?.reserved[0]) * root.scale, 0)
-                    property real yWithinWorkspaceWidget: Math.max((windowData?.at[1] - (monitor?.y ?? 0) - monitorData?.reserved[1]) * root.scale, 0)
+                    property real xWithinWorkspaceWidget: Math.max(((windowData?.at?.[0] ?? 0) - (monitor?.x ?? 0) - (monitorData?.reserved?.[0] ?? 0)) * root.previewScale, 0)
+                    property real yWithinWorkspaceWidget: Math.max(((windowData?.at?.[1] ?? 0) - (monitor?.y ?? 0) - (monitorData?.reserved?.[1] ?? 0)) * root.previewScale, 0)
 
                     // Radius
                     property real minRadius: Appearance.rounding.small

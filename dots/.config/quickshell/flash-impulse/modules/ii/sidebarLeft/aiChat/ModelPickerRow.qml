@@ -30,7 +30,7 @@ RippleButton {
     implicitHeight: 52
     buttonRadius: Appearance.rounding.normal
     toggled: root.current
-    colBackground: root.current ? Qt.alpha(Appearance.m3colors.m3primaryContainer, 0.85) : "transparent"
+    colBackground: root.current ? Qt.alpha(Appearance.colors.colPrimaryContainer, 0.85) : "transparent"
     colBackgroundHover: Qt.alpha(Appearance.colors.colLayer2Hover, 0.8)
 
     onClicked: {
@@ -67,7 +67,7 @@ RippleButton {
                 height: 20
                 source: root.model?.icon ?? ""
                 colorize: true
-                color: root.current ? Appearance.m3colors.m3primary : Appearance.m3colors.m3onSurface
+                color: root.current ? Appearance.colors.colPrimary : Appearance.colors.colOnSurface
                 Behavior on color { ColorAnimation { duration: 150 } }
             }
 
@@ -76,7 +76,7 @@ RippleButton {
                 visible: (root.model?.icon ?? "").length === 0
                 text: Ai.guessModelLogo(root.modelId)
                 iconSize: 20
-                color: root.current ? Appearance.m3colors.m3primary : Appearance.colors.colSubtext
+                color: root.current ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
             }
         }
 
@@ -88,7 +88,7 @@ RippleButton {
                 Layout.fillWidth: true
                 font.pixelSize: Appearance.font.pixelSize.small + 2
                 font.weight: Font.DemiBold
-                color: root.current ? Appearance.m3colors.m3onPrimaryContainer : Appearance.m3colors.m3onSurface
+                color: root.current ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnSurface
                 text: root.model?.name ?? root.modelId
                 elide: Text.ElideRight
             }
@@ -97,7 +97,7 @@ RippleButton {
                 Layout.fillWidth: true
                 visible: text.length > 0
                 font.pixelSize: Appearance.font.pixelSize.smaller + 1
-                color: root.current ? Qt.alpha(Appearance.m3colors.m3onPrimaryContainer, 0.75)
+                color: root.current ? Qt.alpha(Appearance.colors.colOnPrimaryContainer, 0.75)
                     : Appearance.colors.colSubtext
                 text: (root.model?.description ?? "").split("\n")[0] ?? ""
                 elide: Text.ElideRight
@@ -111,7 +111,7 @@ RippleButton {
             visible: !root.pendingDelete
             text: root.favourite ? "star" : "star_outline"
             iconSize: 18
-            color: root.favourite ? Appearance.m3colors.m3primary : Appearance.colors.colSubtext
+            color: root.favourite ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
             opacity: root.favourite ? 1 : (root.hovered ? 0.7 : 0.35)
             Behavior on opacity {
                 animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)

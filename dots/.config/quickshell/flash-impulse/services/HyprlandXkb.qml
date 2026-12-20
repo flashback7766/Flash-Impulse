@@ -81,8 +81,14 @@ Singleton {
         stdout: StdioCollector {
             id: devicesCollector
             onStreamFinished: {
-                const parsedOutput = JSON.parse(devicesCollector.text);
-                const hyprlandKeyboard = parsedOutput["keyboards"].find(kb => kb.main === true);
+                const keyboards = HyprlandData.snapshot(devicesCollector.text, false)?.keyboards;
+                if (!Array.isArray(keyboards)) return;
+                const hyprlandKeyboard = keyboards.find(kb => kb.main) ?? keyboards[0];
+                if (!hyprlandKeyboard?.layout) {
+                    root.layoutCodes = [];
+                    root.currentLayoutName = "";
+                    return;
+                }
                 root.layoutCodes = hyprlandKeyboard["layout"].split(",");
                 root.currentLayoutName = hyprlandKeyboard["active_keymap"];
                 // console.log("[HyprlandXkb] Fetched | Layouts (multiple: " + (root.layoutCodes.length > 1) + "): "

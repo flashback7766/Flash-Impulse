@@ -757,7 +757,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         Layout.fillWidth: true
                         font.pixelSize: Appearance.font.pixelSize.smaller + 2
                         font.weight: Font.DemiBold
-                        color: Appearance.m3colors.m3primary
+                        color: Appearance.colors.colPrimary
                         text: Translation.tr("Select Model")
                     }
 
@@ -915,7 +915,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 Layout.topMargin: 2
                 font.pixelSize: Appearance.font.pixelSize.smaller + 2
                 font.weight: Font.DemiBold
-                color: Appearance.m3colors.m3primary
+                color: Appearance.colors.colPrimary
                 text: Translation.tr("Tool Mode")
             }
 
@@ -927,7 +927,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     implicitHeight: 52
                     buttonRadius: Appearance.rounding.normal
                     toggled: Ai.currentTool === modelData
-                    colBackground: toggled ? Qt.alpha(Appearance.m3colors.m3primaryContainer, 0.85) : "transparent"
+                    colBackground: toggled ? Qt.alpha(Appearance.colors.colPrimaryContainer, 0.85) : "transparent"
                     colBackgroundHover: Qt.alpha(Appearance.colors.colLayer2Hover, 0.8)
                     onClicked: {
                         Ai.setTool(modelData);
@@ -940,7 +940,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         Rectangle {
                             width: 34; height: 34; radius: 10
                             color: {
-                                if (modelData === "functions") return Qt.alpha(Appearance.m3colors.m3primary, 0.12);
+                                if (modelData === "functions") return Qt.alpha(Appearance.colors.colPrimary, 0.12);
                                 if (modelData === "search") return Qt.alpha("#34A853", 0.12);
                                 return Qt.alpha(Appearance.colors.colSubtext, 0.08);
                             }
@@ -949,7 +949,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                 text: modelData === "functions" ? "build" : modelData === "search" ? "search" : "block"
                                 iconSize: 18
                                 color: {
-                                    if (modelData === "functions") return Appearance.m3colors.m3primary;
+                                    if (modelData === "functions") return Appearance.colors.colPrimary;
                                     if (modelData === "search") return "#34A853";
                                     return Appearance.colors.colSubtext;
                                 }
@@ -962,7 +962,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                 Layout.maximumWidth: 280
                                 font.pixelSize: Appearance.font.pixelSize.small + 2
                                 font.weight: Font.DemiBold
-                                color: parent.parent.parent.toggled ? Appearance.m3colors.m3onPrimaryContainer : Appearance.m3colors.m3onSurface
+                                color: parent.parent.parent.toggled ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnSurface
                                 opacity: 1.0
                                 text: modelData === "functions" ? Translation.tr("All Tools") : 
                                       modelData === "search" ? Translation.tr("Search Only") : 
@@ -972,7 +972,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                             StyledText {
                                 Layout.fillWidth: true
                                 font.pixelSize: Appearance.font.pixelSize.smaller + 1
-                                color: parent.parent.parent.toggled ? Qt.alpha(Appearance.m3colors.m3onPrimaryContainer, 0.85) : Appearance.colors.colSubtext
+                                color: parent.parent.parent.toggled ? Qt.alpha(Appearance.colors.colOnPrimaryContainer, 0.85) : Appearance.colors.colSubtext
                                 text: (Ai.toolDescriptions[modelData] ?? "").split("\n")[0] ?? ""
                                 elide: Text.ElideRight
                                 opacity: parent.parent.parent.toggled ? 1.0 : 0.8
@@ -980,7 +980,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         }
                         MaterialSymbol {
                             visible: parent.parent.toggled
-                            text: "check_circle"; iconSize: 18; color: Appearance.m3colors.m3primary
+                            text: "check_circle"; iconSize: 18; color: Appearance.colors.colPrimary
                         }
                     }
                 }
@@ -995,7 +995,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     Layout.fillWidth: true; spacing: 0
                     StyledText {
                         font.pixelSize: Appearance.font.pixelSize.small + 2
-                        color: Appearance.m3colors.m3onSurface
+                        color: Appearance.colors.colOnSurface
                         text: Translation.tr("Prompt Caching")
                     }
                     StyledText {
@@ -1007,16 +1007,16 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
 
                 Rectangle {
                     width: 44; height: 24; radius: 12
-                    color: Ai.promptCaching ? Appearance.m3colors.m3primary : Appearance.colors.colLayer1
+                    color: Ai.promptCaching ? Appearance.colors.colPrimary : Appearance.colors.colLayer1
                     border.width: 1
-                    border.color: Ai.promptCaching ? Appearance.m3colors.m3primary : Appearance.colors.colOutlineVariant
+                    border.color: Ai.promptCaching ? Appearance.colors.colPrimary : Appearance.colors.colOutlineVariant
                     Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
 
                     Rectangle {
                         width: 18; height: 18; radius: 9
                         anchors.verticalCenter: parent.verticalCenter
                         x: Ai.promptCaching ? parent.width - width - 3 : 3
-                        color: Ai.promptCaching ? Appearance.m3colors.m3onPrimary : Appearance.colors.colSubtext
+                        color: Ai.promptCaching ? Appearance.colors.colOnPrimary : Appearance.colors.colSubtext
                         Behavior on x { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
                         Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
                     }
@@ -1388,7 +1388,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         spacing: 2
                         StyledText {
                             font.pixelSize: Appearance.font.pixelSize.small + 2
-                            color: Appearance.m3colors.m3onSurface
+                            color: Appearance.colors.colOnSurface
                             horizontalAlignment: Text.AlignHCenter
                             text: modelData.displayName ?? modelData.name
                         }
@@ -1458,7 +1458,9 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
             id: inputWrapper
             property real spacing: 6
             Layout.fillWidth: true
-            radius: 28
+            radius: Impulse.panelRadius
+            border.width: 1
+            border.color: Impulse.line
             color: Appearance.colors.colLayer2
             implicitHeight: Math.max(inputFieldRowLayout.implicitHeight + inputFieldRowLayout.anchors.topMargin + commandButtonsRow.implicitHeight + commandButtonsRow.anchors.bottomMargin + spacing, 50) + (attachedFileIndicator.implicitHeight + spacing + attachedFileIndicator.anchors.topMargin)
             clip: true
@@ -1473,7 +1475,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 // Draw inside the parent to avoid being clipped by parent's bounding box
                 radius: parent.radius
                 color: "transparent"
-                border.color: Appearance.m3colors.m3primary
+                border.color: Appearance.colors.colPrimary
                 border.width: 2
                 opacity: messageInputField.activeFocus ? 1.0 : 0
                 Behavior on opacity {
@@ -1519,7 +1521,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         padding: 16
                         leftPadding: 20
                         rightPadding: 16
-                        color: activeFocus ? Appearance.m3colors.m3onSurface : Appearance.m3colors.m3onSurfaceVariant
+                        color: activeFocus ? Appearance.colors.colOnSurface : Appearance.colors.colOnSurfaceVariant
                         placeholderText: Translation.tr('Message the model... "%1" for commands').arg(root.commandPrefix)
 
                         background: null
@@ -1857,7 +1859,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         anchors.centerIn: parent
                         horizontalAlignment: Text.AlignHCenter
                         iconSize: 22
-                        color: sendButton.enabled ? Appearance.m3colors.m3onPrimary : Appearance.colors.colOnLayer2Disabled
+                        color: sendButton.enabled ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer2Disabled
                         text: sendButton.stops ? "stop" : "arrow_upward"
                         Behavior on text { PropertyAnimation { duration: 0 } }
                     }
@@ -1888,7 +1890,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     visible: !Ai.currentModelHasApiKey
                     implicitHeight: 30
                     implicitWidth: 30
-                    buttonRadius: Appearance.rounding.full
+                    buttonRadius: Appearance.rounding.small
                     colBackground: Appearance.colors.colErrorContainer
                     colBackgroundHover: Appearance.colors.colErrorContainerHover
                     onClicked: chatSettingsPanel.open()
@@ -1909,7 +1911,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     // and a narrow sidebar has no room for a control per number.
                     implicitWidth: settingsRow.implicitWidth + 18
                     implicitHeight: 36
-                    buttonRadius: 18
+                    buttonRadius: Impulse.controlRadius
                     colBackground: Appearance.colors.colLayer2
                     colBackgroundHover: Appearance.colors.colLayer2Hover
                     onClicked: chatSettingsPanel.open()
@@ -1939,7 +1941,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     id: historyButton
                     implicitWidth: 36
                     implicitHeight: 36
-                    buttonRadius: 18
+                    buttonRadius: Impulse.controlRadius
                     colBackground: Appearance.colors.colLayer2
                     colBackgroundHover: Appearance.colors.colLayer2Hover
                     onClicked: chatListPanel.open(false)
@@ -1948,7 +1950,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         anchors.centerIn: parent
                         text: "history"
                         iconSize: Appearance.font.pixelSize.large
-                        color: Appearance.m3colors.m3onSurface
+                        color: Appearance.colors.colOnSurface
                     }
                 }
 
@@ -1960,9 +1962,9 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     implicitWidth: modelPickerRow.implicitWidth + 26
                     // Sized by the Layout above once the row runs out of room.
                     implicitHeight: 36
-                    buttonRadius: 18
-                    colBackground: Qt.alpha(Appearance.m3colors.m3primary, 0.10)
-                    colBackgroundHover: Qt.alpha(Appearance.m3colors.m3primary, 0.18)
+                    buttonRadius: Impulse.controlRadius
+                    colBackground: Qt.alpha(Appearance.colors.colPrimary, 0.10)
+                    colBackgroundHover: Qt.alpha(Appearance.colors.colPrimary, 0.18)
 
                     Behavior on implicitWidth {
                         NumberAnimation { duration: Appearance.animation.elementMoveFast.duration; easing.type: Easing.OutQuint }
@@ -1975,11 +1977,10 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     // overflowed the sidebar and pushed Functions off the edge.
                     Layout.fillWidth: true
                     Layout.maximumWidth: modelPickerRow.implicitWidth + 26
-                    Layout.minimumWidth: 120
+                    Layout.minimumWidth: 72
 
                     contentItem: RowLayout {
                         id: modelPickerRow
-                        anchors.centerIn: parent
                         spacing: 5
                         CustomIcon {
                             visible: Ai.models[Ai.currentModelId]?.icon?.length > 0
@@ -1987,20 +1988,20 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                             height: 14
                             source: Ai.models[Ai.currentModelId]?.icon ?? ""
                             colorize: true
-                            color: Appearance.m3colors.m3primary
+                            color: Appearance.colors.colPrimary
                         }
                         StyledText {
                             Layout.fillWidth: true
                             font.pixelSize: Appearance.font.pixelSize.smaller + 2
                             font.weight: Font.Medium
-                            color: Appearance.m3colors.m3primary
+                            color: Appearance.colors.colPrimary
                             text: Ai.getModel()?.name ?? ""
                             elide: Text.ElideRight
                         }
                         MaterialSymbol {
                             text: modelPickerPopup.isOpen ? "expand_less" : "expand_more"
                             iconSize: 14
-                            color: Appearance.m3colors.m3primary
+                            color: Appearance.colors.colPrimary
                             Behavior on text { PropertyAnimation { duration: 0 } }
                         }
                     }
@@ -2013,9 +2014,10 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 // is and offers the summary, since it is not a control.
                 RippleButton {
                     id: contextGauge
+                    visible: root.width >= 610
                     implicitWidth: contextGaugeRow.implicitWidth + 18
                     implicitHeight: 36
-                    buttonRadius: 18
+                    buttonRadius: Impulse.controlRadius
                     colBackground: Appearance.colors.colLayer2
                     colBackgroundHover: Appearance.colors.colLayer2Hover
                     onClicked: chatSettingsPanel.open()
@@ -2045,7 +2047,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                     const frac = (Ai.tokenCount.total > 0 ? Ai.tokenCount.total : Ai.estimateChatTokens()) / Ai.contextWindowTokens;
                                     if (frac >= 0.9) return Appearance.colors.colError;
                                     if (frac >= 0.75) return Appearance.colors.colSecondary;
-                                    return Appearance.m3colors.m3primary;
+                                    return Appearance.colors.colPrimary;
                                 }
                                 Behavior on width { NumberAnimation { duration: 200 } }
                             }
@@ -2068,7 +2070,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     id: functionsButton
                     implicitWidth: functionsButtonRow.implicitWidth + 22
                     implicitHeight: 36
-                    buttonRadius: 18
+                    buttonRadius: Impulse.controlRadius
                     colBackground: Appearance.colors.colLayer2
                     colBackgroundHover: Appearance.colors.colLayer2Hover
 
@@ -2085,7 +2087,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         MaterialSymbol {
                             text: "service_toolbox"
                             iconSize: Appearance.font.pixelSize.small
-                            color: Appearance.m3colors.m3onSurface
+                            color: Appearance.colors.colOnSurface
                         }
                         StyledText {
                             // Named only when it isn't the default. A sidebar this
@@ -2093,7 +2095,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                             // "Functions" every time; the model's name is worth more.
                             visible: Ai.currentTool !== "functions"
                             font.pixelSize: Appearance.font.pixelSize.smaller + 2
-                            color: Appearance.m3colors.m3onSurface
+                            color: Appearance.colors.colOnSurface
                             text: Ai.currentTool.charAt(0).toUpperCase() + Ai.currentTool.slice(1)
                             elide: Text.ElideRight
                         }

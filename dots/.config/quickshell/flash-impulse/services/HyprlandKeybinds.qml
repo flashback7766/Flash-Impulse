@@ -35,10 +35,12 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    root.keybinds = JSON.parse(text)
+                    const snapshot = HyprlandData.snapshot(text, true);
+                    if (!snapshot) return;
+                    root.keybinds = snapshot
                     var groups = []
                     for (var i = 0; i < root.keybinds.length; i++) {
-                        var bind = root.keybinds[i].description
+                        var bind = root.keybinds[i].description ?? ""
                         var group = bind.substring(0, bind.indexOf(":"))
                         if (!groups.includes(group) && group.length > 0) {
                             groups.push(group)

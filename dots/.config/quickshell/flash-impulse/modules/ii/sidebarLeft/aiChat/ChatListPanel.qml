@@ -160,7 +160,7 @@ print(json.dumps(hits))
         anchors.fill: parent
         // Deliberately not colLayer1: the layer colours are semi-transparent by
         // design, and this one has to hide the conversation behind it.
-        color: Appearance.m3colors.m3surfaceContainerLow
+        color: Appearance.colors.colLayer1Base
         radius: Appearance.rounding.normal
 
         // A short rise on open; the fade does most of the work.
@@ -210,7 +210,7 @@ print(json.dumps(hits))
                     RippleButton {
                         implicitWidth: 34
                         implicitHeight: 34
-                        buttonRadius: Appearance.rounding.full
+                        buttonRadius: Appearance.rounding.small
                         onClicked: {
                             Ai.newChat();
                             root.close();
@@ -227,7 +227,7 @@ print(json.dumps(hits))
                     RippleButton {
                         implicitWidth: 34
                         implicitHeight: 34
-                        buttonRadius: Appearance.rounding.full
+                        buttonRadius: Appearance.rounding.small
                         onClicked: root.close()
                         contentItem: MaterialSymbol {
                             horizontalAlignment: Text.AlignHCenter
@@ -420,7 +420,7 @@ print(json.dumps(hits))
                                         visible: opacity > 0
                                         implicitWidth: 30
                                         implicitHeight: 30
-                                        buttonRadius: Appearance.rounding.full
+                                        buttonRadius: Appearance.rounding.small
                                         onClicked: {
                                             if (deleteButton.armed) {
                                                 Ai.deleteChat(chatRow.entry.id);

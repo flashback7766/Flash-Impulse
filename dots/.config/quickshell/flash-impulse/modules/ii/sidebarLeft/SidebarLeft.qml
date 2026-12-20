@@ -156,7 +156,8 @@ Scope { // Scope
             // finished. Before this the sidebar simply blinked into existence.
             property real reveal: GlobalStates.sidebarLeftOpen ? 1 : 0
             Behavior on reveal {
-                animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+                enabled: Impulse.motion
+                ImpulseMove { time: GlobalStates.sidebarLeftOpen ? 305 : 175 }
             }
             visible: panelWindow.reveal > 0.001
             
@@ -246,7 +247,7 @@ Scope { // Scope
             // place for the whole close animation.
             Translate {
                 id: sidebarRevealTranslate
-                x: (panelWindow.reveal - 1) * 36
+                x: (panelWindow.reveal - 1) * 24
             }
             StyledRectangularShadow {
                 target: sidebarLeftBackground

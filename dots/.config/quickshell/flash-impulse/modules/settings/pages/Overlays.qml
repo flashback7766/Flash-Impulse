@@ -77,7 +77,7 @@ ContentPage {
             }
             RippleButtonWithIcon {
                 id: editorButton
-                buttonRadius: Appearance.rounding.full
+                buttonRadius: Appearance.rounding.small
                 materialIcon: "open_in_new"
                 mainText: Translation.tr("Open editor")
                 onClicked: {

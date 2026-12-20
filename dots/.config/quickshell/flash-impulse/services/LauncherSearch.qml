@@ -13,6 +13,16 @@ Singleton {
     id: root
 
     property string query: ""
+    onQueryChanged: {
+        nonAppResultsTimer.stop();
+        mathProc.running = false;
+        mathResult = "";
+        const prefix = Config.options.search.prefix;
+        if (!query.trim() || [prefix.app, prefix.clipboard, prefix.emojis, prefix.action, prefix.webSearch, prefix.shellCommand]
+            .some(p => p && query.startsWith(p))) return;
+        if ((prefix.math && query.startsWith(prefix.math)) || /[0-9+*/^=()]/.test(query))
+            nonAppResultsTimer.restart();
+    }
 
     function ensurePrefix(prefix) {
         if ([Config.options.search.prefix.action, Config.options.search.prefix.app, Config.options.search.prefix.clipboard, Config.options.search.prefix.emojis, Config.options.search.prefix.math, Config.options.search.prefix.shellCommand, Config.options.search.prefix.webSearch,].some(i => root.query.startsWith(i))) {
@@ -140,21 +150,23 @@ Singleton {
             if (expr.startsWith(Config.options.search.prefix.math)) {
                 expr = expr.slice(Config.options.search.prefix.math.length);
             }
-            mathProc.calculateExpression(expr);
+            if (expr.trim()) mathProc.calculateExpression(expr);
         }
     }
 
     Process {
         id: mathProc
+        property string request
         property list<string> baseCommand: ["qalc", "-t"]
         function calculateExpression(expression) {
             mathProc.running = false;
+            mathProc.request = root.query;
             mathProc.command = baseCommand.concat(expression);
             mathProc.running = true;
         }
         stdout: SplitParser {
             onRead: data => {
-                root.mathResult = data;
+                if (mathProc.request === root.query) root.mathResult = data;
             }
         }
     }
@@ -222,7 +234,6 @@ Singleton {
         }
 
         ////////////////// Init ///////////////////
-        nonAppResultsTimer.restart();
         const mathResultObject = resultComp.createObject(null, {
             name: root.mathResult,
             verb: Translation.tr("Copy"),
@@ -234,7 +245,15 @@ Singleton {
                 Quickshell.clipboardText = root.mathResult;
             }
         });
-        const appResultObjects = AppSearch.fuzzyQuery(StringUtils.cleanPrefix(root.query, Config.options.search.prefix.app)).map(entry => {
+        // Promote only matching applications. An unrelated pin must never
+        // steal Enter from the actual result, a calculation or a command.
+        const matches = AppSearch.fuzzyQuery(StringUtils.cleanPrefix(root.query, Config.options.search.prefix.app));
+        const pins = Config.options.launcher.pinnedApps;
+        const rank = id => {
+            const index = pins.indexOf(id.replace(/\.desktop$/, ""));
+            return index < 0 ? pins.length : index;
+        };
+        const appResultObjects = matches.slice().sort((a, b) => rank(a.id) - rank(b.id)).map(entry => {
             return resultComp.createObject(null, {
                 type: Translation.tr("App"),
                 id: entry.id,
@@ -294,11 +313,11 @@ Singleton {
             iconType: LauncherSearchResult.IconType.Material,
             execute: () => {
                 let query = StringUtils.cleanPrefix(root.query, Config.options.search.prefix.webSearch);
-                let url = Config.options.search.engineBaseUrl + query;
+
                 for (let site of Config.options.search.excludedSites) {
-                    url += ` -site:${site}`;
+                    query += ` -site:${site}`;
                 }
-                Qt.openUrlExternally(url);
+                Qt.openUrlExternally(Config.options.search.engineBaseUrl + encodeURIComponent(query));
             }
         });
         const launcherActionObjects = root.allActions.map(action => {
@@ -325,7 +344,8 @@ Singleton {
         const startsWithShellCommandPrefix = root.query.startsWith(Config.options.search.prefix.shellCommand);
         const startsWithWebSearchPrefix = root.query.startsWith(Config.options.search.prefix.webSearch);
         if (startsWithNumber || startsWithMathPrefix) {
-            result.push(mathResultObject);
+            if (root.mathResult) result.push(mathResultObject);
+            else if (startsWithMathPrefix) return [];
         } else if (startsWithShellCommandPrefix) {
             result.push(commandResultObject);
         } else if (startsWithWebSearchPrefix) {
@@ -342,7 +362,7 @@ Singleton {
         if (Config.options.search.prefix.showDefaultActionsWithoutPrefix) {
             if (!startsWithShellCommandPrefix)
                 result.push(commandResultObject);
-            if (!startsWithNumber && !startsWithMathPrefix)
+            if (root.mathResult && !startsWithNumber && !startsWithMathPrefix)
                 result.push(mathResultObject);
             if (!startsWithWebSearchPrefix)
                 result.push(webSearchResultObject);

@@ -84,19 +84,8 @@ ContentPage {
     ContentSection {
         icon: "g_translate"
         title: Translation.tr("Translator")
-        description: Translation.tr("Used by the translate panel in the right sidebar. Backed by translate-shell.")
+        description: Translation.tr("Screen translation uses Google Cloud Translation.")
 
-        ConfigTextField {
-            buttonIcon: "dns"
-            text: Translation.tr("Engine")
-            placeholder: "auto"
-            fieldWidth: 160
-            value: Config.options.language.translator.engine
-            onEdited: newValue => Config.options.language.translator.engine = newValue
-            StyledToolTip {
-                text: Translation.tr("Run 'trans -list-engines' for what is available. \"auto\" picks Google.")
-            }
-        }
         ConfigTextField {
             buttonIcon: "input"
             text: Translation.tr("Translate from")
@@ -105,7 +94,7 @@ ContentPage {
             value: Config.options.language.translator.sourceLanguage
             onEdited: newValue => Config.options.language.translator.sourceLanguage = newValue
             StyledToolTip {
-                text: Translation.tr("Run 'trans -list-all' for language codes. \"auto\" detects it from the text.")
+                text: Translation.tr("Use a language code such as en or ru. \"auto\" detects it from the text.")
             }
         }
         ConfigTextField {

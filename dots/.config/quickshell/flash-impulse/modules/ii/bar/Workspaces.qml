@@ -21,7 +21,7 @@ ButtonMouseArea {
     }
 
     property bool vertical: Config.options.bar.vertical
-    property bool superPressAndHeld: false // Relevant modifications at bottom of file
+    readonly property bool superPressAndHeld: GlobalStates.workspaceShowNumbers && !GlobalStates.screenLocked
 
     property real workspaceButtonWidth: 26
     property real activeWorkspaceMargin: 2
@@ -109,7 +109,7 @@ ButtonMouseArea {
             id: occupiedIndicatorsBg
             anchors.fill: parent
             contentLayer: StyledRectangle.ContentLayer.Group
-            color: ColorUtils.transparentize(Appearance.m3colors.m3secondaryContainer, 0.4)
+            color: ColorUtils.transparentize(Appearance.colors.colSecondaryContainer, 0.4)
             visible: false
         }
 
@@ -354,32 +354,6 @@ ButtonMouseArea {
         }
     }
 
-    /////////////////// Super key press handling ///////////////////
-    Timer {
-        id: superPressAndHeldTimer
-        interval: (Config?.options.bar.autoHide.showWhenPressingSuper.delay ?? 100)
-        repeat: false
-        onTriggered: {
-            root.superPressAndHeld = true;
-        }
-    }
-    Connections {
-        target: GlobalStates
-        function onSuperDownChanged() {
-            if (!Config?.options.bar.autoHide.showWhenPressingSuper.enable)
-                return;
-            if (GlobalStates.superDown)
-                superPressAndHeldTimer.restart();
-            else {
-                superPressAndHeldTimer.stop();
-                root.superPressAndHeld = false;
-            }
-        }
-        function onSuperReleaseMightTriggerChanged() {
-            superPressAndHeldTimer.stop();
-        }
-    }
-
     component WorkspaceLayout: Box {
         anchors {
             top: !root.vertical ? parent.top : undefined
@@ -391,6 +365,8 @@ ButtonMouseArea {
         rowSpacing: 0
         columnSpacing: 0
         vertical: root.vertical
+        columns: vertical ? 1 : Math.max(1, wsModel.shownCount)
+        rows: vertical ? Math.max(1, wsModel.shownCount) : 1
     }
 
     component WorkspaceItem: Item {

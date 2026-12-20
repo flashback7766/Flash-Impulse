@@ -68,10 +68,11 @@ Singleton {
     }
 
     function randomFromCurrentFolder(darkMode = Appearance.m3colors.darkmode) {
-        if (folderModel.count === 0) return;
-        const randomIndex = Math.floor(Math.random() * folderModel.count);
-        const filePath = folderModel.get(randomIndex, "filePath");
-        print("Randomly selected wallpaper:", filePath);
+        const files = [];
+        for (let i = 0; i < folderModel.count; ++i)
+            if (!folderModel.get(i, "fileIsDir")) files.push(folderModel.get(i, "filePath"));
+        if (!files.length) return;
+        const filePath = files[Math.floor(Math.random() * files.length)];
         root.select(filePath, darkMode);
     }
 
@@ -83,7 +84,8 @@ Singleton {
             if (/^\/*$/.test(validateDirProc.nicePath)) validateDirProc.nicePath = "/";
             validateDirProc.exec([
                 "bash", "-c",
-                `if [ -d "${validateDirProc.nicePath}" ]; then echo dir; elif [ -f "${validateDirProc.nicePath}" ]; then echo file; else echo invalid; fi`
+                'if [ -d "$1" ]; then echo dir; elif [ -f "$1" ]; then echo file; else echo invalid; fi',
+                "wallpapers", validateDirProc.nicePath
             ])
         }
         stdout: StdioCollector {
@@ -117,7 +119,7 @@ Singleton {
         id: folderModel
         folder: Qt.resolvedUrl(root.defaultFolder)
         caseSensitive: false
-        nameFilters: root.extensions.map(ext => `*${searchQuery.split(" ").filter(s => s.length > 0).map(s => `*${s}*`)}*.${ext}`)
+        nameFilters: root.extensions.map(ext => "*" + root.searchQuery.trim().split(/\s+/).join("*") + "*." + ext)
         showDirs: true
         showDotAndDotDot: false
         showOnlyReadable: true
@@ -127,7 +129,7 @@ Singleton {
             root.wallpapers = []
             for (let i = 0; i < folderModel.count; i++) {
                 const path = folderModel.get(i, "filePath") || FileUtils.trimFileProtocol(folderModel.get(i, "fileURL"))
-                if (path && path.length) root.wallpapers.push(path)
+                if (path && path.length && !folderModel.get(i, "fileIsDir")) root.wallpapers.push(path)
             }
         }
     }
@@ -135,13 +137,15 @@ Singleton {
     // Thumbnail generation
     function generateThumbnail(size: string) {
         if (!["normal", "large", "x-large", "xx-large"].includes(size)) throw new Error("Invalid thumbnail size");
-        thumbgenProc.directory = root.directory
-        thumbgenProc.running = false
+        const directory = decodeURIComponent(root.effectiveDirectory);
+        if (!directory) return;
+        thumbgenProc.directory = directory;
+        thumbgenProc.running = false;
         thumbgenProc.command = [
             "bash", "-c",
-            `${thumbgenScriptPath} --size ${size} --machine_progress -d ${FileUtils.trimFileProtocol(root.directory)} || ${generateThumbnailsMagickScriptPath} --size ${size} -d ${FileUtils.trimFileProtocol(root.directory)}`,
-        ]
-        // console.log("[Wallpapers] Updating thumbnails with command ", thumbgenProc.command.join(" "))
+            '"$1" --size "$3" --machine_progress -d "$4" || "$2" --size "$3" -d "$4"',
+            "thumbnails", root.thumbgenScriptPath, root.generateThumbnailsMagickScriptPath, size, directory
+        ];
         root.thumbnailGenerationProgress = 0
         thumbgenProc.running = true
     }
@@ -155,7 +159,7 @@ Singleton {
                 if (match) {
                     const completed = parseInt(match[1])
                     const total = parseInt(match[2])
-                    root.thumbnailGenerationProgress = completed / total
+                    root.thumbnailGenerationProgress = total > 0 ? completed / total : 0
                 }
                 match = data.match(/FILE (.+)/)
                 if (match) {
@@ -253,6 +257,7 @@ Singleton {
         id: shellConfigView
         path: Directories.shellConfigPath
         watchChanges: true
+        onFileChanged: reload()
     }
 
     Connections {

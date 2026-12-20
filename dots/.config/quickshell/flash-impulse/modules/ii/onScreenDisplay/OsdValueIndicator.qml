@@ -14,7 +14,7 @@ Item {
     property alias from: valueProgressBar.from
     property alias to: valueProgressBar.to
 
-    property real valueIndicatorVerticalPadding: 9
+    property real valueIndicatorVerticalPadding: 12
     property real valueIndicatorLeftPadding: 10
     property real valueIndicatorRightPadding: 20 // An icon is circle ish, a column isn't, hence the extra padding
 
@@ -30,7 +30,9 @@ Item {
             fill: parent
             margins: Appearance.sizes.elevationMargin
         }
-        radius: Appearance.rounding.full
+        radius: Impulse.panelRadius
+        border.width: 1
+        border.color: Impulse.line
         color: Appearance.colors.colLayer0
 
         implicitWidth: valueRow.implicitWidth
@@ -55,11 +57,11 @@ Item {
                         centerIn: parent
                         alignWhenCentered: !root.rotateIcon
                     }
-                    color: Appearance.colors.colOnLayer0
+                    color: Impulse.accent
                     renderType: Text.QtRendering
 
                     text: root.icon
-                    iconSize: 20 + 10 * (root.scaleIcon ? value : 1)
+                    iconSize: 21 + 4 * (root.scaleIcon ? value : 1)
                     rotation: 180 * (root.rotateIcon ? value : 0)
 
                     Behavior on iconSize {
@@ -80,18 +82,19 @@ Item {
                     Layout.leftMargin: valueProgressBar.height / 2 // Align text with progressbar radius curve's left end
                     Layout.rightMargin: valueProgressBar.height / 2 // Align text with progressbar radius curve's left end
 
-                    StyledText {
+                    ImpulseText {
                         color: Appearance.colors.colOnLayer0
                         font.pixelSize: Appearance.font.pixelSize.small
                         Layout.fillWidth: true
                         text: root.name
                     }
 
-                    StyledText {
+                    ImpulseText {
                         color: Appearance.colors.colOnLayer0
                         font.pixelSize: Appearance.font.pixelSize.small
                         Layout.fillWidth: false
-                        text: Math.round(root.value * 100)
+                        weight: 660
+                        text: Math.round(root.value * 100) + "%"
                     }
                 }
                 

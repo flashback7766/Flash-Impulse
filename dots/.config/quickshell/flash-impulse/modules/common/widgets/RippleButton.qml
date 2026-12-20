@@ -17,7 +17,7 @@ Button {
     property real buttonRadiusPressed: buttonRadius
     property real buttonEffectiveRadius: root.down ? root.buttonRadiusPressed : root.buttonRadius
     property int rippleDuration: 1200
-    property bool rippleEnabled: true
+    property bool rippleEnabled: false
     property var downAction // When left clicking (down)
     property var releaseAction // When left clicking (release)
     property var altAction // When right clicking
@@ -32,25 +32,8 @@ Button {
 
     opacity: root.enabled ? 1 : 0.4
 
-    /**
-     * The button gives under the press and springs back when let go.
-     *
-     * The ripple says "that click landed somewhere"; it does not say "this
-     * thing moved". A press that only changes colour reads as a state change,
-     * a press that dips reads as a physical object — and 122 call sites go
-     * through this component, so the whole shell answers the same way.
-     *
-     * Asymmetric on purpose. Going down is quick and has no overshoot: it has
-     * to keep up with the finger, and a bounce on the way *in* feels loose.
-     * Coming back rides expressiveFastSpatial, whose second control point sits
-     * at 1.67 — past the target and back — so the button overshoots a hair on
-     * release. That overshoot is the whole effect; without it this is a resize.
-     *
-     * 0.96 rather than something more obvious: the smallest bar icons are about
-     * 22px across, and anything deeper reads as the icon glitching rather than
-     * as the button responding.
-     */
-    property real pressScale: Appearance?.animation.press.scale ?? 0.96
+    // Keep labels on their pixel grid. Press feedback lives in the surface.
+    property real pressScale: 1
     scale: root.down ? root.pressScale : 1.0
     Behavior on scale {
         NumberAnimation {
@@ -167,9 +150,13 @@ Button {
         radius: root.buttonEffectiveRadius
         implicitHeight: 30
 
-        color: root.buttonColor
+        color: root.down && !root.rippleEnabled
+            ? Qt.tint(root.buttonColor, Qt.alpha(Impulse.ink, 0.10))
+            : root.buttonColor
+        border.width: root.visualFocus ? 1 : 0
+        border.color: Impulse.accent
         Behavior on color {
-            animation: Appearance?.animation.elementMoveFast.colorAnimation.createObject(this)
+            ColorAnimation { duration: Impulse.ms(root.down ? 65 : 145) }
         }
 
         // Only while there is a ripple to clip.
@@ -208,7 +195,7 @@ Button {
             property real implicitHeight: 0
 
             Behavior on opacity {
-                animation: Appearance?.animation.elementMoveFast.colorAnimation.createObject(this)
+                ColorAnimation { duration: Impulse.ms(root.down ? 65 : 145) }
             }
 
             RadialGradient {

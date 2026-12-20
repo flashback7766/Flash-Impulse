@@ -753,7 +753,7 @@
   "More Internet settings": "Доп. сетевые настройки",
   "Nerd font icons": "Иконки Nerd Font",
   "Display modifiers and keys in multiple keycap (e.g., \"Ctrl + A\" instead of \"Ctrl A\" or \"󰘴 + A\" instead of \"󰘴 A\")": "Показывать модификаторы с разделителем (напр, «Ctrl + A» вместо «Ctrl A»)",
-  "Change password": "Изменить пароль",
+  "Change password": "Сменить пароль",
   "Check interval (mins)": "Интервал пров. (мин)",
   "On": "Вкл",
   "Task View": "Просм. задач",
@@ -913,5 +913,18 @@
   "Hyprland crash history": "История сбоев Hyprland",
   "Recent local reports": "Последние локальные отчёты",
   "Refresh": "Обновить",
-  "Wallpaper": "Обои"
+  "Wallpaper": "Обои",
+  "Ctrl+K for history · / for commands": "Ctrl+K — история · / — команды",
+  "Ready. What are we building?": "Что будем делать?",
+  "Forked from end-4/dots-hyprland": "На основе end-4/dots-hyprland",
+  "Source": "Исходный код",
+  "Show matching pinned apps first, in this order": "Сначала показывать подходящие закреплённые приложения в указанном порядке",
+  "Screen translation uses Google Cloud Translation.": "Для перевода текста на экране используется Google Cloud Translation.",
+  "Manage users": "Пользователи",
+  "Translate from": "Язык оригинала",
+  "Translate to": "Язык перевода",
+  "Use a language code such as en or ru. \"auto\" detects it from the text.": "Укажите код языка, например en или ru. Параметр auto включает автоопределение.",
+  "\"auto\" uses your interface language": "Параметр auto использует язык интерфейса",
+  "Account": "Учётная запись",
+  "Pinned apps": "Закреплённые приложения"
 }

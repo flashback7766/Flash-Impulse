@@ -78,7 +78,7 @@ Item {
         anchors.fill: parent
         // Opaque for the same reason the history sheet is: a list of key names
         // over a conversation is unreadable against it.
-        color: Appearance.m3colors.m3surfaceContainerLow
+        color: Appearance.colors.colLayer1Base
         radius: Appearance.rounding.normal
 
         // hoverEnabled too: without it this swallows clicks but not hover, and a
@@ -110,7 +110,7 @@ Item {
                     RippleButton {
                         implicitWidth: 34
                         implicitHeight: 34
-                        buttonRadius: Appearance.rounding.full
+                        buttonRadius: Appearance.rounding.small
                         onClicked: root.shown = false
                         contentItem: MaterialSymbol {
                             horizontalAlignment: Text.AlignHCenter

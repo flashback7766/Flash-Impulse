@@ -7,9 +7,10 @@ import Quickshell
 import Quickshell.Widgets
 import Quickshell.Services.Notifications
 
-MaterialShape { // App icon
+Rectangle {
     id: root
     property var appIcon: ""
+    readonly property string iconUrl: appIcon ? Quickshell.iconPath(String(appIcon), true) : ""
     property var summary: ""
     property var urgency: NotificationUrgency.Normal
     property bool isUrgent: urgency === NotificationUrgency.Critical
@@ -23,17 +24,16 @@ MaterialShape { // App icon
     property real appIconSize: implicitSize * appIconScale
     property real smallAppIconSize: implicitSize * smallAppIconScale
 
-    implicitSize: 38 * scale
-    property list<var> urgentShapes: [
-        MaterialShape.Shape.VerySunny,
-        MaterialShape.Shape.SoftBurst,
-    ]
-    shape: isUrgent ? urgentShapes[Math.floor(Math.random() * urgentShapes.length)] : MaterialShape.Shape.Circle
-
-    color: isUrgent ? Appearance.colors.colPrimaryContainer : Appearance.colors.colSecondaryContainer
+    property real implicitSize: 38
+    implicitWidth: implicitSize
+    implicitHeight: implicitSize
+    radius: 9
+    color: root.isUrgent ? Impulse.warmTint : Impulse.field
+    border.width: 1
+    border.color: root.isUrgent ? Impulse.accent : Impulse.line
     Loader {
         id: materialSymbolLoader
-        active: root.appIcon == "" && !root.hasImage
+        active: !root.iconUrl && !root.hasImage
         anchors.fill: parent
         sourceComponent: MaterialSymbol {
             text: {
@@ -43,7 +43,7 @@ MaterialShape { // App icon
                     "priority_high" : guessedIcon
             }
             anchors.fill: parent
-            color: isUrgent ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnSecondaryContainer
+            color: root.isUrgent ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnSecondaryContainer
             iconSize: root.materialIconSize
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
@@ -51,12 +51,12 @@ MaterialShape { // App icon
     }
     Loader {
         id: appIconLoader
-        active: !root.hasImage && root.appIcon != ""
+        active: !root.hasImage && !!root.iconUrl
         anchors.centerIn: parent
         sourceComponent: IconImage {
             id: appIconImage
             implicitSize: root.appIconSize
-            source: Quickshell.iconPath(root.appIcon, "image-missing")
+            source: root.iconUrl
         }
     }
     Loader {
@@ -92,18 +92,18 @@ MaterialShape { // App icon
                     maskSource: Rectangle {
                         width: notifImage.size
                         height: notifImage.size
-                        radius: Appearance.rounding.full
+                        radius: root.radius
                     }
                 }
             }
             Loader {
                 id: notifImageAppIconLoader
-                active: root.appIcon != ""
+                active: !!root.iconUrl
                 anchors.bottom: parent.bottom
                 anchors.right: parent.right
                 sourceComponent: IconImage {
                     implicitSize: root.smallAppIconSize
-                    source: Quickshell.iconPath(root.appIcon, "image-missing")
+                    source: root.iconUrl
                 }
             }
         }

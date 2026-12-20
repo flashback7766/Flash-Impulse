@@ -40,7 +40,7 @@ Item {
                         return `${minutes}:${seconds}`;
                     }
                     font.pixelSize: 40
-                    color: Appearance.m3colors.m3onSurface
+                    color: Appearance.colors.colOnSurface
                 }
                 StyledText {
                     Layout.alignment: Qt.AlignHCenter

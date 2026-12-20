@@ -74,7 +74,7 @@ Item {
     }
 
     readonly property color accent: root.failed ? Appearance.colors.colError
-        : (root.pending || root.denied) ? Appearance.m3colors.m3tertiary
+        : (root.pending || root.denied) ? Appearance.colors.colTertiary
         : root.running ? Appearance.colors.colPrimary
         : Appearance.colors.colSubtext
 
@@ -222,7 +222,7 @@ Item {
                 MaterialSymbol {
                     Layout.alignment: Qt.AlignTop
                     iconSize: Appearance.font.pixelSize.small
-                    color: (root.pending || root.denied) ? Appearance.m3colors.m3tertiary : Appearance.colors.colSubtext
+                    color: (root.pending || root.denied) ? Appearance.colors.colTertiary : Appearance.colors.colSubtext
                     text: (root.pending || root.denied) ? "warning" : "shield"
                 }
 
@@ -246,7 +246,7 @@ Item {
 
                 RippleButton {
                     implicitHeight: 30
-                    buttonRadius: Appearance.rounding.full
+                    buttonRadius: Appearance.rounding.small
                     onClicked: Ai.rejectCommand(root.messageData)
                     contentItem: RowLayout {
                         spacing: 4
@@ -266,7 +266,7 @@ Item {
                 RippleButton {
                     toggled: true
                     implicitHeight: 30
-                    buttonRadius: Appearance.rounding.full
+                    buttonRadius: Appearance.rounding.small
                     onClicked: Ai.approveCommand(root.messageData)
                     contentItem: RowLayout {
                         spacing: 4

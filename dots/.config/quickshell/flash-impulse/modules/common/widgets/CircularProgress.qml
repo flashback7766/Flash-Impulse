@@ -11,7 +11,7 @@ Item {
     property int implicitSize: 30
     property int lineWidth: 2
     property real value: 0
-    property color colPrimary: Appearance.m3colors.m3onSecondaryContainer
+    property color colPrimary: Appearance.colors.colOnSecondaryContainer
     property color colSecondary: Appearance.colors.colSecondaryContainer
     property real gapAngle: 360 / 18
     property bool fill: false

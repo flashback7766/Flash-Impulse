@@ -22,13 +22,13 @@ TextField {
     property real fieldRadius: Appearance.rounding.small
 
     Material.theme: Material.System
-    Material.accent: Appearance.m3colors.m3primary
-    Material.primary: Appearance.m3colors.m3primary
-    Material.foreground: Appearance.m3colors.m3onSurface
+    Material.accent: Appearance.colors.colPrimary
+    Material.primary: Appearance.colors.colPrimary
+    Material.foreground: Appearance.colors.colOnSurface
     renderType: Text.QtRendering
 
     color: Appearance.colors.colOnLayer1
-    selectedTextColor: Appearance.m3colors.m3onSecondaryContainer
+    selectedTextColor: Appearance.colors.colOnSecondaryContainer
     selectionColor: Appearance.colors.colSecondaryContainer
     // The Material style animates the placeholder up into a floating label when
     // the field is focused or filled. That needs headroom above the text, which

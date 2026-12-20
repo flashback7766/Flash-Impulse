@@ -46,6 +46,12 @@ Singleton {
     property bool superReleaseMightTrigger: true
     property bool wallpaperSelectorOpen: false
     property bool workspaceShowNumbers: false
+    Timer {
+        interval: Config.options.bar.workspaces.showNumberDelay
+        running: root.superDown && !root.screenLocked
+        onTriggered: root.workspaceShowNumbers = true
+    }
+    onSuperDownChanged: if (!superDown) workspaceShowNumbers = false
 
     // Mirrors of the Ai service's busy state, written by Ai itself. The bar
     // button and the sidebar wrapper used to bind straight to Ai.*, which

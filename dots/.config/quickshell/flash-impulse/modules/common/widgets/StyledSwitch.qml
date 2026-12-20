@@ -2,9 +2,6 @@ import qs.modules.common
 import QtQuick
 import QtQuick.Controls
 
-/**
- * Material 3 switch. See https://m3.material.io/components/switch/overview
- */
 Switch {
     id: root
     property real scale: 0.75 // Default in m3 spec is huge af
@@ -21,8 +18,8 @@ Switch {
         height: parent.height
         radius: Appearance?.rounding.full ?? 9999
         color: root.checked ? root.activeColor : root.inactiveColor
-        border.width: 2 * root.scale
-        border.color: root.checked ? root.activeColor : Appearance.m3colors.m3outline
+        border.width: 0
+        border.color: root.checked ? root.activeColor : Impulse.muted
 
         Behavior on color {
             animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
@@ -34,37 +31,15 @@ Switch {
 
     // Custom thumb styling
     indicator: Rectangle {
-        width: (root.pressed || root.down) ? (28 * root.scale) : root.checked ? (24 * root.scale) : (16 * root.scale)
-        height: (root.pressed || root.down) ? (28 * root.scale) : root.checked ? (24 * root.scale) : (16 * root.scale)
-        radius: Appearance.rounding.full
-        color: root.checked ? Appearance.m3colors.m3onPrimary : Appearance.m3colors.m3outline
+        width: height + (root.down ? 3 : 0)
+        height: root.height - 6
+        radius: height / 2
+        color: root.checked ? Appearance.colors.colOnPrimary : Impulse.muted
         anchors.verticalCenter: parent.verticalCenter
         anchors.left: parent.left
-        anchors.leftMargin: root.checked ? ((root.pressed || root.down) ? (22 * root.scale) : 24 * root.scale) : ((root.pressed || root.down) ? (2 * root.scale) : 8 * root.scale)
-
-        Behavior on anchors.leftMargin {
-            NumberAnimation {
-                duration: Appearance.animationCurves.expressiveFastSpatialDuration
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Appearance.animationCurves.expressiveFastSpatial
-            }
-        }
-        Behavior on width {
-            NumberAnimation {
-                duration: Appearance.animationCurves.expressiveFastSpatialDuration
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Appearance.animationCurves.expressiveFastSpatial
-            }
-        }
-        Behavior on height {
-            NumberAnimation {
-                duration: Appearance.animationCurves.expressiveFastSpatialDuration
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Appearance.animationCurves.expressiveFastSpatial
-            }
-        }
-        Behavior on color {
-            animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
-        }
+        anchors.leftMargin: root.checked !== root.mirrored ? root.width - width - 3 : 3
+        Behavior on anchors.leftMargin { ImpulseMove { time: 195 } }
+        Behavior on width { ImpulseMove { time: 130 } }
+        Behavior on color { ColorAnimation { duration: Impulse.ms(135) } }
     }
 }

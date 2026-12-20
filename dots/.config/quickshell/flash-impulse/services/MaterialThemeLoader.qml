@@ -21,13 +21,20 @@ Singleton {
     }
 
     function applyColors(fileContent) {
-        const json = JSON.parse(fileContent)
+        // The generator may still be writing when the watcher wakes up.
+        // Keep the previous palette until a complete one arrives.
+        if (!fileContent) return;
+        let json;
+        try { json = JSON.parse(fileContent); }
+        catch (error) { return; }
+        if (!json || typeof json.background !== "string") return;
         for (const key in json) {
             if (json.hasOwnProperty(key)) {
                 // Convert snake_case to CamelCase
                 const camelCaseKey = key.replace(/_([a-z])/g, (g) => g[1].toUpperCase())
                 const m3Key = `m3${camelCaseKey}`
-                Appearance.m3colors[m3Key] = json[key]
+                if (m3Key in Appearance.m3colors && typeof json[key] === "string")
+                    Appearance.m3colors[m3Key] = json[key]
             }
         }
         

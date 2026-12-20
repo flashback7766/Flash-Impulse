@@ -305,7 +305,7 @@ ColumnLayout {
                                 font.family: Appearance.font.family.monospace
                                 font.hintingPreference: Font.PreferNoHinting
                                 font.pixelSize: Appearance.font.pixelSize.small + 2
-                                selectedTextColor: Appearance.m3colors.m3onSecondaryContainer
+                                selectedTextColor: Appearance.colors.colOnSecondaryContainer
                                 selectionColor: Appearance.colors.colSecondaryContainer
                                 color: Appearance.colors.colOnLayer1
                                 wrapMode: root.wrapCode ? TextEdit.WrapAnywhere : TextEdit.NoWrap

@@ -213,7 +213,7 @@ MouseArea {
                             colBackgroundToggled: Appearance.colors.colSecondaryContainer
                             colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
                             colRippleToggled: Appearance.colors.colSecondaryContainerActive
-                            buttonRadius: height / 2
+                            buttonRadius: Impulse.controlRadius
                             implicitHeight: 38
 
                             contentItem: RowLayout {
@@ -303,20 +303,22 @@ MouseArea {
                         }
 
                         function activateCurrent() {
+                            if (currentIndex < 0 || currentIndex >= grid.count) return;
                             const filePath = grid.model.get(currentIndex, "filePath");
                             root.selectWallpaperPath(filePath);
                         }
 
                         model: Wallpapers.folderModel
                         onModelChanged: currentIndex = 0
+                        onCountChanged: currentIndex = count ? Math.min(Math.max(currentIndex, 0), count - 1) : -1
                         delegate: WallpaperDirectoryItem {
                             required property var modelData
                             required property int index
                             fileModelData: modelData
                             width: grid.cellWidth
                             height: grid.cellHeight
-                            colBackground: (index === grid?.currentIndex || containsMouse) ? Appearance.colors.colPrimary : (fileModelData.filePath === Config.options.background.wallpaperPath) ? Appearance.colors.colSecondaryContainer : ColorUtils.transparentize(Appearance.colors.colPrimaryContainer)
-                            colText: (index === grid.currentIndex || containsMouse) ? Appearance.colors.colOnPrimary : (fileModelData.filePath === Config.options.background.wallpaperPath) ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer0
+                            colBackground: (index === grid?.currentIndex || containsMouse) ? Impulse.warmTint : (fileModelData.filePath === Config.options.background.wallpaperPath) ? Appearance.colors.colSecondaryContainer : ColorUtils.transparentize(Appearance.colors.colPrimaryContainer)
+                            colText: (index === grid.currentIndex || containsMouse) ? Impulse.accent : (fileModelData.filePath === Config.options.background.wallpaperPath) ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer0
 
                             onEntered: {
                                 grid.currentIndex = index;

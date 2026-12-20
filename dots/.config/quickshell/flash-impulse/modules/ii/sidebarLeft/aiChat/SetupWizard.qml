@@ -52,7 +52,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: Appearance.m3colors.m3surfaceContainerLow
+        color: Appearance.colors.colLayer1Base
         radius: Appearance.rounding.normal
 
         // hoverEnabled too: without it this swallows clicks but not hover, and a
@@ -183,7 +183,7 @@ Item {
 
                     RippleButton {
                         implicitHeight: 32
-                        buttonRadius: Appearance.rounding.full
+                        buttonRadius: Appearance.rounding.small
                         colBackground: Appearance.colors.colLayer2
                         colBackgroundHover: Appearance.colors.colLayer2Hover
                         visible: (root.provider?.keyGetLink ?? "").length > 0
@@ -207,7 +207,7 @@ Item {
 
                     RippleButton {
                         implicitHeight: 32
-                        buttonRadius: Appearance.rounding.full
+                        buttonRadius: Appearance.rounding.small
                         toggled: true
                         enabled: keyField.text.trim().length > 0 && root.checkState !== "checking"
                         onClicked: root.saveAndCheck()
@@ -274,7 +274,7 @@ Item {
 
                     RippleButton {
                         implicitHeight: 30
-                        buttonRadius: Appearance.rounding.full
+                        buttonRadius: Appearance.rounding.small
                         visible: root.provider !== null
                         onClicked: root.chosenProvider = ""
                         contentItem: StyledText {
@@ -288,7 +288,7 @@ Item {
 
                     RippleButton {
                         implicitHeight: 30
-                        buttonRadius: Appearance.rounding.full
+                        buttonRadius: Appearance.rounding.small
                         onClicked: root.dismissed = true
                         contentItem: StyledText {
                             font.pixelSize: Appearance.font.pixelSize.smaller

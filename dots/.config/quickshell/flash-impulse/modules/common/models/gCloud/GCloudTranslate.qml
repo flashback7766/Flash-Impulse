@@ -3,6 +3,7 @@ import QtQuick
 import qs.modules.common.functions
 import qs.modules.common.utils
 import qs.services
+import qs.modules.common
 import ".."
 
 GCloudApi {
@@ -24,14 +25,20 @@ GCloudApi {
         if (!preparationReady) return;
         root.state = GCloudApi.State.Processing;
 
-        const targetLang = Translation.languageCode;
+        const prefs = Config.options.language.translator;
+        function language(code) {
+            const tag = code.trim().replace(/_/g, "-");
+            return tag && tag.toLowerCase() !== "auto" ? tag : "";
+        }
+        const targetLang = language(prefs.targetLanguage) || Translation.languageCode.split(/[_-]/)[0];
         const payload = {
             "targetLanguageCode": targetLang,
             "contents": root.pendingStrings,
             "mimeType": "text/plain"
         };
 
-        // print("PENDING STRINGS:", root.pendingStrings)
+        const source = language(prefs.sourceLanguage);
+        if (source) payload.sourceLanguageCode = source;
 
         var seq = [];
         seq.push([ //

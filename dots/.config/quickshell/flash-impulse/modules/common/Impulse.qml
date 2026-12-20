@@ -3,7 +3,7 @@ import QtQuick
 import Quickshell
 import qs.services
 
-// Shared surfaces and motion policy for the horizontal layouts.
+// Shared surfaces and motion policy for every Flash-Impulse window.
 Singleton {
     readonly property bool motion: !(GameMode.active && Config.options.gameMode.disableAnimations)
     readonly property bool continuous: motion && !GameMode.active && !GameMode.saving
@@ -21,6 +21,10 @@ Singleton {
     readonly property color base: dark ? "#151618" : "#f6f5f1"
     readonly property color bar: dark ? "#fc161719" : "#faf9f8f4"
     readonly property color surface: dark ? "#222427" : "#e8e7e3"
+    readonly property color card: dark ? "#1d1e20" : "#efeeea"
+    readonly property color raised: dark ? "#2a2c2f" : "#e2e1dc"
+    readonly property int controlRadius: 7
+    readonly property int panelRadius: 12
     readonly property color field: dark ? "#36383b" : "#dfdfdd"
     readonly property color line: dark ? "#24ffffff" : "#24242529"
     readonly property color ink: dark ? "#f5f4f1" : "#22252b"

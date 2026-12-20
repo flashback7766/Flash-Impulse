@@ -132,7 +132,7 @@ Rectangle {
             RippleButton {
                 visible: root.canRemove
                 Layout.alignment: Qt.AlignTop
-                buttonRadius: Appearance.rounding.full
+                buttonRadius: Appearance.rounding.small
                 colBackground: Appearance.colors.colLayer2
                 implicitHeight: 28
                 implicitWidth: 28

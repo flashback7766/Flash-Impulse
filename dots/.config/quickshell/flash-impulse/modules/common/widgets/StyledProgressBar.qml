@@ -12,9 +12,9 @@ ProgressBar {
     id: root
     property real valueBarWidth: 120
     property real valueBarHeight: 4
-    property real valueBarGap: 4
+    property real valueBarGap: 0
     property color highlightColor: Appearance?.colors.colPrimary ?? "#685496"
-    property color trackColor: Appearance?.m3colors.m3secondaryContainer ?? "#F1D3F9"
+    property color trackColor: Impulse.field
     property bool wavy: false // If true, the progress bar will have a wavy fill effect
     property bool animateWave: true
     property real waveAmplitudeMultiplier: wavy ? 0.5 : 0
@@ -59,7 +59,7 @@ ProgressBar {
                     function onHighlightColorChanged() { wavyFill.requestPaint(); }
                 }
                 FrameAnimation {
-                    running: root.animateWave
+                    running: root.visible && root.animateWave && Impulse.continuous
                     onTriggered: {
                         wavyFill.requestPaint()
                     }
@@ -80,13 +80,14 @@ ProgressBar {
         
         Rectangle { // Right remaining part fill
             anchors.right: parent.right
-            width: (1 - root.visualPosition) * parent.width - valueBarGap
+            width: Math.max(0, (1 - root.visualPosition) * parent.width - valueBarGap)
             height: parent.height
             radius: height / 2
             color: root.trackColor
         }
         
-        Rectangle { // Stop point
+        Rectangle { // Optional stop point
+            visible: root.valueBarGap > 0
             anchors.right: parent.right
             width: valueBarGap
             height: valueBarGap

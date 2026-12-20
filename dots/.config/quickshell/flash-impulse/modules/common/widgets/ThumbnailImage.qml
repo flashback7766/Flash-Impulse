@@ -16,13 +16,14 @@ StyledImage {
     required property string sourcePath
     property string thumbnailSizeName: Images.thumbnailSizeNameForDimensions(sourceSize.width, sourceSize.height)
     property string thumbnailPath: {
-        if (sourcePath.length == 0) return;
-        const resolvedUrlWithoutFileProtocol = FileUtils.trimFileProtocol(`${Qt.resolvedUrl(sourcePath)}`);
+        if (sourcePath.length == 0) return "";
+        const resolvedUrlWithoutFileProtocol = FileUtils.trimFileProtocol(sourcePath);
         const encodedUrlWithoutFileProtocol = resolvedUrlWithoutFileProtocol.split("/").map(part => encodeURIComponent(part)).join("/");
         const md5Hash = Qt.md5(`file://${encodedUrlWithoutFileProtocol}`);
         return `${Directories.genericCache}/thumbnails/${thumbnailSizeName}/${md5Hash}.png`;
     }
     source: thumbnailPath
+    onSourcePathChanged: currentFallbackIndex = 0
 
     asynchronous: true
     smooth: true
@@ -42,12 +43,12 @@ StyledImage {
         id: thumbnailGeneration
         command: {
             const maxSize = Images.thumbnailSizes[root.thumbnailSizeName];
-            return ["bash", "-c", 
-                `[ -f '${FileUtils.trimFileProtocol(root.thumbnailPath)}' ] && exit 0 || { magick '${root.sourcePath}' -resize ${maxSize}x${maxSize} '${FileUtils.trimFileProtocol(root.thumbnailPath)}' && exit 1; }`
-            ]
+            return ["bash", "-c",
+                'test -f "$3" || { mkdir -p "$(dirname "$3")" && magick "$1" -resize "$2" "$3"; }',
+                "thumbnail", root.sourcePath, maxSize + "x" + maxSize, FileUtils.trimFileProtocol(root.thumbnailPath)]
         }
         onExited: (exitCode, exitStatus) => {
-            if (exitCode === 1) { // Force reload if thumbnail had to be generated
+            if (exitCode === 0 && root.status !== Image.Ready) {
                 root.source = "";
                 root.source = root.thumbnailPath; // Force reload
             }

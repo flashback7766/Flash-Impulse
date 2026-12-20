@@ -153,6 +153,7 @@ Rectangle {
         }
         BarMeters {
             id: meters
+            available: right.room
             Layout.leftMargin: 7
             opacity: root.toolsOpacity
             transform: Translate { x: root.toolsProgress * 12 }

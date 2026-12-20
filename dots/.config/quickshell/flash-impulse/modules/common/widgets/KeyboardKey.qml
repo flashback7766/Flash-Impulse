@@ -12,7 +12,7 @@ Rectangle {
     property color borderColor: Appearance.colors.colOnLayer0
     property real borderRadius: 5
     property real pixelSize: Appearance.font.pixelSize.smaller
-    property color keyColor: Appearance.m3colors.m3surfaceContainerLow
+    property color keyColor: Appearance.colors.colLayer1Base
     implicitWidth: keyFace.implicitWidth + borderWidth * 2
     implicitHeight: keyFace.implicitHeight + borderWidth * 2 + extraBottomBorderWidth
     radius: borderRadius

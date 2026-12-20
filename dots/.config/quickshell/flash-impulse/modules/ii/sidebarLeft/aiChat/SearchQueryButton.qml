@@ -61,7 +61,7 @@ RippleButton {
                 text: root.busy ? "progress_activity"
                     : (root.isUrl ? "link" : "search")
                 iconSize: 20
-                color: Appearance.m3colors.m3onSurface
+                color: Appearance.colors.colOnSurface
 
                 RotationAnimator {
                     target: chipIcon
@@ -80,7 +80,7 @@ RippleButton {
                 horizontalAlignment: Text.AlignHCenter
                 // A full URL is far too long for a chip in a narrow sidebar.
                 text: root.isUrl ? StringUtils.shortenUrl(root.query) : root.query
-                color: Appearance.m3colors.m3onSurface
+                color: Appearance.colors.colOnSurface
             }
         }
     }

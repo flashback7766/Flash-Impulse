@@ -98,7 +98,7 @@ ApplicationWindow {
     minimumHeight: 560
     width: 940
     height: 720
-    color: Appearance.m3colors.m3background
+    color: Appearance.colors.colLayer0Base
 
     Shortcut {
         sequences: ["Alt+Right"]
@@ -182,8 +182,8 @@ ApplicationWindow {
         Rectangle { // Content container
             Layout.fillWidth: true
             Layout.fillHeight: true
-            color: Appearance.m3colors.m3surfaceContainerLow
-            radius: Appearance.rounding.windowRounding - root.contentPadding
+            color: Appearance.colors.colLayer1Base
+            radius: Impulse.controlRadius
             clip: true
 
             ColumnLayout {

@@ -13,11 +13,19 @@ LazyLoader {
     default property Item contentItem
     property real popupBackgroundMargin: 0
 
-    active: hoverTarget && hoverTarget.containsMouse
+    property Timer clickTimeout: Timer { interval: 1750 }
+    property Connections clickFeedback: Connections {
+        target: root.hoverTarget
+        enabled: Config.options.bar.tooltips.clickToShow
+        function onClicked() { root.clickTimeout.restart() }
+    }
+    active: !!hoverTarget && hoverTarget.visible &&
+        (Config.options.bar.tooltips.clickToShow ? clickTimeout.running : hoverTarget.containsMouse)
 
     component: PanelWindow {
         id: popupWindow
         color: "transparent"
+        screen: root.hoverTarget.QsWindow.window?.screen ?? Quickshell.screens[0]
 
         anchors.left: !Config.options.bar.vertical || (Config.options.bar.vertical && !Config.options.bar.bottom)
         anchors.right: Config.options.bar.vertical && Config.options.bar.bottom
@@ -70,8 +78,8 @@ LazyLoader {
             }
             implicitWidth: root.contentItem.implicitWidth + margin * 2
             implicitHeight: root.contentItem.implicitHeight + margin * 2
-            color: Appearance.m3colors.m3surfaceContainer
-            radius: Appearance.rounding.small
+            color: Impulse.base
+            radius: Impulse.panelRadius
             children: [root.contentItem]
 
             border.width: 1

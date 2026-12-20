@@ -219,7 +219,7 @@ Rectangle {
                             font.hintingPreference: Font.PreferNoHinting
                             font.pixelSize: Appearance.font.pixelSize.smaller
                             color: Appearance.colors.colSubtext
-                            selectedTextColor: Appearance.m3colors.m3onSecondaryContainer
+                            selectedTextColor: Appearance.colors.colOnSecondaryContainer
                             selectionColor: Appearance.colors.colSecondaryContainer
                             wrapMode: TextEdit.Wrap
                             textFormat: TextEdit.MarkdownText

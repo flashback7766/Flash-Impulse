@@ -3,51 +3,36 @@ import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Layouts
 
-RippleButton {
+ImpulseButton {
     id: button
 
     property string buttonIcon
-    property string buttonText
     property bool keyboardDown: false
-    property real size: 120
-
-    // 0 while the menu is still opening, 1 once this button has arrived. Driven
-    // from the session screen's single reveal value, offset per button.
+    property real size: 144
     property real appear: 1
-    opacity: button.appear
-    transform: [
-        Scale {
-            origin.x: button.width / 2
-            origin.y: button.height / 2
-            xScale: 0.72 + 0.28 * button.appear
-            yScale: 0.72 + 0.28 * button.appear
-        },
-        // Each one lifts into place as it fades up, which is what makes the
-        // cascade read as movement rather than as eight things blinking on.
-        Translate {
-            y: (1 - button.appear) * 20
-        }
-    ]
-
-    buttonRadius: (button.focus || button.down) ? size / 2 : Appearance.rounding.verylarge
-    colBackground: button.keyboardDown ? Appearance.colors.colSecondaryContainerActive : 
-        button.focus ? Appearance.colors.colPrimary : 
-        Appearance.colors.colSecondaryContainer
-    colBackgroundHover: Appearance.colors.colPrimary
-    colRipple: Appearance.colors.colPrimaryActive
-    property color colText: (button.down || button.keyboardDown || button.focus || button.hovered) ?
-        Appearance.m3colors.m3onPrimary : Appearance.colors.colOnLayer0
-
+    readonly property bool emphasized: focus || hovered || keyboardDown
+    opacity: appear * (enabled ? 1 : 0.4)
+    transform: Translate { y: (1 - button.appear) * 14 }
     Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
-    background.implicitHeight: size
-    background.implicitWidth: size
-
-    Behavior on buttonRadius {
-        animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+    implicitWidth: size
+    implicitHeight: 108
+    buttonRadius: Impulse.panelRadius
+    toggled: emphasized
+    colBackground: Impulse.surface
+    colBackgroundToggledHover: Impulse.warmTint
+    Accessible.name: buttonText
+    background: Rectangle {
+        color: button.buttonColor
+        radius: button.buttonRadius
+        border.width: 1
+        border.color: button.emphasized ? Impulse.accent : Impulse.line
+        Behavior on color { ColorAnimation { duration: Impulse.ms(145) } }
+        Behavior on border.color { ColorAnimation { duration: Impulse.ms(175) } }
     }
 
     Keys.onPressed: (event) => {
         if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+            if (event.isAutoRepeat) { event.accepted = true; return }
             keyboardDown = true
             button.clicked()
             event.accepted = true;
@@ -60,17 +45,29 @@ RippleButton {
         }
     }
 
-    contentItem: MaterialSymbol {
-        id: icon
-        anchors.fill: parent
-        color: button.colText
-        horizontalAlignment: Text.AlignHCenter
-        iconSize: 45
-        text: buttonIcon
+    contentItem: ColumnLayout {
+        spacing: 6
+        Item { Layout.fillHeight: true }
+        MaterialSymbol {
+            Layout.alignment: Qt.AlignHCenter
+            text: button.buttonIcon
+            iconSize: 29
+            color: button.emphasized ? Impulse.accent : Impulse.ink
+            transform: Translate {
+                y: button.emphasized ? -2 : 0
+                Behavior on y { ImpulseMove { time: 165 } }
+            }
+        }
+        ImpulseText {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 34
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            maximumLineCount: 2
+            weight: 590
+            text: button.buttonText
+        }
+        Item { Layout.fillHeight: true }
     }
-
-    StyledToolTip {
-        text: buttonText
-    }
-
+    StyledToolTip { text: buttonText }
 }

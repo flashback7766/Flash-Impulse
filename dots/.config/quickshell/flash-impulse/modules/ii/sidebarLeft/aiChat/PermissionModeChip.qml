@@ -23,7 +23,7 @@ RippleButton {
 
     implicitHeight: 30
     implicitWidth: chipRow.implicitWidth + 20
-    buttonRadius: Appearance.rounding.full
+    buttonRadius: Appearance.rounding.small
 
     colBackground: root.risky ? Appearance.colors.colErrorContainer
         : root.planning ? Appearance.colors.colTertiaryContainer

@@ -172,6 +172,7 @@ ContentPage {
         ConfigSpinBox {
             icon: "compress"
             text: Translation.tr("Minimum width")
+            visible: Config.options.bar.layout === "classic" && !Config.options.bar.vertical
             value: Config.options.bar.centerModuleMinWidth
             from: 60
             to: 600

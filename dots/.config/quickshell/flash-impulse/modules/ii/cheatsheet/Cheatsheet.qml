@@ -108,7 +108,7 @@ Scope { // Scope
                     focus: cheatsheetRoot.visible
                     implicitWidth: 40
                     implicitHeight: 40
-                    buttonRadius: Appearance.rounding.full
+                    buttonRadius: Appearance.rounding.small
                     anchors {
                         top: parent.top
                         right: parent.right

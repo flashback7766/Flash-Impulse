@@ -20,7 +20,7 @@ RippleButton {
 
     Layout.fillWidth: true
     implicitHeight: 52
-    buttonRadius: Appearance.rounding.full
+    buttonRadius: Appearance.rounding.small
 
     colBackground: ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)
     colBackgroundHover: Appearance.colors.colLayer1Hover

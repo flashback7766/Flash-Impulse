@@ -517,14 +517,14 @@ ContentPage {
                     visible: page.drafts.filter(d => !d.disabled).length > 1
                     materialIcon: "view_column"
                     mainText: Translation.tr("Row")
-                    buttonRadius: Appearance.rounding.full
+                    buttonRadius: Appearance.rounding.small
                     onClicked: page.autoArrange("row")
                 }
                 RippleButtonWithIcon {
                     visible: page.drafts.filter(d => !d.disabled).length > 1
                     materialIcon: "table_rows"
                     mainText: Translation.tr("Column")
-                    buttonRadius: Appearance.rounding.full
+                    buttonRadius: Appearance.rounding.small
                     onClicked: page.autoArrange("column")
                 }
                 // Throws away the draft and re-reads what Hyprland is actually
@@ -533,13 +533,13 @@ ContentPage {
                     visible: page.hasChanges
                     materialIcon: "undo"
                     mainText: Translation.tr("Reset")
-                    buttonRadius: Appearance.rounding.full
+                    buttonRadius: Appearance.rounding.small
                     onClicked: page.seedDrafts()
                 }
                 RippleButtonWithIcon {
                     materialIcon: "tag"
                     mainText: Translation.tr("Identify")
-                    buttonRadius: Appearance.rounding.full
+                    buttonRadius: Appearance.rounding.small
                     onClicked: page.identify()
                 }
             }
@@ -1203,13 +1203,13 @@ ContentPage {
             RippleButtonWithIcon {
                 materialIcon: "undo"
                 mainText: Translation.tr("Discard")
-                buttonRadius: Appearance.rounding.full
+                buttonRadius: Appearance.rounding.small
                 onClicked: page.seedDrafts()
             }
             RippleButtonWithIcon {
                 materialIcon: "check"
                 mainText: Translation.tr("Apply")
-                buttonRadius: Appearance.rounding.full
+                buttonRadius: Appearance.rounding.small
                 colBackground: Appearance.colors.colPrimary
                 colBackgroundHover: Appearance.colors.colPrimaryHover
                 colRipple: Appearance.colors.colPrimaryActive

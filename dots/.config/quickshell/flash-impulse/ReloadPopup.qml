@@ -1,4 +1,5 @@
 import QtQuick
+import qs.modules.common
 import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
 import Quickshell
@@ -50,7 +51,7 @@ Scope {
 			Rectangle {
 				id: rect
 				anchors.centerIn: parent
-				color: failed ?  "#ffe99195" : "#ffD1E8D5"
+				color: Impulse.surface
 
 				implicitHeight: layout.implicitHeight + 30
 				implicitWidth: layout.implicitWidth + 30
@@ -84,7 +85,7 @@ Scope {
 						font.family: "Google Sans Flex"
 						font.pointSize: 14
 						text: root.failed ? "Quickshell: Reload failed" : "Quickshell reloaded"
-						color: failed ? "#ff93000A" : "#ff0C1F13"
+						color: failed ? Appearance.colors.colError : Impulse.ink
 					}
 
 					Text {
@@ -92,7 +93,7 @@ Scope {
 						font.family: "JetBrains Mono NF"
 						font.pointSize: 11
 						text: root.errorString
-						color: failed ? "#ff93000A" : "#ff0C1F13"
+						color: failed ? Appearance.colors.colError : Impulse.ink
 						// When visible is false, it also takes up no space.
 						visible: root.errorString != ""
 					}
@@ -103,12 +104,12 @@ Scope {
 				Rectangle {
 					z: 2
 					id: bar
-					color: failed ? "#ff93000A" : "#ff0C1F13"
+					color: failed ? Appearance.colors.colError : Impulse.ink
 					anchors.bottom: parent.bottom
 					anchors.left: parent.left
 					anchors.margins: 10
 					height: 5
-					radius: 9999
+					radius: Impulse.controlRadius
 
 					PropertyAnimation {
 						id: anim
@@ -129,12 +130,12 @@ Scope {
 				Rectangle {
 					z: 1
 					id: bar_bg
-					color: failed ? "#30af1b25" : "#4027643e"
+					color: Impulse.field
 					anchors.bottom: parent.bottom
 					anchors.left: parent.left
 					anchors.margins: 10
 					height: 5
-					radius: 9999
+					radius: Impulse.controlRadius
 					width: rect.width - bar.anchors.margins * 2
 				}
 

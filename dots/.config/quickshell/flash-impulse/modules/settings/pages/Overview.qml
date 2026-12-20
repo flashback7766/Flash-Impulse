@@ -113,7 +113,7 @@ ContentPage {
     ContentSection {
         icon: "push_pin"
         title: Translation.tr("Pinned apps")
-        description: Translation.tr("Kept at the top of the launcher regardless of what you type")
+        description: Translation.tr("Show matching pinned apps first, in this order")
 
         ConfigStringList {
             tooltip: Translation.tr("Desktop entry IDs, without the .desktop suffix — e.g. org.kde.dolphin")

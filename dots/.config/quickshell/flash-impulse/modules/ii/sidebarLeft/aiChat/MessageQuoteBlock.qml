@@ -64,7 +64,7 @@ Item {
             font.pixelSize: Appearance.font.pixelSize.small
             font.italic: true
             color: Appearance.colors.colOnLayer1
-            selectedTextColor: Appearance.m3colors.m3onSecondaryContainer
+            selectedTextColor: Appearance.colors.colOnSecondaryContainer
             selectionColor: Appearance.colors.colSecondaryContainer
             wrapMode: TextEdit.Wrap
             textFormat: root.renderMarkdown ? TextEdit.MarkdownText : TextEdit.PlainText

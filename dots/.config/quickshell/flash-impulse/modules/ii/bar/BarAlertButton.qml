@@ -23,7 +23,7 @@ ImpulseButton {
             iconSize: 19
         }
         ImpulseText {
-            visible: Notifications.unread > 0
+            visible: Config.options.bar.indicators.notifications.showUnreadCount && Notifications.unread > 0
             text: Notifications.unread
             weight: 640
             font.pixelSize: 13

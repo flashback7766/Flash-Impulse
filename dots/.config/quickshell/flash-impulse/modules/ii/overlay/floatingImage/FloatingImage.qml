@@ -43,7 +43,7 @@ StyledOverlayWidget {
 
     contentItem: OverlayBackground {
         id: bg
-        color: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainer, root.actuallyPinned ? 1 : 0)
+        color: ColorUtils.transparentize(Appearance.colors.colLayer2Base, root.actuallyPinned ? 1 : 0)
         radius: root.contentRadius
 
         WheelHandler {

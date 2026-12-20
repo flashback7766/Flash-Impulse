@@ -109,85 +109,85 @@ Singleton {
     }
 
     colors: QtObject {
-        property color colSubtext: m3colors.m3outline
+        property color colSubtext: Impulse.muted
         // Layer 0
-        property color colLayer0Base: ColorUtils.mix(m3colors.m3background, m3colors.m3primary, Config.options.appearance.extraBackgroundTint ? 0.99 : 1)
+        property color colLayer0Base: Config.options.appearance.extraBackgroundTint ? ColorUtils.mix(Impulse.base, m3colors.m3primary, 0.985) : Impulse.base
         property color colLayer0: ColorUtils.transparentize(colLayer0Base, root.backgroundTransparency)
-        property color colOnLayer0: m3colors.m3onBackground
+        property color colOnLayer0: Impulse.ink
         property color colLayer0Hover: ColorUtils.transparentize(ColorUtils.mix(colLayer0, colOnLayer0, 0.9), root.contentTransparency)
         property color colLayer0Active: ColorUtils.transparentize(ColorUtils.mix(colLayer0, colOnLayer0, 0.8), root.contentTransparency)
-        property color colLayer0Border: ColorUtils.mix(root.m3colors.m3outlineVariant, colLayer0, 0.4)
+        property color colLayer0Border: Impulse.line
         // Layer 1
-        property color colLayer1Base: m3colors.m3surfaceContainerLow
+        property color colLayer1Base: Impulse.card
         property color colLayer1: ColorUtils.solveOverlayColor(colLayer0Base, colLayer1Base, 1 - root.contentTransparency);
-        property color colOnLayer1: m3colors.m3onSurfaceVariant;
+        property color colOnLayer1: Impulse.ink
         property color colOnLayer1Inactive: ColorUtils.mix(colOnLayer1, colLayer1, 0.45);
         property color colLayer1Hover: ColorUtils.transparentize(ColorUtils.mix(colLayer1, colOnLayer1, 0.92), root.contentTransparency)
         property color colLayer1Active: ColorUtils.transparentize(ColorUtils.mix(colLayer1, colOnLayer1, 0.85), root.contentTransparency);
         // Layer 2
-        property color colLayer2Base: m3colors.m3surfaceContainer
+        property color colLayer2Base: Impulse.surface
         property color colLayer2: ColorUtils.solveOverlayColor(colLayer1Base, colLayer2Base, 1 - root.contentTransparency)
         property color colLayer2Hover: ColorUtils.solveOverlayColor(colLayer1Base, ColorUtils.mix(colLayer2Base, colOnLayer2, 0.90), 1 - root.contentTransparency)
         property color colLayer2Active: ColorUtils.solveOverlayColor(colLayer1Base, ColorUtils.mix(colLayer2Base, colOnLayer2, 0.80), 1 - root.contentTransparency);
-        property color colLayer2Disabled: ColorUtils.solveOverlayColor(colLayer1Base, ColorUtils.mix(colLayer2Base, m3colors.m3background, 0.8), 1 - root.contentTransparency);
-        property color colOnLayer2: m3colors.m3onSurface;
-        property color colOnLayer2Disabled: ColorUtils.mix(colOnLayer2, m3colors.m3background, 0.4);
+        property color colLayer2Disabled: ColorUtils.solveOverlayColor(colLayer1Base, ColorUtils.mix(colLayer2Base, Impulse.base, 0.8), 1 - root.contentTransparency);
+        property color colOnLayer2: Impulse.ink;
+        property color colOnLayer2Disabled: ColorUtils.mix(colOnLayer2, Impulse.base, 0.4);
         // Layer 3
-        property color colLayer3Base: m3colors.m3surfaceContainerHigh
+        property color colLayer3Base: Impulse.raised
         property color colLayer3: ColorUtils.solveOverlayColor(colLayer2Base, colLayer3Base, 1 - root.contentTransparency)
         property color colLayer3Hover: ColorUtils.solveOverlayColor(colLayer2Base, ColorUtils.mix(colLayer3Base, colOnLayer3, 0.90), 1 - root.contentTransparency)
         property color colLayer3Active: ColorUtils.solveOverlayColor(colLayer2Base, ColorUtils.mix(colLayer3Base, colOnLayer3, 0.80), 1 - root.contentTransparency);
-        property color colOnLayer3: m3colors.m3onSurface;
+        property color colOnLayer3: Impulse.ink;
         // Layer 4
-        property color colLayer4Base: m3colors.m3surfaceContainerHighest
+        property color colLayer4Base: Impulse.field
         property color colLayer4: ColorUtils.solveOverlayColor(colLayer3Base, colLayer4Base, 1 - root.contentTransparency)
         property color colLayer4Hover: ColorUtils.solveOverlayColor(colLayer3Base, ColorUtils.mix(colLayer4Base, colOnLayer4, 0.90), 1 - root.contentTransparency)
         property color colLayer4Active: ColorUtils.solveOverlayColor(colLayer3Base, ColorUtils.mix(colLayer4Base, colOnLayer4, 0.80), 1 - root.contentTransparency);
-        property color colOnLayer4: m3colors.m3onSurface;
+        property color colOnLayer4: Impulse.ink;
         // Primary
-        property color colPrimary: m3colors.m3primary
-        property color colOnPrimary: m3colors.m3onPrimary
+        property color colPrimary: Impulse.accent
+        property color colOnPrimary: Impulse.dark ? Impulse.warmInk : "white"
         property color colPrimaryHover: ColorUtils.mix(colors.colPrimary, colLayer1Hover, 0.87)
         property color colPrimaryActive: ColorUtils.mix(colors.colPrimary, colLayer1Active, 0.7)
-        property color colPrimaryContainer: m3colors.m3primaryContainer
+        property color colPrimaryContainer: Impulse.warmTint
         property color colPrimaryContainerHover: ColorUtils.mix(colors.colPrimaryContainer, colors.colOnPrimaryContainer, 0.9)
         property color colPrimaryContainerActive: ColorUtils.mix(colors.colPrimaryContainer, colors.colOnPrimaryContainer, 0.8)
-        property color colOnPrimaryContainer: m3colors.m3onPrimaryContainer
+        property color colOnPrimaryContainer: Impulse.accent
         // Secondary
-        property color colSecondary: m3colors.m3secondary
-        property color colSecondaryHover: ColorUtils.mix(m3colors.m3secondary, colLayer1Hover, 0.85)
-        property color colSecondaryActive: ColorUtils.mix(m3colors.m3secondary, colLayer1Active, 0.4)
-        property color colOnSecondary: m3colors.m3onSecondary
-        property color colSecondaryContainer: m3colors.m3secondaryContainer
-        property color colSecondaryContainerHover: ColorUtils.mix(m3colors.m3secondaryContainer, m3colors.m3onSecondaryContainer, 0.90)
-        property color colSecondaryContainerActive: ColorUtils.mix(m3colors.m3secondaryContainer, m3colors.m3onSecondaryContainer, 0.54)
-        property color colOnSecondaryContainer: m3colors.m3onSecondaryContainer
+        property color colSecondary: Impulse.blue
+        property color colSecondaryHover: ColorUtils.mix(Impulse.blue, colLayer1Hover, 0.85)
+        property color colSecondaryActive: ColorUtils.mix(Impulse.blue, colLayer1Active, 0.4)
+        property color colOnSecondary: Impulse.dark ? Impulse.base : "white"
+        property color colSecondaryContainer: Impulse.field
+        property color colSecondaryContainerHover: ColorUtils.mix(colSecondaryContainer, colOnSecondaryContainer, 0.92)
+        property color colSecondaryContainerActive: ColorUtils.mix(colSecondaryContainer, colOnSecondaryContainer, 0.86)
+        property color colOnSecondaryContainer: Impulse.ink
         // Tertiary
-        property color colTertiary: m3colors.m3tertiary
-        property color colTertiaryHover: ColorUtils.mix(m3colors.m3tertiary, colLayer1Hover, 0.85)
-        property color colTertiaryActive: ColorUtils.mix(m3colors.m3tertiary, colLayer1Active, 0.4)
-        property color colTertiaryContainer: m3colors.m3tertiaryContainer
-        property color colTertiaryContainerHover: ColorUtils.mix(m3colors.m3tertiaryContainer, m3colors.m3onTertiaryContainer, 0.90)
-        property color colTertiaryContainerActive: ColorUtils.mix(m3colors.m3tertiaryContainer, colLayer1Active, 0.54)
-        property color colOnTertiary: m3colors.m3onTertiary
-        property color colOnTertiaryContainer: m3colors.m3onTertiaryContainer
+        property color colTertiary: Impulse.blue
+        property color colTertiaryHover: ColorUtils.mix(Impulse.blue, colLayer1Hover, 0.85)
+        property color colTertiaryActive: ColorUtils.mix(Impulse.blue, colLayer1Active, 0.4)
+        property color colTertiaryContainer: Impulse.dark ? "#263342" : "#deebf6"
+        property color colTertiaryContainerHover: ColorUtils.mix(colTertiaryContainer, colOnTertiaryContainer, 0.92)
+        property color colTertiaryContainerActive: ColorUtils.mix(colTertiaryContainer, colOnTertiaryContainer, 0.86)
+        property color colOnTertiary: colOnSecondary
+        property color colOnTertiaryContainer: Impulse.blue
         // Surface
-        property color colBackgroundSurfaceContainer: ColorUtils.transparentize(m3colors.m3surfaceContainer, root.backgroundTransparency)
-        property color colSurfaceContainerLow: ColorUtils.solveOverlayColor(m3colors.m3background, m3colors.m3surfaceContainerLow, 1 - root.contentTransparency)
-        property color colSurfaceContainer: ColorUtils.solveOverlayColor(m3colors.m3surfaceContainerLow, m3colors.m3surfaceContainer, 1 - root.contentTransparency)
-        property color colSurfaceContainerHigh: ColorUtils.solveOverlayColor(m3colors.m3surfaceContainer, m3colors.m3surfaceContainerHigh, 1 - root.contentTransparency)
-        property color colSurfaceContainerHighest: ColorUtils.solveOverlayColor(m3colors.m3surfaceContainerHigh, m3colors.m3surfaceContainerHighest, 1 - root.contentTransparency)
-        property color colSurfaceContainerHighestHover: ColorUtils.mix(m3colors.m3surfaceContainerHighest, m3colors.m3onSurface, 0.95)
-        property color colSurfaceContainerHighestActive: ColorUtils.mix(m3colors.m3surfaceContainerHighest, m3colors.m3onSurface, 0.85)
-        property color colOnSurface: m3colors.m3onSurface
-        property color colOnSurfaceVariant: m3colors.m3onSurfaceVariant
+        property color colBackgroundSurfaceContainer: ColorUtils.transparentize(Impulse.surface, root.backgroundTransparency)
+        property color colSurfaceContainerLow: ColorUtils.solveOverlayColor(Impulse.base, Impulse.card, 1 - root.contentTransparency)
+        property color colSurfaceContainer: ColorUtils.solveOverlayColor(Impulse.card, Impulse.surface, 1 - root.contentTransparency)
+        property color colSurfaceContainerHigh: ColorUtils.solveOverlayColor(Impulse.surface, Impulse.raised, 1 - root.contentTransparency)
+        property color colSurfaceContainerHighest: ColorUtils.solveOverlayColor(Impulse.raised, Impulse.field, 1 - root.contentTransparency)
+        property color colSurfaceContainerHighestHover: ColorUtils.mix(Impulse.field, Impulse.ink, 0.95)
+        property color colSurfaceContainerHighestActive: ColorUtils.mix(Impulse.field, Impulse.ink, 0.85)
+        property color colOnSurface: Impulse.ink
+        property color colOnSurfaceVariant: Impulse.muted
         // Misc
-        property color colTooltip: m3colors.m3inverseSurface
-        property color colOnTooltip: m3colors.m3inverseOnSurface
+        property color colTooltip: Impulse.surface
+        property color colOnTooltip: Impulse.ink
         property color colScrim: ColorUtils.transparentize(m3colors.m3scrim, 0.5)
         property color colShadow: ColorUtils.transparentize(m3colors.m3shadow, 0.7)
-        property color colOutline: m3colors.m3outline
-        property color colOutlineVariant: m3colors.m3outlineVariant
+        property color colOutline: Impulse.muted
+        property color colOutlineVariant: Impulse.line
         property color colError: m3colors.m3error
         property color colErrorHover: ColorUtils.mix(m3colors.m3error, colLayer1Hover, 0.85)
         property color colErrorActive: ColorUtils.mix(m3colors.m3error, colLayer1Active, 0.7)
@@ -198,19 +198,17 @@ Singleton {
         property color colOnErrorContainer: m3colors.m3onErrorContainer
     }
 
-    // The Material 3 Expressive shape scale: generously rounded, pill-leaning.
-    // (Flash-Impulse)
     rounding: QtObject {
         property int unsharpen: 2
         property int unsharpenmore: 6
-        property int verysmall: 10
-        property int small: 15
-        property int normal: 21
-        property int large: 28
-        property int verylarge: 38
+        property int verysmall: 5
+        property int small: Impulse.controlRadius
+        property int normal: 9
+        property int large: Impulse.panelRadius
+        property int verylarge: 16
         property int full: 9999
-        property int screenRounding: large
-        property int windowRounding: 26
+        property int screenRounding: 20
+        property int windowRounding: Impulse.panelRadius
     }
 
     font: QtObject {
@@ -240,8 +238,8 @@ Singleton {
             property int smallest: 10
             property int smaller: 12
             property int smallie: 13
-            property int small: 15
-            property int normal: 16
+            property int small: 14
+            property int normal: 15
             property int large: 17
             property int larger: 19
             property int huge: 22
@@ -251,10 +249,10 @@ Singleton {
     }
 
     animationCurves: QtObject {
-        readonly property list<real> expressiveFastSpatial: [0.42, 1.67, 0.21, 0.90, 1, 1] // Default, 350ms
-        readonly property list<real> expressiveDefaultSpatial: [0.38, 1.21, 0.22, 1.00, 1, 1] // Default, 500ms
-        readonly property list<real> expressiveSlowSpatial: [0.39, 1.29, 0.35, 0.98, 1, 1] // Default, 650ms
-        readonly property list<real> expressiveEffects: [0.34, 0.80, 0.34, 1.00, 1, 1] // Default, 200ms
+        readonly property list<real> expressiveFastSpatial: [0.22, 0.68, 0.22, 1, 1, 1]
+        readonly property list<real> expressiveDefaultSpatial: [0.2, 0.78, 0.18, 1, 1, 1]
+        readonly property list<real> expressiveSlowSpatial: [0.22, 0.68, 0.16, 1, 1, 1]
+        readonly property list<real> expressiveEffects: [0.22, 0.68, 0.22, 1, 1, 1]
         readonly property list<real> emphasized: [0.05, 0, 2 / 15, 0.06, 1 / 6, 0.4, 5 / 24, 0.82, 0.25, 1, 1, 1]
         readonly property list<real> emphasizedFirstHalf: [0.05, 0, 2 / 15, 0.06, 1 / 6, 0.4, 5 / 24, 0.82]
         readonly property list<real> emphasizedLastHalf: [5 / 24, 0.82, 0.25, 1, 1, 1]
@@ -263,10 +261,10 @@ Singleton {
         readonly property list<real> standard: [0.2, 0, 0, 1, 1, 1]
         readonly property list<real> standardAccel: [0.3, 0, 1, 1, 1, 1]
         readonly property list<real> standardDecel: [0, 0, 0, 1, 1, 1]
-        readonly property real expressiveFastSpatialDuration: 350
-        readonly property real expressiveDefaultSpatialDuration: 500
-        readonly property real expressiveSlowSpatialDuration: 650
-        readonly property real expressiveEffectsDuration: 200
+        readonly property real expressiveFastSpatialDuration: Impulse.ms(180)
+        readonly property real expressiveDefaultSpatialDuration: Impulse.ms(275)
+        readonly property real expressiveSlowSpatialDuration: Impulse.ms(360)
+        readonly property real expressiveEffectsDuration: Impulse.ms(145)
     }
 
     animation: QtObject {
@@ -284,23 +282,8 @@ Singleton {
             }
         }
 
-        /**
-         * How anything you can click answers being clicked.
-         *
-         * RippleButton covers most of the shell, but the things you press most
-         * often in the bar — tray icons, the clock, the media chip, the battery
-         * — are bare MouseAreas, and they were the ones giving no feedback at
-         * all. The depth lives here so those and RippleButton cannot drift
-         * apart; RippleButton keeps its own asymmetric timing, because a button
-         * large enough to have a ripple can afford a slower spring back than a
-         * 20px tray icon.
-         *
-         * The curve is expressiveFastSpatial, whose second control point is at
-         * 1.67 — it overshoots and settles, which is what makes this read as
-         * something springing back rather than something resizing.
-         */
         property QtObject press: QtObject {
-            property real scale: 0.96
+            property real scale: 1
             property int duration: animationCurves.expressiveFastSpatialDuration
             property int type: Easing.BezierSpline
             property list<real> bezierCurve: animationCurves.expressiveFastSpatial
@@ -328,13 +311,13 @@ Singleton {
         }
 
         property QtObject elementMoveEnter: QtObject {
-            property int duration: 400
+            property int duration: Impulse.ms(310)
             property int type: Easing.BezierSpline
             property list<real> bezierCurve: animationCurves.emphasizedDecel
             property int velocity: 650
             property Component numberAnimation: Component {
                 NumberAnimation {
-                    alwaysRunToEnd: true
+                    alwaysRunToEnd: false
                     duration: root.animation.elementMoveEnter.duration
                     easing.type: root.animation.elementMoveEnter.type
                     easing.bezierCurve: root.animation.elementMoveEnter.bezierCurve
@@ -343,13 +326,13 @@ Singleton {
         }
 
         property QtObject elementMoveExit: QtObject {
-            property int duration: 200
+            property int duration: Impulse.ms(180)
             property int type: Easing.BezierSpline
             property list<real> bezierCurve: animationCurves.emphasizedAccel
             property int velocity: 650
             property Component numberAnimation: Component {
                 NumberAnimation {
-                    alwaysRunToEnd: true
+                    alwaysRunToEnd: false
                     duration: root.animation.elementMoveExit.duration
                     easing.type: root.animation.elementMoveExit.type
                     easing.bezierCurve: root.animation.elementMoveExit.bezierCurve
@@ -368,7 +351,7 @@ Singleton {
                 easing.bezierCurve: root.animation.elementMoveFast.bezierCurve
             }}
             property Component numberAnimation: Component { NumberAnimation {
-                alwaysRunToEnd: true
+                alwaysRunToEnd: false
                 duration: root.animation.elementMoveFast.duration
                 easing.type: root.animation.elementMoveFast.type
                 easing.bezierCurve: root.animation.elementMoveFast.bezierCurve
@@ -376,13 +359,13 @@ Singleton {
         }
 
         property QtObject elementResize: QtObject {
-            property int duration: 300
+            property int duration: Impulse.ms(245)
             property int type: Easing.BezierSpline
             property list<real> bezierCurve: animationCurves.emphasized
             property int velocity: 650
             property Component numberAnimation: Component {
                 NumberAnimation {
-                    alwaysRunToEnd: true
+                    alwaysRunToEnd: false
                     duration: root.animation.elementResize.duration
                     easing.type: root.animation.elementResize.type
                     easing.bezierCurve: root.animation.elementResize.bezierCurve
@@ -391,12 +374,12 @@ Singleton {
         }
 
         property QtObject clickBounce: QtObject {
-            property int duration: 400
+            property int duration: Impulse.ms(310)
             property int type: Easing.BezierSpline
             property list<real> bezierCurve: animationCurves.expressiveDefaultSpatial
             property int velocity: 850
             property Component numberAnimation: Component { NumberAnimation {
-                alwaysRunToEnd: true
+                alwaysRunToEnd: false
                 duration: root.animation.clickBounce.duration
                 easing.type: root.animation.clickBounce.type
                 easing.bezierCurve: root.animation.clickBounce.bezierCurve
@@ -404,7 +387,7 @@ Singleton {
         }
         
         property QtObject scroll: QtObject {
-            property int duration: 200
+            property int duration: Impulse.ms(180)
             property int type: Easing.BezierSpline
             property list<real> bezierCurve: root.animationCurves.standardDecel
         }
@@ -438,7 +421,7 @@ Singleton {
         property real mediaControlsWidth: 440
         property real mediaControlsHeight: 160
         property real notificationPopupWidth: 410
-        property real osdWidth: 180
+        property real osdWidth: 254
         property real searchWidthCollapsed: 210
         property real searchWidth: 360
         property real sidebarWidth: 489

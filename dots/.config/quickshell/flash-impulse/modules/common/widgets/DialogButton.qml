@@ -13,7 +13,7 @@ RippleButton {
     padding: 14
     implicitHeight: 36
     implicitWidth: buttonTextWidget.implicitWidth + padding * 2
-    buttonRadius: Appearance?.rounding.full ?? 9999
+    buttonRadius: Appearance.rounding.small
 
     property color colEnabled: Appearance?.colors.colPrimary ?? "#65558F"
     property color colDisabled: Appearance?.m3colors.m3outline ?? "#8D8C96"

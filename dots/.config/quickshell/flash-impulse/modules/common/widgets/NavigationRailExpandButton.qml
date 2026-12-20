@@ -12,7 +12,7 @@ RippleButton {
     downAction: () => {
         parent.expanded = !parent.expanded;
     }
-    buttonRadius: Appearance.rounding.full
+    buttonRadius: Appearance.rounding.small
 
     rotation: root.parent.expanded ? 0 : -180
     Behavior on rotation {

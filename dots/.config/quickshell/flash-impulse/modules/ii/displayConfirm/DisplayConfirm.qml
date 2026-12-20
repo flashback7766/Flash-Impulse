@@ -94,13 +94,13 @@ Scope {
                     RippleButtonWithIcon {
                         materialIcon: "close"
                         mainText: Translation.tr("Revert")
-                        buttonRadius: Appearance.rounding.full
+                        buttonRadius: Appearance.rounding.small
                         onClicked: DisplayManager.revertNow()
                     }
                     RippleButtonWithIcon {
                         materialIcon: "check"
                         mainText: Translation.tr("Keep changes")
-                        buttonRadius: Appearance.rounding.full
+                        buttonRadius: Appearance.rounding.small
                         colBackground: Appearance.colors.colPrimary
                         colBackgroundHover: Appearance.colors.colPrimaryHover
                         colRipple: Appearance.colors.colPrimaryActive

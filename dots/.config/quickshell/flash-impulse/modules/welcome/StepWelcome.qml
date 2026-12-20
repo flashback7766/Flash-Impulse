@@ -19,12 +19,11 @@ ContentPage {
             Layout.fillWidth: true
             spacing: 16
 
-            MaterialSymbol {
+            Item {
                 Layout.alignment: Qt.AlignTop
-                text: "bolt"
-                iconSize: 44
-                fill: 1
-                color: Appearance.colors.colPrimary
+                implicitWidth: 44
+                implicitHeight: 44
+                ImpulseMark { anchors.centerIn: parent; scale: 1.8 }
             }
             ColumnLayout {
                 Layout.fillWidth: true

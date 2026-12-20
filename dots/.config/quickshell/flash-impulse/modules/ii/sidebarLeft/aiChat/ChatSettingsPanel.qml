@@ -63,7 +63,7 @@ Item {
         anchors.fill: parent
         // Opaque for the same reason the history sheet is: the layer colours are
         // semi-transparent by design and this has to hide the conversation.
-        color: Appearance.m3colors.m3surfaceContainerLow
+        color: Appearance.colors.colLayer1Base
         radius: Appearance.rounding.normal
 
         transform: Translate {
@@ -106,7 +106,7 @@ Item {
                     RippleButton {
                         implicitWidth: 34
                         implicitHeight: 34
-                        buttonRadius: Appearance.rounding.full
+                        buttonRadius: Appearance.rounding.small
                         onClicked: root.close()
                         contentItem: MaterialSymbol {
                             horizontalAlignment: Text.AlignHCenter
@@ -243,7 +243,7 @@ Item {
 
                                     implicitHeight: 30
                                     implicitWidth: profileRow.implicitWidth + 20
-                                    buttonRadius: Appearance.rounding.full
+                                    buttonRadius: Appearance.rounding.small
                                     toggled: profileChip.active
                                     colBackground: Appearance.colors.colLayer2
                                     colBackgroundHover: Appearance.colors.colLayer2Hover
@@ -577,7 +577,7 @@ Item {
                                         Layout.alignment: Qt.AlignVCenter
                                         implicitWidth: 28
                                         implicitHeight: 28
-                                        buttonRadius: Appearance.rounding.full
+                                        buttonRadius: Appearance.rounding.small
                                         onClicked: Ai.memory.forget(memoryRow.modelData.id)
                                         contentItem: MaterialSymbol {
                                             horizontalAlignment: Text.AlignHCenter
@@ -597,7 +597,7 @@ Item {
                             visible: (Ai.memory?.count ?? 0) > 1
                             implicitHeight: 30
                             implicitWidth: forgetAllRow.implicitWidth + 20
-                            buttonRadius: Appearance.rounding.full
+                            buttonRadius: Appearance.rounding.small
                             onClicked: Ai.memory.forgetAll()
                             contentItem: RowLayout {
                                 id: forgetAllRow
@@ -700,7 +700,7 @@ Item {
                                         RippleButton {
                                             implicitWidth: 28
                                             implicitHeight: 28
-                                            buttonRadius: Appearance.rounding.full
+                                            buttonRadius: Appearance.rounding.small
                                             onClicked: serverRow.modelData.start()
                                             contentItem: MaterialSymbol {
                                                 horizontalAlignment: Text.AlignHCenter
@@ -714,7 +714,7 @@ Item {
                                         RippleButton {
                                             implicitWidth: 28
                                             implicitHeight: 28
-                                            buttonRadius: Appearance.rounding.full
+                                            buttonRadius: Appearance.rounding.small
                                             onClicked: Ai.removeMcpServer(serverRow.modelData.name)
                                             contentItem: MaterialSymbol {
                                                 horizontalAlignment: Text.AlignHCenter
@@ -780,7 +780,7 @@ Item {
                                 id: addMcpButton
                                 implicitWidth: 34
                                 implicitHeight: 34
-                                buttonRadius: Appearance.rounding.full
+                                buttonRadius: Appearance.rounding.small
                                 enabled: mcpNameField.text.trim().length > 0 && mcpCommandField.text.trim().length > 0
                                 onClicked: {
                                     if (!enabled) return;
@@ -811,7 +811,7 @@ Item {
 
                             RippleButton {
                                 implicitHeight: 32
-                                buttonRadius: Appearance.rounding.full
+                                buttonRadius: Appearance.rounding.small
                                 colBackground: Appearance.colors.colLayer2
                                 colBackgroundHover: Appearance.colors.colLayer2Hover
                                 enabled: Ai.messageIDs.length > 0

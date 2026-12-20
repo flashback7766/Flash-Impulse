@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 
-import Qt.labs.synchronizer
 import Qt5Compat.GraphicalEffects
 import QtQuick
 import QtQuick.Layouts
@@ -19,7 +18,7 @@ Item { // Wrapper
     readonly property int typingDebounceInterval: 200
     readonly property int typingResultLimit: 15 // Should be enough to cover the whole view
 
-    property string searchingText: LauncherSearch.query
+    readonly property string searchingText: searchBar.searchInput.text
     property bool showResults: searchingText != ""
     implicitWidth: searchWidgetContent.implicitWidth + Appearance.sizes.elevationMargin * 2
     implicitHeight: searchWidgetContent.implicitHeight + searchBar.verticalPadding * 2 + Appearance.sizes.elevationMargin * 2
@@ -37,7 +36,7 @@ Item { // Wrapper
     }
 
     function cancelSearch() {
-        searchBar.searchInput.selectAll();
+        searchBar.searchInput.clear();
         LauncherSearch.query = "";
         searchBar.animateWidth = true;
     }
@@ -110,7 +109,9 @@ Item { // Wrapper
         clip: true
         implicitWidth: columnLayout.implicitWidth
         implicitHeight: columnLayout.implicitHeight
-        radius: searchBar.height / 2 + searchBar.verticalPadding
+        radius: Impulse.panelRadius
+        border.width: 1
+        border.color: Impulse.line
         color: Appearance.colors.colBackgroundSurfaceContainer
 
         Behavior on implicitHeight {
@@ -127,27 +128,25 @@ Item { // Wrapper
             }
             spacing: 0
 
-            // clip: true
-            layer.enabled: true
-            layer.effect: OpacityMask {
-                maskSource: Rectangle {
-                    width: searchWidgetContent.width
-                    height: searchWidgetContent.width
-                    radius: searchWidgetContent.radius
-                }
-            }
-
             SearchBar {
                 id: searchBar
+                onAcceptFirst: {
+                    const entry = LauncherSearch.results[0];
+                    if (!root.showResults || !entry || entry.shown === false) return;
+                    GlobalStates.overviewOpen = false;
+                    entry.execute();
+                }
+                onFocusResults: {
+                    appResults.currentIndex = 0;
+                    appResults.forceActiveFocus();
+                }
                 property real verticalPadding: 4
                 Layout.fillWidth: true
                 Layout.leftMargin: 10
                 Layout.rightMargin: 4
                 Layout.topMargin: verticalPadding
                 Layout.bottomMargin: verticalPadding
-                Synchronizer on searchingText {
-                    property alias source: root.searchingText
-                }
+                searchingText: root.searchingText
             }
 
             Rectangle {
@@ -162,17 +161,17 @@ Item { // Wrapper
                 id: appResults
                 visible: root.showResults
                 Layout.fillWidth: true
-                implicitHeight: Math.min(600, appResults.contentHeight + topMargin + bottomMargin)
+                implicitHeight: Math.min(600, Math.max(80, (root.QsWindow.window?.height ?? 720) - 135), appResults.contentHeight + topMargin + bottomMargin)
                 clip: true
                 topMargin: 10
                 bottomMargin: 10
                 spacing: 2
-                KeyNavigation.up: searchBar
-                highlightMoveDuration: 100
-
-                onFocusChanged: {
-                    if (focus)
-                        appResults.currentIndex = 1;
+                highlightMoveDuration: Impulse.ms(110)
+                Keys.onPressed: event => {
+                    if (event.key === Qt.Key_Up && currentIndex <= 0) {
+                        root.focusSearchInput();
+                        event.accepted = true;
+                    }
                 }
 
                 Connections {

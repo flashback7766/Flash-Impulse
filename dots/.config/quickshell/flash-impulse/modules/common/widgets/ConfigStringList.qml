@@ -79,7 +79,7 @@ ColumnLayout {
                     RippleButton {
                         implicitWidth: 20
                         implicitHeight: 20
-                        buttonRadius: Appearance.rounding.full
+                        buttonRadius: Appearance.rounding.small
                         onClicked: root.removeAt(chip.index)
                         contentItem: MaterialSymbol {
                             anchors.centerIn: parent

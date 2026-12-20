@@ -8,6 +8,11 @@ import qs.services
 MouseArea {
     id: root
     required property bool graphs
+    required property real available
+    readonly property var prefs: Config.options.bar.resources
+    readonly property bool extraMemory: available >= 365 && prefs.showVram && ResourceUsage.gpuDetected && ResourceUsage.vramTotal > 0
+    readonly property bool extraSwap: available >= (extraMemory ? 458 : 365) && prefs.alwaysShowSwap && ResourceUsage.swapTotal > 0
+    readonly property bool showGraphs: graphs && available >= (430 + (extraMemory ? 95 : 0) + (extraSwap ? 140 : 0))
     required property bool dense
     implicitWidth: meters.implicitWidth
     implicitHeight: 36
@@ -16,6 +21,9 @@ MouseArea {
     component Reading: RowLayout {
         id: reading
         required property string label
+        required property int threshold
+        property real load: percent
+        readonly property bool warning: load >= threshold
         required property real percent
         required property var samples
         required property color tint
@@ -31,13 +39,13 @@ MouseArea {
         }
         Loader {
             visible: active
-            active: root.graphs && root.visible
+            active: root.showGraphs && root.visible && reading.samples.length > 0
             sourceComponent: Canvas {
                 id: chart
                 implicitWidth: 46
                 implicitHeight: 20
                 property var history: reading.samples
-                property color strokeColor: reading.tint
+                property color strokeColor: reading.warning ? Appearance.colors.colError : reading.tint
                 property real phase: 1
                 onHistoryChanged: {
                     if (Impulse.continuous && visible && history.length > 24) advance.restart()
@@ -73,6 +81,7 @@ MouseArea {
         }
         ImpulseText {
             text: Math.round(reading.displayed) + "%"
+            color: reading.warning ? Appearance.colors.colError : Impulse.ink
             // Keep the tray still as utilization crosses a digit boundary.
             Layout.minimumWidth: reading.label === "CPU" && Config.options.bar.resources.cpuPerCoreSum ? (root.dense ? 40 : 46) : (root.dense ? 32 : 37)
             horizontalAlignment: Text.AlignLeft
@@ -86,6 +95,9 @@ MouseArea {
         spacing: root.dense ? 9 : 16
         Reading {
             label: "CPU"
+            visible: root.prefs.alwaysShowCpu || !MprisController.activePlayer?.trackTitle
+            load: 100 * ResourceUsage.cpuUsage
+            threshold: root.prefs.cpuWarningThreshold
             percent: 100 * (Config.options.bar.resources.cpuPerCoreSum ? ResourceUsage.cpuUsageSum : ResourceUsage.cpuUsage)
             samples: ResourceUsage.cpuUsageHistory
             tint: Impulse.accent
@@ -93,12 +105,30 @@ MouseArea {
         Reading {
             visible: ResourceUsage.gpuDetected && Config.options.bar.resources.showGpu
             label: "GPU"
+            threshold: root.prefs.gpuWarningThreshold
             percent: ResourceUsage.gpuUsageEffective
             samples: ResourceUsage.gpuUsageHistory
             tint: Impulse.blue
         }
         Reading {
+            label: "VRAM"
+            visible: root.extraMemory
+            threshold: root.prefs.vramWarningThreshold
+            percent: 100 * ResourceUsage.vramUsedPercentage
+            samples: []
+            tint: Impulse.blue
+        }
+        Reading {
+            label: "SWAP"
+            visible: root.extraSwap
+            threshold: root.prefs.swapWarningThreshold
+            percent: 100 * ResourceUsage.swapUsedPercentage
+            samples: ResourceUsage.swapUsageHistory
+            tint: Impulse.blue
+        }
+        Reading {
             label: "RAM"
+            threshold: root.prefs.memoryWarningThreshold
             percent: 100 * ResourceUsage.memoryUsedPercentage
             samples: ResourceUsage.memoryUsageHistory
             tint: Impulse.dark ? "#b1d8bc" : "#427654"

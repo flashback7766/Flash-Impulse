@@ -18,12 +18,12 @@ Text {
         pixelSize: Appearance?.font.pixelSize.small ?? 15
         variableAxes: shouldUseNumberFont ? ({}) : Appearance.font.variableAxes.main
     }
-    color: Appearance?.m3colors.m3onBackground ?? "black"
-    linkColor: Appearance?.m3colors.m3primary
+    color: Impulse.ink
+    linkColor: Impulse.blue
 
     component Anim: NumberAnimation {
         target: root
-        duration: 300 / 2
+        duration: Impulse.ms(100)
         easing.type: Easing.BezierSpline
         easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve
     }
@@ -37,7 +37,7 @@ Text {
         id: textAnimationBehavior
         property real originalX: root.x
         property real originalY: root.y
-        enabled: root.animateChange
+        enabled: root.animateChange && Impulse.motion
 
         SequentialAnimation {
             alwaysRunToEnd: true

@@ -13,6 +13,18 @@ import qs
  */
 Singleton {
     id: root
+    // A compositor reload can close the IPC socket halfway through a
+    // snapshot. Keep the last complete data until the next event.
+    function snapshot(text, array) {
+        if (!text.trim()) return null;
+        try {
+            const value = JSON.parse(text);
+            return value && typeof value === "object" && Array.isArray(value) === array ? value : null;
+        } catch (error) {
+            return null;
+        }
+    }
+
     property var windowList: []
     property var addresses: []
     property var windowByAddress: ({})
@@ -219,7 +231,9 @@ Singleton {
         stdout: StdioCollector {
             id: clientsCollector
             onStreamFinished: {
-                root.windowList = JSON.parse(clientsCollector.text)
+                const data = root.snapshot(clientsCollector.text, true);
+                if (!data) return;
+                root.windowList = data
                 let tempWinByAddress = {};
                 for (var i = 0; i < root.windowList.length; ++i) {
                     var win = root.windowList[i];
@@ -237,7 +251,9 @@ Singleton {
         stdout: StdioCollector {
             id: monitorsCollector
             onStreamFinished: {
-                root.monitors = JSON.parse(monitorsCollector.text);
+                const data = root.snapshot(monitorsCollector.text, true);
+                if (!data) return;
+                root.monitors = data;
                 root.recoverPhantomWorkspaces();
             }
         }
@@ -249,7 +265,9 @@ Singleton {
         stdout: StdioCollector {
             id: layersCollector
             onStreamFinished: {
-                root.layers = JSON.parse(layersCollector.text);
+                const data = root.snapshot(layersCollector.text, false);
+                if (!data) return;
+                root.layers = data;
             }
         }
     }
@@ -260,7 +278,9 @@ Singleton {
         stdout: StdioCollector {
             id: workspacesCollector
             onStreamFinished: {
-                var rawWorkspaces = JSON.parse(workspacesCollector.text);
+                const data = root.snapshot(workspacesCollector.text, true);
+                if (!data) return;
+                var rawWorkspaces = data;
                 // Filter out invalid workspace ids (e.g. lock-screen temp workspace 2147483647 - N)
                 root.workspaces = rawWorkspaces.filter(ws => ws.id >= 1 && ws.id <= 100);
                 let tempWorkspaceById = {};
@@ -280,7 +300,9 @@ Singleton {
         stdout: StdioCollector {
             id: activeWorkspaceCollector
             onStreamFinished: {
-                root.activeWorkspace = JSON.parse(activeWorkspaceCollector.text);
+                const data = root.snapshot(activeWorkspaceCollector.text, false);
+                if (!data) return;
+                root.activeWorkspace = data;
             }
         }
     }

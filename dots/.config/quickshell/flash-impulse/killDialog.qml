@@ -46,7 +46,7 @@ ApplicationWindow {
     maximumHeight: 300
     width: 400
     height: 300
-    color: Appearance.m3colors.m3background
+    color: Appearance.colors.colLayer0Base
 
     component ConflictingProgramGroup: ColumnLayout {
         id: conflictGroup
@@ -162,8 +162,8 @@ ApplicationWindow {
         }
         Rectangle {
             // Content container
-            color: Appearance.m3colors.m3surfaceContainerLow
-            radius: Appearance.rounding.windowRounding - root.contentPadding
+            color: Appearance.colors.colLayer1Base
+            radius: Impulse.controlRadius
             implicitHeight: contentColumn.implicitHeight
             implicitWidth: contentColumn.implicitWidth
             Layout.fillWidth: true

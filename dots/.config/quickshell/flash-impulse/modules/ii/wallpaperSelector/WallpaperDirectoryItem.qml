@@ -71,21 +71,9 @@ MouseArea {
                         fillMode: Image.PreserveAspectCrop
                         clip: true
 
-                        Connections {
-                            target: Wallpapers
-                            function onThumbnailGenerated(directory) {
-                                if (thumbnailImage.status !== Image.Error) return;
-                                if (FileUtils.parentDirectory(thumbnailImage.sourcePath) !== FileUtils.trimFileProtocol(directory)) return;
-                                thumbnailImage.source = "";
-                                thumbnailImage.source = thumbnailImage.thumbnailPath;
-                            }
-                            function onThumbnailGeneratedFile(filePath) {
-                                if (thumbnailImage.status !== Image.Error) return;
-                                if (Qt.resolvedUrl(thumbnailImage.sourcePath) !== Qt.resolvedUrl(filePath)) return;
-                                thumbnailImage.source = "";
-                                thumbnailImage.source = thumbnailImage.thumbnailPath;
-                            }
-                        }
+                        // A missing cache entry must not leave an empty card.
+                        // Decode the visible file at the requested preview size.
+                        fallbacks: [String(fileModelData.fileUrl || fileModelData.filePath)]
 
                         layer.enabled: true
                         layer.effect: OpacityMask {

@@ -28,6 +28,9 @@ TextField {
     background: Rectangle {
         id: background
         color: Appearance.colors.colLayer1
-        radius: Appearance.rounding.full
+        radius: Impulse.controlRadius
+        border.width: 1
+        border.color: filterField.activeFocus ? Impulse.accent : Impulse.line
+        Behavior on border.color { ColorAnimation { duration: Impulse.ms(140) } }
     }
 }

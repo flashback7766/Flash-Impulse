@@ -13,7 +13,7 @@ import Quickshell.Hyprland
 
 Scope {
     id: root
-    property var focusedScreen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name)
+    readonly property var focusedScreen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
 
     /**
      * 0 shut, 1 open, and everything in between while it moves.
@@ -31,7 +31,7 @@ Scope {
     property real reveal: GlobalStates.sessionOpen ? 1 : 0
     Behavior on reveal {
         NumberAnimation {
-            duration: GlobalStates.sessionOpen ? 500 : 260
+            duration: Impulse.ms(GlobalStates.sessionOpen ? 380 : 200)
             easing.type: Easing.Linear
         }
     }
@@ -75,7 +75,6 @@ Scope {
         sourceComponent: PanelWindow { // Session menu
             id: sessionRoot
             visible: sessionLoader.active
-            property string subtitle
 
             function hide() {
                 GlobalStates.sessionOpen = false;
@@ -121,8 +120,8 @@ Scope {
                 right: true
             }
 
-            implicitWidth: root.focusedScreen?.width ?? 0
-            implicitHeight: root.focusedScreen?.height ?? 0
+            screen: root.focusedScreen
+            implicitHeight: screen?.height ?? 1
 
             // The dim, as a circle wide enough to swallow the corners, opening
             // from the origin. Its alpha never animates — it is the size that
@@ -150,7 +149,7 @@ Scope {
                 scale: sessionRoot.shapeProgress
                 // Not quite opaque: the blur behind is worth seeing a little of,
                 // and it is what tells you the desktop is still there.
-                color: ColorUtils.transparentize(Appearance.m3colors.m3background, Appearance.m3colors.darkmode ? 0.20 : 0.16)
+                color: Qt.alpha(Impulse.base, 0.89)
             }
 
             MouseArea {
@@ -171,31 +170,7 @@ Scope {
                 readonly property real progress: GlobalStates.sessionOpen ? root.decel((root.reveal - 0.12) / 0.88) : root.decel(root.reveal)
 
                 opacity: progress
-                // Rises a little as it settles, and the whole block eases up from
-                // slightly under size. Transform rather than layout properties so
-                // none of this triggers a relayout per frame.
-                // Leans out of the origin on the way in, so the panel reads as
-                // having come from the button rather than merely appearing while
-                // the dim happened to sweep past. Capped hard: an origin in the
-                // far corner would otherwise fling the whole grid across the
-                // screen, which is a different animation and a worse one.
-                readonly property real leanX: Math.max(-70, Math.min(70, (sessionRoot.originX - sessionRoot.width / 2) * 0.16))
-                readonly property real leanY: Math.max(-70, Math.min(70, (sessionRoot.originY - sessionRoot.height / 2) * 0.16))
-
-                transform: [
-                    Scale {
-                        origin.x: contentColumn.width / 2
-                        origin.y: contentColumn.height / 2
-                        xScale: 0.93 + 0.07 * contentColumn.progress
-                        yScale: 0.93 + 0.07 * contentColumn.progress
-                    },
-                    Translate {
-                        x: (1 - contentColumn.progress) * contentColumn.leanX
-                        // The 28px rise it always had, plus whatever the origin
-                        // asks for.
-                        y: (1 - contentColumn.progress) * (28 + contentColumn.leanY)
-                    }
-                ]
+                transform: Translate { y: (1 - contentColumn.progress) * 18 }
 
                 Keys.onPressed: event => {
                     if (event.key === Qt.Key_Escape) {
@@ -229,28 +204,27 @@ Scope {
 
                 GridLayout {
                     columns: 4
-                    columnSpacing: 15
-                    rowSpacing: 15
+                    Layout.alignment: Qt.AlignHCenter
+                    columnSpacing: 10
+                    rowSpacing: 10
 
                     SessionActionButton {
                         id: sessionLock
+                        size: Math.min(150, (sessionRoot.width - 70) / 4)
                         appear: sessionRoot.appearAt(0)
-                        focus: sessionRoot.visible
+                        Component.onCompleted: forceActiveFocus()
                         buttonIcon: "lock"
                         buttonText: Translation.tr("Lock")
                         onClicked: {
                             Session.lock();
                             sessionRoot.hide();
                         }
-                        onFocusChanged: {
-                            if (focus)
-                                sessionRoot.subtitle = buttonText;
-                        }
                         KeyNavigation.right: sessionSleep
                         KeyNavigation.down: sessionHibernate
                     }
                     SessionActionButton {
                         id: sessionSleep
+                        size: Math.min(150, (sessionRoot.width - 70) / 4)
                         appear: sessionRoot.appearAt(1)
                         buttonIcon: "dark_mode"
                         buttonText: Translation.tr("Sleep")
@@ -258,16 +232,13 @@ Scope {
                             Session.suspend();
                             sessionRoot.hide();
                         }
-                        onFocusChanged: {
-                            if (focus)
-                                sessionRoot.subtitle = buttonText;
-                        }
                         KeyNavigation.left: sessionLock
                         KeyNavigation.right: sessionLogout
                         KeyNavigation.down: sessionShutdown
                     }
                     SessionActionButton {
                         id: sessionLogout
+                        size: Math.min(150, (sessionRoot.width - 70) / 4)
                         appear: sessionRoot.appearAt(2)
                         buttonIcon: "logout"
                         buttonText: Translation.tr("Logout")
@@ -275,16 +246,13 @@ Scope {
                             Session.logout();
                             sessionRoot.hide();
                         }
-                        onFocusChanged: {
-                            if (focus)
-                                sessionRoot.subtitle = buttonText;
-                        }
                         KeyNavigation.left: sessionSleep
                         KeyNavigation.right: sessionTaskManager
                         KeyNavigation.down: sessionReboot
                     }
                     SessionActionButton {
                         id: sessionTaskManager
+                        size: Math.min(150, (sessionRoot.width - 70) / 4)
                         appear: sessionRoot.appearAt(3)
                         buttonIcon: "browse_activity"
                         buttonText: Translation.tr("Task Manager")
@@ -292,16 +260,13 @@ Scope {
                             Session.launchTaskManager();
                             sessionRoot.hide();
                         }
-                        onFocusChanged: {
-                            if (focus)
-                                sessionRoot.subtitle = buttonText;
-                        }
                         KeyNavigation.left: sessionLogout
                         KeyNavigation.down: sessionFirmwareReboot
                     }
 
                     SessionActionButton {
                         id: sessionHibernate
+                        size: Math.min(150, (sessionRoot.width - 70) / 4)
                         appear: sessionRoot.appearAt(4)
                         buttonIcon: "downloading"
                         buttonText: Translation.tr("Hibernate")
@@ -309,15 +274,12 @@ Scope {
                             Session.hibernate();
                             sessionRoot.hide();
                         }
-                        onFocusChanged: {
-                            if (focus)
-                                sessionRoot.subtitle = buttonText;
-                        }
                         KeyNavigation.up: sessionLock
                         KeyNavigation.right: sessionShutdown
                     }
                     SessionActionButton {
                         id: sessionShutdown
+                        size: Math.min(150, (sessionRoot.width - 70) / 4)
                         appear: sessionRoot.appearAt(5)
                         buttonIcon: "power_settings_new"
                         buttonText: Translation.tr("Shutdown")
@@ -325,16 +287,13 @@ Scope {
                             Session.poweroff();
                             sessionRoot.hide();
                         }
-                        onFocusChanged: {
-                            if (focus)
-                                sessionRoot.subtitle = buttonText;
-                        }
                         KeyNavigation.left: sessionHibernate
                         KeyNavigation.right: sessionReboot
                         KeyNavigation.up: sessionSleep
                     }
                     SessionActionButton {
                         id: sessionReboot
+                        size: Math.min(150, (sessionRoot.width - 70) / 4)
                         appear: sessionRoot.appearAt(6)
                         buttonIcon: "restart_alt"
                         buttonText: Translation.tr("Reboot")
@@ -342,16 +301,13 @@ Scope {
                             Session.reboot();
                             sessionRoot.hide();
                         }
-                        onFocusChanged: {
-                            if (focus)
-                                sessionRoot.subtitle = buttonText;
-                        }
                         KeyNavigation.left: sessionShutdown
                         KeyNavigation.right: sessionFirmwareReboot
                         KeyNavigation.up: sessionLogout
                     }
                     SessionActionButton {
                         id: sessionFirmwareReboot
+                        size: Math.min(150, (sessionRoot.width - 70) / 4)
                         appear: sessionRoot.appearAt(7)
                         buttonIcon: "settings_applications"
                         buttonText: Translation.tr("Reboot to firmware settings")
@@ -359,19 +315,11 @@ Scope {
                             Session.rebootToFirmware();
                             sessionRoot.hide();
                         }
-                        onFocusChanged: {
-                            if (focus)
-                                sessionRoot.subtitle = buttonText;
-                        }
                         KeyNavigation.up: sessionTaskManager
                         KeyNavigation.left: sessionReboot
                     }
                 }
 
-                DescriptionLabel {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: sessionRoot.subtitle
-                }
             }
 
             ColumnLayout {

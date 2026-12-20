@@ -8,7 +8,7 @@ import QtQuick.Controls
 TextInput {
     color: Appearance.colors.colOnLayer1
     renderType: Text.NativeRendering
-    selectedTextColor: Appearance.m3colors.m3onSecondaryContainer
+    selectedTextColor: Appearance.colors.colOnSecondaryContainer
     selectionColor: Appearance.colors.colSecondaryContainer
     font {
         family: Appearance.font.family.main

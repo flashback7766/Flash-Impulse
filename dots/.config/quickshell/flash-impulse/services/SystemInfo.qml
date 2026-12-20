@@ -19,7 +19,6 @@ Singleton {
     property string supportUrl: ""
     property string bugReportUrl: ""
     property string privacyPolicyUrl: ""
-    property string logo: ""
     // Straight from the environment rather than through a shell round-trip. The
     // process that used to fill these reported back after the first requests had
     // already been built, so the model was told it was on no desktop at all.
@@ -52,19 +51,21 @@ Singleton {
             const idMatch = textOsRelease.match(/^ID=['"]?(.+?)['"]?\s*$/m)
             distroId = idMatch ? idMatch[1].trim() : "unknown"
 
-            // Extract additional URLs and logo
-            const homeUrlMatch = textOsRelease.match(/^HOME_URL=['"](.+?)['"]/m)
-            homeUrl = homeUrlMatch ? homeUrlMatch[1] : ""
-            const documentationUrlMatch = textOsRelease.match(/^DOCUMENTATION_URL=['"](.+?)['"]/m)
-            documentationUrl = documentationUrlMatch ? documentationUrlMatch[1] : ""
-            const supportUrlMatch = textOsRelease.match(/^SUPPORT_URL=['"](.+?)['"]/m)
-            supportUrl = supportUrlMatch ? supportUrlMatch[1] : ""
-            const bugReportUrlMatch = textOsRelease.match(/^BUG_REPORT_URL=['"](.+?)['"]/m)
-            bugReportUrl = bugReportUrlMatch ? bugReportUrlMatch[1] : ""
-            const privacyPolicyUrlMatch = textOsRelease.match(/^PRIVACY_POLICY_URL=['"](.+?)['"]/m)
-            privacyPolicyUrl = privacyPolicyUrlMatch ? privacyPolicyUrlMatch[1] : ""
-            const logoFieldMatch = textOsRelease.match(/^LOGO=['"]?(.+?)['"]?$/m)
-            logo = logoFieldMatch ? logoFieldMatch[1] : ""
+            // A local branding override can change ID and leave the previous
+            // distribution's links behind. Only use matching vendor metadata.
+            const links = distroId === "arch" && /^HOME_URL=['"]?https?:\/\/(?:www\.)?cachyos\.org\//m.test(textOsRelease)
+                ? (/^ID=['"]?arch['"]?\s*$/m.test(vendorRelease.text()) ? vendorRelease.text() : "")
+                : textOsRelease;
+            function url(key) {
+                const value = links.split("\n").find(line => line.startsWith(key + "="))
+                    ?.slice(key.length + 1).trim().replace(/^['"]|['"]$/g, "") ?? "";
+                return /^https?:\/\/[^\s]+$/.test(value) ? value : "";
+            }
+            homeUrl = url("HOME_URL");
+            documentationUrl = url("DOCUMENTATION_URL");
+            supportUrl = url("SUPPORT_URL");
+            bugReportUrl = url("BUG_REPORT_URL");
+            privacyPolicyUrl = url("PRIVACY_POLICY_URL");
 
             // Update the distroIcon property based on distroId
             switch (distroId) {
@@ -89,9 +90,6 @@ Singleton {
                 distroIcon = "nyarch-symbolic"
             }
 
-            if (logo.trim().length === 0) {
-                logo = distroIcon
-            }
         }
     }
 
@@ -107,6 +105,11 @@ Singleton {
         }
     }
 
+    FileView {
+        id: vendorRelease
+        path: "/usr/lib/os-release"
+        onLoaded: if (fileOsRelease.loaded) root.parseOsRelease()
+    }
     FileView {
         id: fileOsRelease
         path: "/etc/os-release"

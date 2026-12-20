@@ -100,5 +100,21 @@ ContentPage {
             value: Config.options.apps.manageUser
             onEdited: newValue => Config.options.apps.manageUser = newValue
         }
+        Flow {
+            Layout.fillWidth: true
+            spacing: 8
+            RippleButtonWithIcon {
+                materialIcon: "password"
+                mainText: Translation.tr("Change password")
+                enabled: Config.options.apps.changePassword.trim().length > 0
+                onClicked: Session.changePassword()
+            }
+            RippleButtonWithIcon {
+                materialIcon: "group"
+                mainText: Translation.tr("Manage users")
+                enabled: Config.options.apps.manageUser.trim().length > 0
+                onClicked: Quickshell.execDetached(["bash", "-c", Config.options.apps.manageUser])
+            }
+        }
     }
 }

@@ -49,7 +49,7 @@ Item {
         radius: Appearance.rounding.small
         color: Appearance.colors.colLayer2
         border.width: root.pending ? 1 : 0
-        border.color: Appearance.m3colors.m3tertiary
+        border.color: Appearance.colors.colTertiary
 
         Behavior on border.color {
             animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
@@ -83,7 +83,7 @@ Item {
                         MaterialSymbol {
                             Layout.alignment: Qt.AlignTop
                             iconSize: Appearance.font.pixelSize.larger
-                            color: root.pending ? Appearance.m3colors.m3tertiary : Appearance.colors.colSubtext
+                            color: root.pending ? Appearance.colors.colTertiary : Appearance.colors.colSubtext
                             text: root.pending ? "live_help" : "check_circle"
                         }
 
@@ -98,7 +98,7 @@ Item {
                                 visible: (questionEntry.modelData.header ?? "").length > 0
                                 font.pixelSize: Appearance.font.pixelSize.smallest
                                 font.weight: Font.DemiBold
-                                color: Appearance.m3colors.m3tertiary
+                                color: Appearance.colors.colTertiary
                                 text: (questionEntry.modelData.header ?? "").toUpperCase()
                             }
 
@@ -162,7 +162,7 @@ Item {
                                         Layout.leftMargin: 8
                                         iconSize: Appearance.font.pixelSize.normal
                                         color: optionButton.picked
-                                            ? Appearance.m3colors.m3onSecondaryContainer
+                                            ? Appearance.colors.colOnSecondaryContainer
                                             : Appearance.colors.colSubtext
                                         text: questionEntry.multi
                                             ? (optionButton.picked ? "check_box" : "check_box_outline_blank")
@@ -180,7 +180,7 @@ Item {
                                             font.pixelSize: Appearance.font.pixelSize.smaller
                                             font.weight: optionButton.picked ? Font.DemiBold : Font.Normal
                                             color: optionButton.picked
-                                                ? Appearance.m3colors.m3onSecondaryContainer
+                                                ? Appearance.colors.colOnSecondaryContainer
                                                 : Appearance.colors.colOnLayer1
                                             wrapMode: Text.Wrap
                                             text: optionButton.modelData.label ?? ""
@@ -234,8 +234,8 @@ Item {
                 enabled: root.complete
                 opacity: enabled ? 1 : 0.5
                 implicitHeight: 32
-                buttonRadius: Appearance.rounding.full
-                colBackground: Appearance.m3colors.m3tertiaryContainer
+                buttonRadius: Appearance.rounding.small
+                colBackground: Appearance.colors.colTertiaryContainer
                 colBackgroundHover: Appearance.colors.colSecondaryContainerHover
                 onClicked: Ai.submitAskAnswers(root.messageData)
 
@@ -243,7 +243,7 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     font.pixelSize: Appearance.font.pixelSize.smaller
                     font.weight: Font.DemiBold
-                    color: Appearance.m3colors.m3onTertiaryContainer
+                    color: Appearance.colors.colOnTertiaryContainer
                     text: root.complete
                         ? Translation.tr("Send")
                         : Translation.tr("Pick an answer for each")

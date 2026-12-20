@@ -8,7 +8,7 @@ Rectangle {
     property bool hover: false
     property bool press: false
     property bool drag: false
-    property color contentColor: C.Appearance.m3colors.m3onBackground
+    property color contentColor: C.Appearance.colors.colOnLayer0
     color: "transparent"
 
     FadeLoader {
