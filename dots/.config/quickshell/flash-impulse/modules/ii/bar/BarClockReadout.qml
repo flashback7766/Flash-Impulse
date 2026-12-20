@@ -33,5 +33,16 @@ MouseArea {
             font.letterSpacing: 0.35
         }
     }
+    Rectangle {
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.topMargin: 5
+        width: 5
+        height: 5
+        radius: 3
+        color: Impulse.accent
+        opacity: Config.options.bar.indicators.notifications.showUnreadCount && Notifications.unread > 0 ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: Impulse.ms(160) } }
+    }
     ClockWidgetPopup { hoverTarget: clock }
 }

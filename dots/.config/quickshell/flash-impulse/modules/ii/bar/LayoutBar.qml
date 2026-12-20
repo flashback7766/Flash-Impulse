@@ -135,8 +135,8 @@ Rectangle {
         BarTrack { narrow: root.narrow; id: centerTrack; visible: root.floating && root.modules.media && root.width >= 990 }
         Line { visible: centerTrack.visible && centerClock.visible }
         BarClockReadout { id: centerClock; showDate: root.modules.clockDate && root.width >= 1050; visible: root.floating && root.modules.clock }
-        Line { visible: centerClock.visible && centerBell.visible }
-        BarAlertButton { id: centerBell; visible: root.floating && root.modules.statusIcons }
+        Line { visible: centerClock.visible && centerPower.visible }
+        BarPowerButton { id: centerPower; visible: root.floating && root.modules.statusIcons }
     }
     Section {
         id: right
@@ -147,7 +147,7 @@ Rectangle {
         readonly property real room: {
             const gap = root.narrow ? 5 : 10
             let used = (root.floating ? 16 : 20) + 7 + 1 + gap
-            for (const control of [toolsButton, keyboard, status, clockLine, rightBell, rightClock])
+            for (const control of [toolsButton, keyboard, status, clockLine, rightPower, rightClock])
                 if (control.visible) used += control.implicitWidth + gap
             return root.sideWidth - used - 3
         }
@@ -274,8 +274,8 @@ Rectangle {
                 }
             }
         }
-        Line { id: clockLine; visible: !root.floating && root.width > 950 && (rightBell.visible || rightClock.visible) }
-        BarAlertButton { id: rightBell; visible: !root.floating && root.modules.statusIcons && root.width > 900 }
+        Line { id: clockLine; visible: !root.floating && root.width > 950 && (rightPower.visible || rightClock.visible) }
+        BarPowerButton { id: rightPower; visible: !root.floating && root.modules.statusIcons && root.width > 900 }
         BarClockReadout { id: rightClock; showDate: root.modules.clockDate && root.width >= 1500; visible: !root.floating && root.modules.clock }
     }
 }
