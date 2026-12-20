@@ -35,37 +35,35 @@ Rectangle {
                 radius: 5
                 color: Impulse.field
                 MaterialSymbol { anchors.centerIn: parent; text: "music_note"; iconSize: 26; color: Impulse.ink }
+                // Keep the outgoing cover until the replacement has decoded.
                 Image {
+                    id: cover
                     anchors.fill: parent
                     source: root.player?.trackArtUrl ?? ""
-                    opacity: status === Image.Ready ? 1 : 0
-                    Behavior on opacity { ImpulseMove { time: 155 } }
+                    retainWhileLoading: true
                     sourceSize: Qt.size(124, 124)
                     asynchronous: true
                     fillMode: Image.PreserveAspectCrop
+                    onStatusChanged: if (status === Image.Ready && visible && Impulse.motion) dissolve.restart()
+                    ImpulseMove { id: dissolve; target: cover; property: "opacity"; from: 0.45; to: 1; time: 310 }
                 }
             }
             ColumnLayout {
                 Layout.leftMargin: 7
                 Layout.fillWidth: true
                 spacing: 2
-                ImpulseText {
+                ImpulseTrackText {
                     Layout.fillWidth: true
                     text: StringUtils.cleanMusicTitle(root.player?.trackTitle) || root.player?.identity || ""
-                    elide: Text.ElideRight
-                    textFormat: Text.PlainText
                     weight: 680
-                    font.pixelSize: 17
-                    color: root.ink
+                    size: 17
                 }
-                ImpulseText {
+                ImpulseTrackText {
                     Layout.fillWidth: true
-                    opacity: 0.75
                     text: root.player?.trackArtist ?? ""
-                    elide: Text.ElideRight
-                    textFormat: Text.PlainText
-                    font.pixelSize: 13
-                    color: root.ink
+                    size: 13
+                    weight: 530
+                    color: Impulse.muted
                 }
             }
             PanelAction {
@@ -77,15 +75,13 @@ Rectangle {
                 ink: root.ink
                 onClicked: root.player?.previous()
             }
-            PanelAction {
-                symbolSize: 22
-                filled: true
-                symbol: root.player?.isPlaying ? "pause" : "play_arrow"
-                hint: Translation.tr("Play / Pause")
+            ImpulseButton {
                 implicitWidth: 38
                 implicitHeight: 38
-                ink: Impulse.accent
+                Accessible.name: Translation.tr("Play / Pause")
                 colBackgroundHover: Impulse.field
+                PlaybackGlyph { anchors.centerIn: parent; playing: root.playing }
+                StyledToolTip { text: Translation.tr("Play / Pause") }
                 onClicked: root.player?.togglePlaying()
             }
             PanelAction {
@@ -110,9 +106,11 @@ Rectangle {
             StyledSlider {
                 configuration: StyledSlider.Configuration.S
                 trackWidth: 3
-                handleHeight: 12
+                handleHeight: pressed ? 18 : hovered ? 16 : 12
+                Behavior on handleHeight { ImpulseMove { time: 190 } }
                 stopIndicatorValues: []
-                highlightColor: root.ink
+                highlightColor: pressed || hovered ? Impulse.accent : root.ink
+                Behavior on highlightColor { ColorAnimation { duration: Impulse.ms(185) } }
                 handleColor: root.ink
                 animateWave: false
                 enabled: !!root.player?.canSeek && root.player?.length > 0

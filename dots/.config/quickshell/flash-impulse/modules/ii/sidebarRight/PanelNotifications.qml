@@ -13,7 +13,7 @@ ColumnLayout {
     property real entrance: 1
     property bool expanded: false
     property real feedHeight: folded ? 73 : compact ? 310 : 160
-    Behavior on feedHeight { enabled: root.entrance > 0; ImpulseMove { time: 235 } }
+    Behavior on feedHeight { enabled: root.entrance > 0; ImpulseMove { time: 315; easing.type: Easing.InOutCubic } }
     readonly property bool folded: compact && !expanded
     readonly property int extra: Math.max(0, Notifications.appNameList.length - 1)
     spacing: 6

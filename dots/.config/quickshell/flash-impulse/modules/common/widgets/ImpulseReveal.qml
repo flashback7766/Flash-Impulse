@@ -15,13 +15,19 @@ Item {
     implicitHeight: Math.round(progress * (holder.implicitHeight + gap))
     visible: progress > 0
     enabled: shown
-    opacity: Math.min(1, progress * 1.5)
+    opacity: Impulse.phase(progress, 0, 0.8)
     clip: progress < 1
-    Behavior on progress { ImpulseMove { time: root.shown ? 240 : 180 } }
+    Behavior on progress {
+        enabled: Impulse.motion
+        SmoothedAnimation {
+            velocity: 1000 / Math.max(1, Impulse.ms(root.shown ? 310 : 220))
+            reversingMode: SmoothedAnimation.Immediate
+        }
+    }
 
     Column {
         id: holder
         width: root.width
-        y: root.gap
+        y: root.gap - (1 - root.progress) * 10
     }
 }

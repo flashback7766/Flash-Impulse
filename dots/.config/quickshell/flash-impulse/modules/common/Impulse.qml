@@ -11,6 +11,12 @@ Singleton {
         return motion ? Math.round(normal * (GameMode.saving ? 0.65 : 1)) : 0
     }
 
+    // Smooth both ends of a segment, including when travelling backwards.
+    function phase(value: real, start: real, end: real): real {
+        const t = Math.max(0, Math.min(1, (value - start) / (end - start)))
+        return t * t * (3 - 2 * t)
+    }
+
     readonly property bool dark: Appearance.m3colors.darkmode
     readonly property color base: dark ? "#151618" : "#f6f5f1"
     readonly property color bar: dark ? "#fc161719" : "#faf9f8f4"

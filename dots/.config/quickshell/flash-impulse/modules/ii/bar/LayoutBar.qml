@@ -19,7 +19,7 @@ Rectangle {
     color: floating ? "transparent" : Impulse.bar
     property bool toolsOpen: false
     property real toolsProgress: toolsOpen ? 1 : 0
-    Behavior on toolsProgress { ImpulseMove { time: 210; easing.type: Easing.Linear } }
+    Behavior on toolsProgress { ImpulseMove { time: 280; easing.type: Easing.InOutSine } }
     readonly property bool showTools: toolsProgress >= 0.5
     readonly property real toolsOpacity: Math.abs(2 * toolsProgress - 1)
     Behavior on color { ColorAnimation { duration: Impulse.ms(205) } }
@@ -220,6 +220,22 @@ Rectangle {
             colBackgroundToggled: Impulse.surface
             colBackgroundToggledHover: Impulse.field
             onClicked: GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen
+            Rectangle {
+                id: statusLine
+                property real reveal: status.toggled ? 1 : 0
+                Behavior on reveal { ImpulseMove { time: status.toggled ? 300 : 170 } }
+                anchors.right: parent.right
+                anchors.rightMargin: 11
+                anchors.bottom: parent.bottom
+                width: (parent.width - 22) * reveal
+                height: 1
+                opacity: 0.72 * reveal
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: "transparent" }
+                    GradientStop { position: 1; color: Impulse.accent }
+                }
+            }
             RowLayout {
                 id: icons
                 anchors.centerIn: parent

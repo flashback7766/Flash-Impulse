@@ -13,20 +13,31 @@ Item {
     required property real available
     readonly property var prefs: Config.options.bar.workspaces
     readonly property real cell: Math.min(32, Math.max(14, Math.floor(available / Math.max(1, workspaces.shownCount))))
-    // Every digit keeps its own slot. Only the underline travels.
-    property real position: (workspaces.activeWorkspace - 1) % Math.max(1, workspaces.shownCount)
-    Behavior on position {
+    // The leading edge reaches the target first. The trailing edge follows
+    // the same destination even if several wheel events arrive in one frame.
+    readonly property real destination: (workspaces.activeWorkspace - 1) % Math.max(1, workspaces.shownCount)
+    property real leading: destination
+    property real trailing: destination
+    Behavior on leading {
         enabled: Impulse.motion
-        SmoothedAnimation { duration: Impulse.ms(215); velocity: -1; reversingMode: SmoothedAnimation.Immediate }
+        SmoothedAnimation { duration: Impulse.ms(220); velocity: -1; reversingMode: SmoothedAnimation.Immediate }
+    }
+    Behavior on trailing {
+        enabled: Impulse.motion
+        SmoothedAnimation { duration: Impulse.ms(340); velocity: -1; reversingMode: SmoothedAnimation.Immediate }
     }
     implicitWidth: cell * workspaces.shownCount
     implicitHeight: 34
     Rectangle {
-        width: Math.min(root.cell - 2, 18)
-        x: (root.position + 0.5) * root.cell - width / 2
+        readonly property real extent: Math.min(root.cell * 1.25, Math.abs(root.leading - root.trailing) * root.cell)
+        readonly property real center: (root.leading + 0.5) * root.cell
+        readonly property real resting: Math.min(root.cell - 2, 18)
+        x: center - resting / 2 - (root.leading >= root.trailing ? extent : 0)
+        width: resting + extent
         y: 30
         height: 2
         radius: 1
+        z: 1
         color: Impulse.accent
         visible: workspaces.shownCount > 0
     }

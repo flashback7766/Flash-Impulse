@@ -16,8 +16,10 @@ ImpulseButton {
     Accessible.name: hint
     MaterialSymbol {
         id: glyph
+        scale: root.down ? 0.9 : 1
+        Behavior on scale { ImpulseMove { time: root.down ? 80 : 215 } }
         rotation: root.symbolRotation
-        Behavior on rotation { ImpulseMove { time: 190 } }
+        Behavior on rotation { ImpulseMove { time: 245 } }
         Behavior on color { ColorAnimation { duration: Impulse.ms(145) } }
         anchors.centerIn: parent
         text: root.symbol

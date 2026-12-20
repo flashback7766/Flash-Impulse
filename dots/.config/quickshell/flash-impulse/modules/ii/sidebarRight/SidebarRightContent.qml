@@ -145,7 +145,7 @@ Item {
         anchors.fill: parent
         id: pickerLayer
         property real progress: GlobalStates.layoutPickerOpen ? 1 : 0
-        Behavior on progress { ImpulseMove { time: GlobalStates.layoutPickerOpen ? 190 : 135 } }
+        Behavior on progress { ImpulseMove { time: GlobalStates.layoutPickerOpen ? 295 : 155 } }
         active: GlobalStates.layoutPickerOpen || progress > 0
         enabled: GlobalStates.layoutPickerOpen
         opacity: progress
@@ -159,6 +159,7 @@ Item {
             Rectangle {
                 anchors { top: parent.top; left: parent.left; right: parent.right; margins: 10 }
                 implicitHeight: picker.implicitHeight + 36
+                transform: Translate { y: (pickerLayer.progress - 1) * 14 }
                 color: Impulse.base
                 border.width: 1
                 border.color: Impulse.line

@@ -63,7 +63,8 @@ ColumnLayout {
         Layout.preferredWidth: 1
         implicitHeight: 62
         radius: 8
-        color: Impulse.surface
+        color: root.expanded === kind ? Qt.tint(Impulse.surface, Qt.alpha(Impulse.accent, 0.055)) : Impulse.surface
+        Behavior on color { ColorAnimation { duration: Impulse.ms(190) } }
         border.width: 1
         border.color: root.expanded === kind ? Qt.alpha(Impulse.accent, 0.55) : Impulse.line
         Behavior on border.color { ColorAnimation { duration: Impulse.ms(170) } }
@@ -94,6 +95,8 @@ ColumnLayout {
                     spacing: 10
                     MaterialSymbol {
                         text: tile.model.icon
+                        scale: toggle.down ? 0.9 : 1
+                        Behavior on scale { ImpulseMove { time: toggle.down ? 80 : 220 } }
                         color: tile.ink
                         iconSize: 21
                         Behavior on color { ColorAnimation { duration: Impulse.ms(170) } }
@@ -151,6 +154,16 @@ ColumnLayout {
             Behavior on implicitHeight { enabled: drawer.shown && drawer.progress === 1; ImpulseMove {} }
             color: Impulse.surface
             radius: 8
+            // Move the edge accent with the chosen network list.
+            Rectangle {
+                property real center: parent.width * (root.lastKind === "wifi" ? 0.25 : 0.75)
+                Behavior on center { enabled: drawer.progress === 1; ImpulseMove { time: 290 } }
+                x: center - width / 2
+                width: 48 * drawer.progress
+                height: 2
+                radius: 1
+                color: Impulse.accent
+            }
             Loader {
                 id: list
                 anchors.fill: parent

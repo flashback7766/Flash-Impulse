@@ -51,18 +51,34 @@ ColumnLayout {
                 enabled: !slider.pressed && slider.visible && Impulse.motion
                 SmoothedAnimation { duration: Impulse.ms(135); velocity: -1; reversingMode: SmoothedAnimation.Immediate }
             }
+            property real wake: displayed
+            Behavior on wake {
+                enabled: slider.visible && Impulse.continuous
+                SmoothedAnimation { duration: Impulse.ms(235); velocity: -1; reversingMode: SmoothedAnimation.Immediate }
+            }
+            readonly property real travel: Math.min(1, Math.abs(wake - displayed) * 7)
+            property real emphasis: pressed ? 1 : hovered ? 0.55 : 0
+            Behavior on emphasis { ImpulseMove { time: 210 } }
             background: Rectangle {
                 x: 5
                 y: (slider.height - height) / 2
                 width: slider.width - 10
-                height: 4
-                radius: 2
+                height: 4 + 2 * slider.emphasis
+                radius: height / 2
                 color: Impulse.field
                 Rectangle {
                     width: slider.displayed * parent.width
                     height: parent.height
-                    radius: 2
+                    radius: parent.radius
                     color: Impulse.accent
+                }
+                Rectangle {
+                    x: Math.min(slider.displayed, slider.wake) * parent.width
+                    width: Math.abs(slider.wake - slider.displayed) * parent.width
+                    height: parent.height
+                    radius: parent.radius
+                    color: slider.wake > slider.displayed ? Impulse.accent : Impulse.ink
+                    opacity: slider.travel * 0.34
                 }
             }
             handle: Rectangle {
@@ -76,18 +92,18 @@ ColumnLayout {
                 Rectangle {
                     anchors.centerIn: parent
                     color: Qt.alpha(Impulse.accent, 0.18)
-                    width: 22
-                    height: 22
-                    radius: 11
-                    opacity: slider.pressed ? 1 : slider.hovered ? 0.55 : 0
-                    Behavior on opacity { ImpulseMove { time: 120 } }
+                    width: 12 + 14 * slider.emphasis + 6 * slider.travel
+                    height: width
+                    radius: width / 2
+                    opacity: Math.max(slider.emphasis, slider.travel * 0.72)
                 }
             }
         }
         ImpulseText {
             Layout.preferredWidth: 49
             horizontalAlignment: Text.AlignRight
-            text: Math.round(level.amount * 100) + "%"
+            text: Math.round(100 * (level.amount > 1 ? level.amount : slider.mirrored ? 1 - slider.displayed : slider.displayed)) + "%"
+            color: slider.pressed ? Impulse.accent : Impulse.ink
             font.features: ({ "tnum": 1 })
             font.pixelSize: 13
             weight: 560

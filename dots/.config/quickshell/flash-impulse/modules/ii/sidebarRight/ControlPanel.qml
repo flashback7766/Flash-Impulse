@@ -29,6 +29,8 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         spacing: 7
+        transform: ImpulseEntrance { id: headerEntry; progress: root.entrance; delay: 0; distance: 7 }
+        opacity: headerEntry.alpha
         ImpulseButton {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
@@ -93,6 +95,9 @@ ColumnLayout {
     component Shortcut: ImpulseButton {
         id: shortcut
         required property QuickToggleModel actionModel
+        required property int index
+        transform: ImpulseEntrance { id: keyEntry; progress: root.entrance; delay: 0.10 + shortcut.index * 0.021 }
+        opacity: (enabled ? 1 : 0.4) * keyEntry.alpha
         Layout.fillWidth: true
         Layout.preferredWidth: 1
         Layout.preferredHeight: root.compact ? 58 : 40
@@ -101,7 +106,9 @@ ColumnLayout {
         onClicked: actionModel.mainAction()
         Accessible.name: actionModel.name
         colBackgroundToggled: "transparent"
-        colBackgroundToggledHover: Impulse.surface
+        colBackgroundHover: "transparent"
+        colBackgroundToggledHover: "transparent"
+        onHoveredChanged: if (hovered) keys.activeKey = shortcut
         StyledToolTip { text: shortcut.actionModel.tooltipText; delay: 450 }
         MaterialSymbol {
             x: root.compact ? (parent.width - width) / 2 : 10
@@ -117,9 +124,22 @@ ColumnLayout {
             width: 5
             height: 5
             radius: 3
+            scale: shortcut.toggled ? 1 : 0.05
+            Behavior on scale { ImpulseMove { time: 250 } }
             opacity: shortcut.toggled ? 1 : 0
             color: Impulse.accent
             Behavior on opacity { ImpulseMove { time: 145 } }
+            Rectangle {
+                anchors.centerIn: parent
+                width: 15
+                height: 15
+                radius: 8
+                color: "transparent"
+                border.width: 1
+                border.color: Impulse.accent
+                scale: 0.55 + 0.55 * parent.scale
+                opacity: (1 - parent.scale) * 0.9
+            }
         }
         ImpulseText {
             x: root.compact ? 0 : 40
@@ -161,28 +181,53 @@ ColumnLayout {
                 }
             }
             PanelConnections {
+                transform: ImpulseEntrance { id: connectionsEntry; progress: root.entrance; delay: 0.055; distance: 12 }
+                opacity: connectionsEntry.alpha
                 Layout.fillWidth: true
                 compact: root.compact
                 entrance: root.entrance
             }
-            GridLayout {
+            Item {
+                id: keys
                 Layout.fillWidth: true
                 Layout.topMargin: 9
-                columns: root.compact ? 4 : 2
-                rowSpacing: 2
-                columnSpacing: 8
-                MicToggle { id: mic; name: Translation.tr("Microphone"); available: !!Audio.source?.audio }
-                NightLightToggle { id: nightLight }
-                IdleInhibitorToggle { id: idle }
-                GameModeToggle { id: game }
-                Repeater {
-                    model: Config.panelShortcuts.length
-                    delegate: Shortcut {
-                        required property int index
-                        readonly property string modelData: Config.panelShortcuts[index]
-                        actionModel: ({mic, nightLight, idle, game})[modelData]
-                        altAction: modelData === "mic" ? () => root.mixerRequested(false)
-                            : modelData === "nightLight" ? () => root.nightLightRequested() : null
+                implicitHeight: grid.implicitHeight
+                property Item activeKey: null
+
+                // Keep one highlight between adjacent controls. Re-entering the
+                // row from elsewhere starts under the cursor, without a fly-in.
+                Rectangle {
+                    id: focusLight
+                    x: keys.activeKey?.x ?? 0
+                    y: keys.activeKey?.y ?? 0
+                    width: keys.activeKey?.width ?? 0
+                    height: keys.activeKey?.height ?? 0
+                    radius: 7
+                    opacity: keys.activeKey?.hovered && root.entrance === 1 ? 1 : 0
+                    color: keys.activeKey?.toggled ? Impulse.warmTint : Impulse.surface
+                    Behavior on x { enabled: focusLight.opacity > 0.05; ImpulseMove { time: 210 } }
+                    Behavior on y { enabled: focusLight.opacity > 0.05; ImpulseMove { time: 210 } }
+                    Behavior on opacity { ImpulseMove { time: 155 } }
+                    Behavior on color { ColorAnimation { duration: Impulse.ms(170) } }
+                }
+                GridLayout {
+                    id: grid
+                    anchors.fill: parent
+                    columns: root.compact ? 4 : 2
+                    rowSpacing: 2
+                    columnSpacing: 8
+                    MicToggle { id: mic; name: Translation.tr("Microphone"); available: !!Audio.source?.audio }
+                    NightLightToggle { id: nightLight }
+                    IdleInhibitorToggle { id: idle }
+                    GameModeToggle { id: game }
+                    Repeater {
+                        model: Config.panelShortcuts.length
+                        delegate: Shortcut {
+                            readonly property string modelData: Config.panelShortcuts[index]
+                            actionModel: ({mic, nightLight, idle, game})[modelData]
+                            altAction: modelData === "mic" ? () => root.mixerRequested(false)
+                                : modelData === "nightLight" ? () => root.nightLightRequested() : null
+                        }
                     }
                 }
             }
@@ -191,8 +236,26 @@ ColumnLayout {
                 Layout.topMargin: 10
                 implicitHeight: 1
                 color: Impulse.line
+                opacity: Impulse.phase(root.entrance, 0.15, 0.58)
+                // One short sweep connects the controls to the sliders.
+                clip: true
+                Rectangle {
+                    readonly property real travel: Impulse.phase(root.entrance, 0.22, 1)
+                    x: (1 - travel) * (parent.width + width) - width
+                    width: parent.width * 0.48
+                    height: 1
+                    visible: travel > 0 && travel < 1 && Impulse.continuous
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0; color: "transparent" }
+                        GradientStop { position: 0.42; color: Qt.alpha(Impulse.accent, 0.65) }
+                        GradientStop { position: 1; color: "transparent" }
+                    }
+                }
             }
             PanelSliders {
+                transform: ImpulseEntrance { id: slidersEntry; progress: root.entrance; delay: 0.19; distance: 16 }
+                opacity: slidersEntry.alpha
                 Layout.topMargin: 10
                 Layout.fillWidth: true
                 compact: root.compact
@@ -201,10 +264,17 @@ ColumnLayout {
             }
             ImpulseReveal {
                 shown: !!media.player
+                PanelPlayer {
+                    id: media
+                    width: parent.width
+                    transform: ImpulseEntrance { id: playerEntry; progress: root.entrance; delay: 0.25; distance: 18 }
+                    opacity: playerEntry.alpha
+                }
                 gap: 12
-                PanelPlayer { id: media; width: parent.width }
             }
             PanelNotifications {
+                transform: ImpulseEntrance { id: feedEntry; progress: root.entrance; delay: 0.31; distance: 18 }
+                opacity: feedEntry.alpha
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.topMargin: 16
@@ -221,6 +291,8 @@ ColumnLayout {
     }
     RowLayout {
         visible: !root.compact
+        transform: ImpulseEntrance { id: footerEntry; progress: root.entrance; delay: 0.355; distance: 18 }
+        opacity: footerEntry.alpha
         Layout.fillWidth: true
         spacing: 10
         PowerProfilesToggle { id: power }

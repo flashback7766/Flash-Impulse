@@ -33,11 +33,14 @@ Scope {
         property real progress: GlobalStates.sidebarRightOpen && (presented || !Impulse.motion) ? 1 : 0
         Behavior on progress {
             enabled: Impulse.motion
-            NumberAnimation {
-                duration: Impulse.ms(GlobalStates.sidebarRightOpen ? 215 : 150)
-                easing.type: Easing.InOutQuad
+            // Constant timeline speed keeps a half-finished reverse short.
+            SmoothedAnimation {
+                velocity: 1000 / Math.max(1, Impulse.ms(GlobalStates.sidebarRightOpen ? 375 : 185))
+                maximumEasingTime: 18
+                reversingMode: SmoothedAnimation.Immediate
             }
         }
+        readonly property real surface: Impulse.phase(progress, 0, root.modern ? 0.63 : 1)
         visible: !GlobalStates.screenLocked && (GlobalStates.sidebarRightOpen || progress > 0)
         readonly property bool interactive: visible && GlobalStates.sidebarRightOpen
         // Keep one Wayland surface. Only the visible content receives input,
@@ -83,9 +86,9 @@ Scope {
             id: sidebarContentLoader
             wanted: panelWindow.visible
             enabled: panelWindow.interactive
-            opacity: Math.max(0.005, panelWindow.progress)
+            opacity: Math.max(0.008, panelWindow.surface)
             // Only translate the surface. Keep native text at its final scale.
-            x: Appearance.sizes.elevationMargin + Math.round((1 - panelWindow.progress) * 16)
+            x: Appearance.sizes.elevationMargin + Math.round((1 - panelWindow.surface) * 22)
             y: root.compact && root.fromBottom ? parent.height - height - root.gap : root.gap
             width: parent.width - root.edge - Appearance.sizes.elevationMargin
             height: Math.max(0, Math.min(parent.height - 2 * root.gap,
