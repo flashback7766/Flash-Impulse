@@ -15,7 +15,6 @@ MouseArea {
     RowLayout {
         id: date
         anchors.centerIn: parent
-        transform: ImpulsePop { item: date; hovered: clock.containsMouse }
         spacing: 10
         ImpulseText {
             visible: clock.showDate
@@ -23,7 +22,7 @@ MouseArea {
             text: Qt.locale(Translation.languageCode).toString(DateTime.clock.date, "ddd, d MMM")
             weight: 550
         }
-        ImpulseText { roll: true; text: DateTime.time; font.pixelSize: 16; weight: 680; font.letterSpacing: 0.35 }
+        ImpulseText { text: DateTime.time; font.pixelSize: 16; weight: 680; font.letterSpacing: 0.35 }
     }
     ClockWidgetPopup { hoverTarget: clock }
 }

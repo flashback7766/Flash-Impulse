@@ -177,7 +177,8 @@ hl.layer_rule({ match = { namespace = "quickshell:session" }, xray = false})
 -- Above zero so the blur follows the shape we draw instead of covering the whole
 -- screen at once: the dim expands from the middle, and the blur expands with it.
 hl.layer_rule({ match = { namespace = "quickshell:session" }, ignore_alpha = 0.05})
-hl.layer_rule({ match = { namespace = "quickshell:sidebarRight" }, animation = "slide right"})
+-- SidebarRight.qml owns this transition, including mid-flight reversals.
+hl.layer_rule({ match = { namespace = "quickshell:sidebarRight" }, no_anim = true})
 hl.layer_rule({ match = { namespace = "quickshell:sidebarLeft" }, animation = "slide left"})
 hl.layer_rule({ match = { namespace = "quickshell:verticalBar" }, animation = "slide"})
 hl.layer_rule({ match = { namespace = "quickshell:wallpaperSelector" }, animation = "slide top"})

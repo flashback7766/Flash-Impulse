@@ -16,15 +16,13 @@ ColumnLayout {
         weight: 620
         font.pixelSize: 14
     }
-    component Choice: RippleButton {
+    component Choice: ImpulseButton {
         id: choice
         required property string label
-        transform: ImpulsePop { id: pop; item: choice; hovered: choice.hovered; strength: 0.035; hoverScale: 1.025 }
-        onToggledChanged: if (toggled) pop.play()
         Layout.fillWidth: true
         Layout.preferredWidth: 1
         implicitHeight: 36
-        buttonRadius: 11
+        buttonRadius: 6
         colBackground: Impulse.surface
         colBackgroundHover: Impulse.field
         colBackgroundToggled: Impulse.warmTint
@@ -44,7 +42,7 @@ ColumnLayout {
         id: card
         required property bool floating
         implicitHeight: 111
-        buttonRadius: 18
+        buttonRadius: 8
         contentItem: Item {
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -180,8 +178,6 @@ ColumnLayout {
                 toggled: editor.first === index
                 contentItem: MaterialSymbol {
                     id: slotGlyph
-                    transform: ImpulsePop { id: slotPop; item: slotGlyph; strength: 0.28 }
-                    onTextChanged: slotPop.play()
                     text: editor.symbols[slot.modelData]
                     iconSize: 20
                     horizontalAlignment: Text.AlignHCenter

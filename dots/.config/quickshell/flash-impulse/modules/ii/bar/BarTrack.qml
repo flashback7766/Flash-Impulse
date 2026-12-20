@@ -7,13 +7,13 @@ import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.services
 
-RippleButton {
+ImpulseButton {
     id: track
     required property bool narrow
     readonly property var player: MprisController.activePlayer
     implicitWidth: now.implicitWidth + 8
     implicitHeight: 34
-    buttonRadius: 17
+    buttonRadius: 7
     onClicked: GlobalStates.mediaControlsOpen = !GlobalStates.mediaControlsOpen
     middleClickAction: () => player?.togglePlaying()
     altAction: () => player?.next()
@@ -28,7 +28,7 @@ RippleButton {
                 delegate: Rectangle {
                     required property int modelData
                     required property int index
-                    readonly property int beat: 190 + (index * 83) % 165
+                    readonly property int beat: 410 + (index * 83) % 205
                     property real amplitude: 0
                     readonly property bool dancing: visible && !!track.player?.isPlaying && Impulse.continuous && !GlobalStates.screenLocked
                     SequentialAnimation on amplitude {
@@ -37,8 +37,8 @@ RippleButton {
                         NumberAnimation { to: 1; duration: beat; easing.type: Easing.InOutSine }
                         NumberAnimation { to: 0; duration: beat + 40; easing.type: Easing.InOutSine }
                     }
-                    width: 2.5
-                    height: dancing ? 5 + amplitude * (7 + modelData * 0.4) : track.player?.isPlaying ? modelData : Math.round(modelData * 0.56)
+                    width: 2
+                    height: dancing ? 5 + amplitude * (4 + modelData * 0.25) : track.player?.isPlaying ? modelData : 4
                     Behavior on height { enabled: !dancing; ImpulseMove { time: 180 } }
                     y: (20 - height) / 2
                     radius: 2
@@ -48,9 +48,9 @@ RippleButton {
             Layout.preferredHeight: 20
         }
         ImpulseText {
-            roll: true
             visible: !!text && !track.narrow && Config.options.bar.modules.mediaTitle
-            Layout.maximumWidth: Math.min(146, Config.options.bar.mediaTitleWidth)
+            Layout.preferredWidth: Math.min(146, Config.options.bar.mediaTitleWidth)
+            Layout.maximumWidth: Layout.preferredWidth
             text: StringUtils.cleanMusicTitle(track.player?.trackTitle) || ""
             weight: 600
         }

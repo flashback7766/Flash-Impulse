@@ -18,18 +18,36 @@ Scope {
 
     PanelWindow {
         id: panelWindow
-        property real progress: GlobalStates.sidebarRightOpen ? 1 : 0
-        Behavior on progress {
-            enabled: root.modern && Impulse.motion
-            NumberAnimation {
-                duration: Impulse.ms(GlobalStates.sidebarRightOpen ? 395 : 155)
-                easing.type: GlobalStates.sidebarRightOpen ? Easing.OutQuad : Easing.InQuad
+        // Let Qt create glyphs and upload the initial textures before starting
+        // the clock. If a close is reversed on screen, keep the current frame.
+        property bool presented: false
+        onVisibleChanged: if (!visible) presented = false
+        Connections {
+            target: sidebarContentLoader.Window.window
+            enabled: panelWindow.visible && !panelWindow.presented
+            function onFrameSwapped() {
+                if (panelWindow.visible && sidebarContentLoader.status === Loader.Ready)
+                    panelWindow.presented = true
             }
         }
-        visible: !GlobalStates.screenLocked && (GlobalStates.sidebarRightOpen || (root.modern && progress > 0))
+        property real progress: GlobalStates.sidebarRightOpen && (presented || !Impulse.motion) ? 1 : 0
+        Behavior on progress {
+            enabled: Impulse.motion
+            NumberAnimation {
+                duration: Impulse.ms(GlobalStates.sidebarRightOpen ? 215 : 150)
+                easing.type: Easing.InOutQuad
+            }
+        }
+        visible: !GlobalStates.screenLocked && (GlobalStates.sidebarRightOpen || progress > 0)
         readonly property bool interactive: visible && GlobalStates.sidebarRightOpen
-        // Drop the input region immediately, even while the last frames are painted.
-        mask: Region { width: panelWindow.interactive ? panelWindow.width : 0; height: panelWindow.height }
+        // Keep one Wayland surface. Only the visible content receives input,
+        // including during a drawer transition and on bottom-bar setups.
+        mask: Region {
+            x: sidebarContentLoader.x
+            y: sidebarContentLoader.y
+            width: panelWindow.interactive ? sidebarContentLoader.width : 0
+            height: sidebarContentLoader.height
+        }
 
         function hide() {
             GlobalStates.sidebarRightOpen = false;
@@ -37,17 +55,14 @@ Scope {
 
         exclusiveZone: 0
         implicitWidth: Math.min(root.sidebarWidth, screen.width)
-        // A compact panel must not intercept clicks below its visible edge.
-        implicitHeight: Math.min(screen.height - Appearance.sizes.barHeight,
-            (sidebarContentLoader.item?.preferredHeight ?? 720) + 2 * root.gap)
         WlrLayershell.namespace: "quickshell:sidebarRight"
         WlrLayershell.keyboardFocus: GlobalStates.sidebarRightOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         color: "transparent"
 
         anchors {
-            top: !root.compact || !root.fromBottom
+            top: true
             right: true
-            bottom: !root.compact || root.fromBottom
+            bottom: true
         }
 
         onInteractiveChanged: {
@@ -68,20 +83,14 @@ Scope {
             id: sidebarContentLoader
             wanted: panelWindow.visible
             enabled: panelWindow.interactive
-            opacity: root.modern ? Math.min(1, panelWindow.progress * 1.6) : 1
-            transformOrigin: root.fromBottom ? Item.BottomRight : Item.TopRight
-            scale: root.compact ? 0.945 + 0.055 * panelWindow.progress : 1
-            transform: Translate {
-                x: root.modern ? (1 - panelWindow.progress) * (root.compact ? 12 : 36) : 0
-                y: root.compact ? (1 - panelWindow.progress) * (root.fromBottom ? 12 : -12) : 0
-            }
+            opacity: Math.max(0.005, panelWindow.progress)
+            // Only translate the surface. Keep native text at its final scale.
+            x: Appearance.sizes.elevationMargin + Math.round((1 - panelWindow.progress) * 16)
+            y: root.compact && root.fromBottom ? parent.height - height - root.gap : root.gap
+            width: parent.width - root.edge - Appearance.sizes.elevationMargin
+            height: Math.max(0, Math.min(parent.height - 2 * root.gap,
+                root.compact ? Math.ceil(item?.preferredHeight ?? 720) : parent.height))
             unloadDelay: (Config?.options.sidebar.unloadDelaySeconds ?? 300) * 1000
-            anchors {
-                fill: parent
-                margins: root.gap
-                rightMargin: root.edge
-                leftMargin: Appearance.sizes.elevationMargin
-            }
 
             focus: GlobalStates.sidebarRightOpen
             Keys.onPressed: event => {

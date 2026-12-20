@@ -12,21 +12,22 @@ Item {
     id: root
     required property real available
     readonly property var prefs: Config.options.bar.workspaces
-    readonly property real cell: Math.min(31, Math.max(14, Math.floor((available - 14) / Math.max(1, workspaces.shownCount))))
-    // One timeline drives the highlight, the space between digits and their ink.
-    // Even a reversal halfway through a jump keeps the strip the same width.
+    readonly property real cell: Math.min(32, Math.max(14, Math.floor(available / Math.max(1, workspaces.shownCount))))
+    // Every digit keeps its own slot. Only the underline travels.
     property real position: (workspaces.activeWorkspace - 1) % Math.max(1, workspaces.shownCount)
-    Behavior on position { ImpulseMove { time: 305 } }
-    implicitWidth: cell * workspaces.shownCount + 14
+    Behavior on position {
+        enabled: Impulse.motion
+        SmoothedAnimation { duration: Impulse.ms(215); velocity: -1; reversingMode: SmoothedAnimation.Immediate }
+    }
+    implicitWidth: cell * workspaces.shownCount
     implicitHeight: 34
     Rectangle {
-        id: highlight
-        x: root.position * root.cell + 1.5
-        anchors.verticalCenter: parent.verticalCenter
-        width: root.cell + 11
-        height: 27
-        radius: 14
-        color: Impulse.warm
+        width: Math.min(root.cell - 2, 18)
+        x: (root.position + 0.5) * root.cell - width / 2
+        y: 30
+        height: 2
+        radius: 1
+        color: Impulse.accent
         visible: workspaces.shownCount > 0
     }
     WorkspaceModel {
@@ -41,11 +42,8 @@ Item {
             readonly property int number: workspaces.getWorkspaceIdAt(index)
             readonly property bool current: number === workspaces.activeWorkspace
             readonly property bool occupied: workspaces.occupied[index] ?? false
-            readonly property real proximity: Math.max(0, 1 - Math.abs(index - root.position))
-            x: index * root.cell + 14 * Math.max(0, Math.min(1, index - root.position))
-            width: root.cell + proximity * 14
-            scale: pressed ? 0.86 : containsMouse ? 1.06 : 1
-            Behavior on scale { ImpulseMove { time: 145 } }
+            x: index * root.cell
+            width: root.cell
             height: 34
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
@@ -62,30 +60,28 @@ Item {
                 anchors.centerIn: parent
                 width: parent.width - 3
                 height: 27
-                radius: 14
+                radius: 5
                 color: Impulse.field
-                opacity: cellArea.containsMouse ? 1 - cellArea.proximity : 0
-                Behavior on opacity { ImpulseMove { time: 115 } }
+                opacity: cellArea.pressed ? 1 : cellArea.containsMouse ? 0.55 : 0
+                Behavior on opacity { ImpulseMove { time: 110 } }
             }
             ImpulseText {
                 anchors.centerIn: parent
-                anchors.verticalCenterOffset: cellArea.occupied ? -2 * (1 - cellArea.proximity) : 0
                 text: cellArea.current && workspaces.specialWorkspace?.id < 0 ? "✦" : root.prefs.numberMap[cellArea.number - 1] || String(cellArea.number)
                 font.family: root.prefs.useNerdFont ? Appearance.font.family.iconNerd : Appearance.font.family.main
                 font.pixelSize: 14
-                weight: cellArea.current ? 755 : 620
-                animateInk: false
-                color: cellArea.proximity > 0.48 ? Impulse.warmInk : cellArea.occupied ? Impulse.ink : Impulse.muted
+                weight: 620
+                color: cellArea.current ? Impulse.accent : cellArea.occupied ? Impulse.ink : Impulse.muted
             }
             Rectangle {
-                scale: cellArea.occupied && !cellArea.current ? 1 : 0
-                Behavior on scale { ImpulseMove { time: 190; easing.type: Easing.OutBack } }
+                opacity: cellArea.occupied && !cellArea.current ? 1 : 0
+                Behavior on opacity { ImpulseMove { time: 125 } }
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: 26
+                y: 30
                 width: 3
-                height: 3
-                radius: 2
-                color: Impulse.accent
+                height: 2
+                radius: 1
+                color: Impulse.muted
             }
             StyledToolTip {
                 text: workspaces.biggestWindow[cellArea.index]?.class || Translation.tr("Workspace") + " " + cellArea.number

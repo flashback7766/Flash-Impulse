@@ -58,18 +58,15 @@ ColumnLayout {
         required property QuickToggleModel model
         required property string kind
         readonly property bool wifi: kind === "wifi"
-        readonly property color ink: !model.toggled ? Impulse.ink
-            : wifi ? (root.compact ? Impulse.warmInk : Impulse.accent)
-            : root.compact ? Impulse.coolInk : Impulse.blue
+        readonly property color ink: model.toggled ? Impulse.accent : Impulse.muted
         Layout.fillWidth: true
         Layout.preferredWidth: 1
-        implicitHeight: root.compact ? 78 : 68
-        radius: root.compact ? 24 : 19
-        color: !model.toggled ? Impulse.surface
-            : wifi ? (root.compact ? Impulse.warm : Impulse.warmTint)
-            : root.compact ? Impulse.cool : Impulse.coolTint
-        Behavior on color { ColorAnimation { duration: Impulse.ms(200) } }
-        Behavior on radius { ImpulseMove {} }
+        implicitHeight: 62
+        radius: 8
+        color: Impulse.surface
+        border.width: 1
+        border.color: root.expanded === kind ? Qt.alpha(Impulse.accent, 0.55) : Impulse.line
+        Behavior on border.color { ColorAnimation { duration: Impulse.ms(170) } }
         enabled: model.available
         opacity: enabled ? 1 : 0.55
 
@@ -77,12 +74,13 @@ ColumnLayout {
             anchors.fill: parent
             anchors.rightMargin: 8
             spacing: 0
-            RippleButton {
+            ImpulseButton {
                 id: toggle
                 Layout.fillHeight: true
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 buttonRadius: tile.radius
+                colBackgroundHover: Impulse.field
                 Accessible.name: tile.model.name
                 onClicked: {
                     if (tile.kind === root.expanded) root.expanded = ""
@@ -91,17 +89,14 @@ ColumnLayout {
                 altAction: () => root.reveal(tile.kind)
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: root.compact ? 15 : 13
+                    anchors.leftMargin: 12
                     anchors.rightMargin: 4
                     spacing: 10
                     MaterialSymbol {
-                        id: glyph
                         text: tile.model.icon
                         color: tile.ink
-                        iconSize: root.compact ? 25 : 21
+                        iconSize: 21
                         Behavior on color { ColorAnimation { duration: Impulse.ms(170) } }
-                        transform: ImpulsePop { id: pop; item: glyph; hovered: toggle.hovered; strength: 0.22 }
-                        onTextChanged: pop.play()
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
@@ -110,21 +105,19 @@ ColumnLayout {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                             text: tile.wifi && !Network.ethernet ? "Wi-Fi" : tile.model.name
-                            font.pixelSize: root.compact ? 16 : 15
-                            weight: 700
-                            color: tile.ink
+                            font.pixelSize: 15
+                            weight: 630
+                            color: Impulse.ink
                         }
                         ImpulseText {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
-                            roll: true
                             textFormat: Text.PlainText
                             text: !tile.model.available ? Translation.tr("Unavailable")
                                 : tile.wifi && Network.ethernet ? "Ethernet"
                                 : tile.model.toggled ? tile.model.statusText || Translation.tr("On") : Translation.tr("Off")
                             font.pixelSize: 13
-                            opacity: 0.82
-                            color: tile.ink
+                            color: Impulse.muted
                         }
                     }
                 }
@@ -132,9 +125,8 @@ ColumnLayout {
             PanelAction {
                 implicitWidth: root.compact ? 32 : 28
                 implicitHeight: implicitWidth
-                ink: tile.ink
-                colBackground: Qt.alpha("#ffffff", 0.18)
-                colBackgroundHover: Qt.alpha("#ffffff", 0.28)
+                ink: Impulse.muted
+                colBackgroundHover: Impulse.field
                 symbolSize: 18
                 symbol: "expand_more"
                 symbolRotation: root.expanded === tile.kind ? 180 : 0
@@ -156,9 +148,9 @@ ColumnLayout {
         Rectangle {
             width: parent.width
             implicitHeight: Math.min(233, Math.max(50, list.item?.contentHeight ?? 0)) + 16
-            Behavior on implicitHeight { enabled: drawer.progress === 1; ImpulseMove {} }
+            Behavior on implicitHeight { enabled: drawer.shown && drawer.progress === 1; ImpulseMove {} }
             color: Impulse.surface
-            radius: 20
+            radius: 8
             Loader {
                 id: list
                 anchors.fill: parent
@@ -192,7 +184,7 @@ ColumnLayout {
                     inlineList: true
                     colBackgroundHover: Impulse.field
                     width: ListView.view.width
-                    buttonRadius: 15
+                    buttonRadius: 6
                     horizontalPadding: 12
                 }
             }
@@ -210,7 +202,7 @@ ColumnLayout {
                     inlineList: true
                     colBackgroundHover: Impulse.field
                     width: ListView.view.width
-                    buttonRadius: 15
+                    buttonRadius: 6
                     horizontalPadding: 12
                 }
             }

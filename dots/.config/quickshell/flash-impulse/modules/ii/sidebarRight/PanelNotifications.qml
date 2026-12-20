@@ -13,7 +13,7 @@ ColumnLayout {
     property real entrance: 1
     property bool expanded: false
     property real feedHeight: folded ? 73 : compact ? 310 : 160
-    Behavior on feedHeight { enabled: root.entrance > 0; ImpulseMove { time: 320 } }
+    Behavior on feedHeight { enabled: root.entrance > 0; ImpulseMove { time: 235 } }
     readonly property bool folded: compact && !expanded
     readonly property int extra: Math.max(0, Notifications.appNameList.length - 1)
     spacing: 6
@@ -34,15 +34,12 @@ ColumnLayout {
             weight: 670
         }
         Rectangle {
-            id: badge
-            transform: ImpulsePop { id: badgePop; item: badge; strength: 0.25 }
             implicitWidth: Math.max(21, countLabel.implicitWidth + 10)
             implicitHeight: 21
-            radius: 11
-            color: Impulse.field
+            radius: 5
+            color: Impulse.surface
             ImpulseText {
                 id: countLabel
-                onTextChanged: badgePop.play()
                 anchors.centerIn: parent
                 text: Notifications.list.length
                 font.pixelSize: 12
@@ -59,10 +56,10 @@ ColumnLayout {
             toggled: Notifications.silent
             onClicked: Notifications.silent = !Notifications.silent
         }
-        RippleButton {
+        ImpulseButton {
             implicitWidth: clearText.implicitWidth + 10
             implicitHeight: 32
-            buttonRadius: 14
+            buttonRadius: 6
             enabled: Notifications.list.length > 0
             onClicked: Notifications.discardAllNotifications()
             ImpulseText {
@@ -76,6 +73,8 @@ ColumnLayout {
     }
     StyledListView {
         id: feed
+        popin: false
+        animateAppearance: Impulse.motion && !root.compact
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.minimumHeight: Math.round(root.feedHeight)
@@ -100,12 +99,12 @@ ColumnLayout {
             color: Impulse.muted
         }
     }
-    RippleButton {
+    ImpulseButton {
         visible: root.compact && (root.extra > 0 || root.expanded)
         Layout.alignment: Qt.AlignHCenter
         implicitWidth: moreRow.implicitWidth + 20
         implicitHeight: 30
-        buttonRadius: 15
+        buttonRadius: 6
         onClicked: {
             root.expanded = !root.expanded
             feed.positionViewAtBeginning()

@@ -12,43 +12,34 @@ Rectangle {
     id: root
     readonly property var player: MprisController.activePlayer
     readonly property bool playing: !!player?.isPlaying
-    implicitHeight: 119
-    radius: 24
-    readonly property color ink: Impulse.dark ? "#f2f0ff" : "#26263c"
-    gradient: Gradient {
-        orientation: Gradient.Horizontal
-        GradientStop { position: 0; color: Impulse.dark ? "#34394d" : "#e2e4fa" }
-        GradientStop { position: 1; color: Impulse.dark ? "#33313e" : "#e5e0f2" }
-    }
+    implicitHeight: 106
+    radius: 9
+    color: Impulse.surface
+    readonly property color ink: Impulse.ink
     Timer {
         interval: 1000
-        running: GlobalStates.sidebarRightOpen && root.visible && !!root.player?.isPlaying
+        running: GlobalStates.sidebarRightOpen && root.visible && root.playing
         repeat: true
         onTriggered: root.player?.positionChanged()
     }
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 15
+        anchors.margins: 13
         spacing: 2
         RowLayout {
             Layout.fillWidth: true
             spacing: 5
             ClippingRectangle {
-                id: cover
-                scale: root.playing ? 1 : 0.88
-                rotation: root.playing ? 0 : -5
-                Behavior on rotation { ImpulseMove { time: 350 } }
-                Behavior on scale { ImpulseMove { time: 350; easing.type: Easing.OutBack } }
-                transform: ImpulsePop { id: coverPop; item: cover }
-                Layout.preferredWidth: 62
-                Layout.preferredHeight: 62
-                radius: 14
+                Layout.preferredWidth: 52
+                Layout.preferredHeight: 52
+                radius: 5
                 color: Impulse.field
                 MaterialSymbol { anchors.centerIn: parent; text: "music_note"; iconSize: 26; color: Impulse.ink }
                 Image {
                     anchors.fill: parent
                     source: root.player?.trackArtUrl ?? ""
-                    onStatusChanged: if (status === Image.Ready) coverPop.play()
+                    opacity: status === Image.Ready ? 1 : 0
+                    Behavior on opacity { ImpulseMove { time: 155 } }
                     sourceSize: Qt.size(124, 124)
                     asynchronous: true
                     fillMode: Image.PreserveAspectCrop
@@ -59,7 +50,6 @@ Rectangle {
                 Layout.fillWidth: true
                 spacing: 2
                 ImpulseText {
-                    roll: true
                     Layout.fillWidth: true
                     text: StringUtils.cleanMusicTitle(root.player?.trackTitle) || root.player?.identity || ""
                     elide: Text.ElideRight
@@ -69,7 +59,6 @@ Rectangle {
                     color: root.ink
                 }
                 ImpulseText {
-                    roll: true
                     Layout.fillWidth: true
                     opacity: 0.75
                     text: root.player?.trackArtist ?? ""
@@ -80,7 +69,7 @@ Rectangle {
                 }
             }
             PanelAction {
-                symbolSize: 25
+                symbolSize: 22
                 filled: true
                 symbol: "skip_previous"
                 hint: Translation.tr("Previous")
@@ -89,22 +78,18 @@ Rectangle {
                 onClicked: root.player?.previous()
             }
             PanelAction {
-                symbolSize: 25
+                symbolSize: 22
                 filled: true
                 symbol: root.player?.isPlaying ? "pause" : "play_arrow"
                 hint: Translation.tr("Play / Pause")
-                toggled: true
-                buttonRadius: root.playing ? 17 : 24
-                Behavior on buttonRadius { ImpulseMove {} }
-                implicitWidth: 48
-                implicitHeight: 48
-                colBackgroundToggled: Impulse.media
-                colBackgroundToggledHover: Qt.lighter(Impulse.media, 1.08)
-                ink: Impulse.mediaInk
+                implicitWidth: 38
+                implicitHeight: 38
+                ink: Impulse.accent
+                colBackgroundHover: Impulse.field
                 onClicked: root.player?.togglePlaying()
             }
             PanelAction {
-                symbolSize: 25
+                symbolSize: 22
                 filled: true
                 symbol: "skip_next"
                 hint: Translation.tr("Next")
@@ -116,16 +101,20 @@ Rectangle {
         RowLayout {
             Layout.fillWidth: true
             ImpulseText {
+                Layout.preferredWidth: 38
+                font.features: ({ "tnum": 1 })
                 text: StringUtils.friendlyTimeForSeconds(root.player?.position ?? 0)
                 font.pixelSize: 12
                 color: root.ink
             }
             StyledSlider {
-                configuration: StyledSlider.Configuration.Wavy
+                configuration: StyledSlider.Configuration.S
+                trackWidth: 3
+                handleHeight: 12
                 stopIndicatorValues: []
                 highlightColor: root.ink
                 handleColor: root.ink
-                animateWave: Impulse.continuous && GlobalStates.sidebarRightOpen && root.playing
+                animateWave: false
                 enabled: !!root.player?.canSeek && root.player?.length > 0
                 value: root.player?.length > 0 ? root.player.position / root.player.length : 0
                 trackColor: Qt.alpha(root.ink, 0.25)
@@ -133,6 +122,9 @@ Rectangle {
                 onMoved: if (root.player) root.player.position = value * root.player.length
             }
             ImpulseText {
+                Layout.preferredWidth: 38
+                font.features: ({ "tnum": 1 })
+                horizontalAlignment: Text.AlignRight
                 text: StringUtils.friendlyTimeForSeconds(root.player?.length ?? 0)
                 font.pixelSize: 12
                 color: root.ink

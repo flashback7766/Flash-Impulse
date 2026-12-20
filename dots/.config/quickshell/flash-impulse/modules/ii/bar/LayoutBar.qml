@@ -2,7 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Widgets
+import QtQuick.Shapes
 import qs
 import qs.modules.common
 import qs.modules.common.widgets
@@ -19,7 +19,7 @@ Rectangle {
     color: floating ? "transparent" : Impulse.bar
     property bool toolsOpen: false
     property real toolsProgress: toolsOpen ? 1 : 0
-    Behavior on toolsProgress { ImpulseMove { time: 290; easing.type: Easing.InOutCubic } }
+    Behavior on toolsProgress { ImpulseMove { time: 210; easing.type: Easing.Linear } }
     readonly property bool showTools: toolsProgress >= 0.5
     readonly property real toolsOpacity: Math.abs(2 * toolsProgress - 1)
     Behavior on color { ColorAnimation { duration: Impulse.ms(205) } }
@@ -28,35 +28,18 @@ Rectangle {
         id: section
         default property alias controls: row.data
         property bool central: false
-        property real entrance: 1
-        function enter() {
-            if (Impulse.motion) arrival.restart()
-        }
-        Component.onCompleted: enter()
-        Connections {
-            target: root
-            function onFloatingChanged() { section.enter() }
-        }
-        ImpulseMove {
-            id: arrival
-            target: section
-            property: "entrance"
-            from: 0
-            to: 1
-            time: section.central ? 460 : section.volume ? 395 : 340
-        }
-        opacity: 0.28 + 0.72 * entrance
-        transform: Translate { y: (1 - section.entrance) * (Config.options.bar.bottom ? 19 : -19) }
-        Behavior on color { ColorAnimation { duration: Impulse.ms(210) } }
-        Behavior on implicitWidth { enabled: section.visible; ImpulseMove { time: 230 } }
+        Behavior on color { ColorAnimation { duration: Impulse.ms(170) } }
         property bool volume: true
         property bool pinRight: false
+        // Grow the tray background towards the left. The controls stay
+        // pinned to the screen edge while the meter row is replaced.
+        Behavior on implicitWidth { enabled: section.pinRight && section.visible; ImpulseMove { time: 165 } }
         property real limit: root.sideWidth
         implicitHeight: root.floating ? 46 : central ? 36 : 44
         implicitWidth: row.implicitWidth > 0 ? Math.min(limit, row.implicitWidth + row.anchors.leftMargin + row.anchors.rightMargin) : 0
         y: root.floating ? (Config.options.bar.bottom ? 0 : root.height - height) : (root.height - height) / 2
-        radius: height / 2
-        color: root.floating ? Impulse.bar : central ? Impulse.surface : "transparent"
+        radius: root.floating ? 10 : 0
+        color: root.floating ? Impulse.bar : "transparent"
         border.width: root.floating ? 1 : 0
         border.color: Qt.alpha(Impulse.ink, 0.07)
         clip: true
@@ -96,25 +79,25 @@ Rectangle {
         anchors.left: parent.left
         anchors.leftMargin: root.inset
         volume: false
-        RippleButton {
-            id: launcher
+        ImpulseButton {
             implicitWidth: 31
             implicitHeight: 31
-            buttonRadius: 16
+            id: launcher
             onClicked: {
                 GlobalStates.layoutPickerOpen = !GlobalStates.layoutPickerOpen
                 GlobalStates.sidebarRightOpen = true
             }
-            ClippingRectangle {
-                anchors.fill: parent
-                radius: width / 2
-                rotation: GlobalStates.layoutPickerOpen ? 24 : launcher.hovered ? -12 : 0
-                Behavior on rotation { ImpulseMove { time: 345; easing.type: Easing.OutBack } }
-                color: "transparent"
-                Image {
-                    anchors.fill: parent
-                    source: Qt.resolvedUrl("../../../assets/icons/flash-impulse.svg")
-                    sourceSize: Qt.size(62, 62)
+            // Small-size mark, drawn directly at the bar's pixel grid.
+            Shape {
+                anchors.centerIn: parent
+                width: 22
+                height: 22
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    strokeWidth: -1
+                    fillColor: launcher.hovered ? Impulse.ink : Impulse.accent
+                    Behavior on fillColor { ColorAnimation { duration: Impulse.ms(140) } }
+                    PathSvg { path: "M6 1 H22 L19 5 H10 L8 9 H17 L4 22 L7 13 H1 Z" }
                 }
             }
             StyledToolTip { text: Translation.tr("Desktop layout") }
@@ -182,7 +165,7 @@ Rectangle {
             id: meters
             Layout.leftMargin: 7
             opacity: root.toolsOpacity
-            transform: Translate { x: root.toolsProgress * 28 }
+            transform: Translate { x: root.toolsProgress * 12 }
             visible: !root.showTools && root.modules.resources && right.room > 220
             dense: right.room < 268
             graphs: root.floating && right.room > 425
@@ -191,17 +174,17 @@ Rectangle {
         SysTray {
             id: tray
             opacity: root.toolsOpacity
-            transform: Translate { x: (root.toolsProgress - 1) * 28 }
+            transform: Translate { x: (root.toolsProgress - 1) * 12 }
             visible: root.modules.tray && hasItems && root.showTools
             showSeparator: false
             invertSide: Config.options.bar.bottom
         }
         UtilButtons {
             opacity: root.toolsOpacity
-            transform: Translate { x: (root.toolsProgress - 1) * 28 }
+            transform: Translate { x: (root.toolsProgress - 1) * 12 }
             visible: root.modules.utilButtons && root.showTools && right.room > 150
         }
-        RippleButton {
+        ImpulseButton {
             id: toolsButton
             visible: root.modules.tray && tray.hasItems || root.modules.utilButtons
             implicitWidth: 24
@@ -210,9 +193,8 @@ Rectangle {
             onClicked: root.toolsOpen = !root.toolsOpen
             MaterialSymbol {
                 anchors.centerIn: parent
-                rotation: (root.toolsProgress - (root.showTools ? 1 : 0)) * 160
-                scale: 0.65 + 0.35 * root.toolsOpacity
-                text: root.showTools ? "chevron_right" : "more_horiz"
+                text: "chevron_left"
+                rotation: 180 * root.toolsProgress
                 color: Impulse.muted
                 iconSize: 19
             }
@@ -221,35 +203,31 @@ Rectangle {
         ImpulseText {
             id: keyboard
             visible: root.modules.statusIcons && HyprlandXkb.layoutCodes.length > 1 && root.width > 900
-            roll: true
             text: HyprlandXkb.currentLayoutCode.split(":")[0].toUpperCase().slice(0, 3)
             weight: 670
             Layout.rightMargin: 3
         }
-        RippleButton {
+        ImpulseButton {
             id: status
             readonly property bool showBattery: root.modules.battery && Battery.available && root.width >= 920
             visible: root.modules.statusIcons || showBattery
             implicitWidth: icons.implicitWidth + 24
             implicitHeight: 34
-            buttonRadius: 17
+            buttonRadius: 7
             toggled: GlobalStates.sidebarRightOpen
             colBackground: "transparent"
             colBackgroundHover: Impulse.surface
-            colBackgroundToggled: Impulse.warmTint
-            colBackgroundToggledHover: Qt.lighter(Impulse.warmTint, 1.05)
+            colBackgroundToggled: Impulse.surface
+            colBackgroundToggledHover: Impulse.field
             onClicked: GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen
             RowLayout {
                 id: icons
                 anchors.centerIn: parent
                 spacing: root.narrow ? 6 : 10
                 component Symbol: MaterialSymbol {
-                    id: symbol
-                    transform: ImpulsePop { id: pop; item: symbol; hovered: status.hovered }
-                    onTextChanged: pop.play()
                     Behavior on color { ColorAnimation { duration: Impulse.ms(165) } }
                     iconSize: 19
-                    color: status.toggled ? Impulse.accent : Impulse.ink
+                    color: Impulse.ink
                 }
                 Symbol { visible: root.modules.statusIcons; text: Network.materialSymbol }
                 Symbol {
@@ -271,12 +249,11 @@ Rectangle {
                         spacing: 4
                         Symbol {
                             text: Battery.isCharging ? "battery_charging_full" : Battery.isLow ? "battery_alert" : "battery_full"
-                            color: Battery.isLowAndNotCharging ? Appearance.m3colors.m3error : status.toggled ? Impulse.accent : Impulse.ink
+                            color: Battery.isLowAndNotCharging ? Appearance.m3colors.m3error : Impulse.ink
                         }
                         ImpulseText {
-                            roll: true
                             text: Math.round(Battery.percentage * 100) + "%"
-                            color: status.toggled ? Impulse.accent : Impulse.ink
+                            color: Impulse.ink
                             weight: 640
                         }
                     }
@@ -284,8 +261,9 @@ Rectangle {
                 }
                 Symbol {
                     text: "expand_more"
+                    color: status.toggled ? Impulse.accent : Impulse.muted
                     rotation: (status.toggled !== Config.options.bar.bottom) ? 180 : 0
-                    Behavior on rotation { ImpulseMove { time: 285 } }
+                    Behavior on rotation { ImpulseMove { time: 185 } }
                 }
             }
         }

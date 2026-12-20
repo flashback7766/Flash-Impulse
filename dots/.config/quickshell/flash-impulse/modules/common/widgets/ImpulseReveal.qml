@@ -17,11 +17,11 @@ Item {
     enabled: shown
     opacity: Math.min(1, progress * 1.5)
     clip: progress < 1
-    Behavior on progress { ImpulseMove { time: root.shown ? 300 : 185 } }
+    Behavior on progress { ImpulseMove { time: root.shown ? 240 : 180 } }
 
     Column {
         id: holder
         width: root.width
-        y: root.gap - (1 - root.progress) * 12
+        y: root.gap
     }
 }

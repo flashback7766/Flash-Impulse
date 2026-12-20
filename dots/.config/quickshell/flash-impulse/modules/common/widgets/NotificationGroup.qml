@@ -124,7 +124,7 @@ MouseArea { // Notification group area
         anchors.left: parent.left
         width: parent.width
         color: root.brief ? Impulse.surface : popup ? Appearance.colors.colBackgroundSurfaceContainer : Appearance.colors.colLayer2
-        radius: root.brief ? 20 : Appearance.rounding.normal
+        radius: root.brief ? 8 : Appearance.rounding.normal
         anchors.leftMargin: root.xOffset
 
         Behavior on anchors.leftMargin {
@@ -149,10 +149,11 @@ MouseArea { // Notification group area
         Loader {
             anchors.fill: parent
             active: root.brief
-            sourceComponent: RippleButton {
+            sourceComponent: ImpulseButton {
                 id: summaryButton
                 readonly property var latest: root.notifications[root.notificationCount - 1]
-                buttonRadius: 20
+                buttonRadius: 8
+                colBackgroundHover: Impulse.field
                 onClicked: root.toggleExpanded()
                 altAction: () => root.toggleExpanded()
                 middleClickAction: () => root.destroyWithAnimation()
@@ -164,8 +165,8 @@ MouseArea { // Notification group area
                     Rectangle {
                         implicitWidth: 39
                         implicitHeight: 39
-                        radius: 15
-                        color: Impulse.field
+                        radius: 6
+                        color: "transparent"
                         Image {
                             id: badge
                             anchors.centerIn: parent

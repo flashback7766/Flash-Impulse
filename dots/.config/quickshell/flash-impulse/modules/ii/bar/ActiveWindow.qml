@@ -50,14 +50,6 @@ Item {
 
     GridLayout {
         id: colLayout
-        transform: Translate { id: titleOffset }
-        Connections {
-            target: root
-            function onAppNameChanged() {
-                if (root.inlineTitle && root.visible && Impulse.motion) enter.restart()
-            }
-        }
-        ImpulseMove { id: enter; target: titleOffset; property: "x"; from: -9; to: 0 }
         columns: root.inlineTitle ? 3 : 1
         anchors.verticalCenter: parent.verticalCenter
         anchors.left: parent.left
