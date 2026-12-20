@@ -14,7 +14,9 @@ Item {
 
     property string activeWindowAddress: `0x${activeWindow?.HyprlandToplevel?.address}`
     property bool focusingThisMonitor: HyprlandData.activeWorkspace?.monitor == monitor?.name
-    property var biggestWindow: HyprlandData.biggestWindowForWorkspace(HyprlandData.monitors[root.monitor?.id]?.activeWorkspace.id)
+    // Monitor IDs need not match their array positions after hotplug.
+    readonly property var biggestWindow: monitor?.activeWorkspace
+        ? HyprlandData.biggestWindowForWorkspace(monitor.activeWorkspace.id) : null
     // Coming out of the lock screen, a monitor can briefly report a phantom
     // workspace id near INT32_MAX (HyprlandData recovers it within seconds).
     // Shown raw, that read "Workspace 2147483646" here in the meantime.

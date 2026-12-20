@@ -15,6 +15,7 @@ ButtonMouseArea {
     id: root
 
     readonly property HyprlandMonitor monitor: Hyprland.monitorFor(root.QsWindow.window?.screen)
+    WorkspaceWheel { id: wheelSteps }
     WorkspaceModel {
         id: wsModel
         monitor: root.monitor
@@ -69,12 +70,7 @@ ButtonMouseArea {
             Hyprland.dispatch('hl.dsp.workspace.toggle_special("dropdown")');
         }
     }
-    onWheel: event => {
-        if (event.angleDelta.y < 0)
-            Hyprland.dispatch(`hl.dsp.focus({workspace = "r+1"})`);
-        else if (event.angleDelta.y > 0)
-            Hyprland.dispatch(`hl.dsp.focus({workspace = "r-1"})`);
-    }
+    onWheel: event => wheelSteps.scroll(event.angleDelta.y)
 
     // Indications
     Item {

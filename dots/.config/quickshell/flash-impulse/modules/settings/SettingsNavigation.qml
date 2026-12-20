@@ -13,20 +13,26 @@ Rectangle {
     required property var pages
     required property string currentId
     property alias query: search.text
+    readonly property bool searchFocused: search.activeFocus
+    function normalize(value) {
+        return value.toLowerCase().replace(/ё/g, "е").replace(/[-‐‑–—]/g, "")
+    }
     readonly property bool filtering: query.trim().length > 0
     readonly property var results: {
         if (!filtering) return pages
-        const terms = query.toLowerCase().trim().split(/\s+/)
+        const normalized = normalize(query).trim()
+        if (!normalized) return []
+        const terms = normalized.split(/\s+/)
         function score(page) {
             const term = terms[0]
-            const name = page.name.toLowerCase()
+            const name = normalize(page.name)
             if (page.id === term || name === term) return 4
             if (page.id.startsWith(term) || name.startsWith(term)) return 3
             if (name.includes(term) || page.id.includes(term)) return 2
             return 1
         }
         return pages.filter(p => {
-            const words = [p.name, p.id, p.category, p.description, p.keywords].join(" ").toLowerCase()
+            const words = normalize([p.name, p.id, p.category, p.description, p.keywords].join(" "))
             return terms.every(term => words.includes(term))
         }).sort((a, b) => score(b) - score(a))
     }
@@ -164,7 +170,7 @@ Rectangle {
                     id: link
                     width: entry.width
                     height: nav.filtering ? 57 : 37
-                    toggled: (nav.filtering && search.activeFocus) || links.activeFocus
+                    toggled: search.activeFocus || links.activeFocus
                         ? links.currentIndex === entry.index : entry.modelData.id === nav.currentId
                     colBackgroundHover: Qt.alpha(Impulse.ink, 0.055)
                     colBackgroundToggled: Qt.alpha(Impulse.accent, 0.115)

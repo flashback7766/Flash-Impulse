@@ -69,35 +69,38 @@ Rectangle {
             PanelAction {
                 symbolSize: 22
                 filled: true
+                enabled: MprisController.canGoPrevious
                 symbol: "skip_previous"
                 hint: Translation.tr("Previous")
                 colBackground: "transparent"
                 ink: root.ink
-                onClicked: root.player?.previous()
+                onClicked: MprisController.previous()
             }
             ImpulseButton {
                 implicitWidth: 38
                 implicitHeight: 38
+                enabled: MprisController.canTogglePlaying
                 Accessible.name: Translation.tr("Play / Pause")
                 colBackgroundHover: Impulse.field
                 PlaybackGlyph { anchors.centerIn: parent; playing: root.playing }
                 StyledToolTip { text: Translation.tr("Play / Pause") }
-                onClicked: root.player?.togglePlaying()
+                onClicked: MprisController.togglePlaying()
             }
             PanelAction {
                 symbolSize: 22
                 filled: true
+                enabled: MprisController.canGoNext
                 symbol: "skip_next"
                 hint: Translation.tr("Next")
                 colBackground: "transparent"
                 ink: root.ink
-                onClicked: root.player?.next()
+                onClicked: MprisController.next()
             }
         }
         RowLayout {
             Layout.fillWidth: true
             ImpulseText {
-                Layout.preferredWidth: 38
+                Layout.minimumWidth: Math.max(38, implicitWidth)
                 font.features: ({ "tnum": 1 })
                 text: StringUtils.friendlyTimeForSeconds(root.player?.position ?? 0)
                 font.pixelSize: 12
@@ -117,13 +120,13 @@ Rectangle {
                 value: root.player?.length > 0 ? root.player.position / root.player.length : 0
                 trackColor: Qt.alpha(root.ink, 0.25)
                 tooltipContent: StringUtils.friendlyTimeForSeconds(value * (root.player?.length ?? 0))
-                onMoved: if (root.player) root.player.position = value * root.player.length
+                onMoved: if (enabled && root.player) root.player.position = value * root.player.length
             }
             ImpulseText {
-                Layout.preferredWidth: 38
+                Layout.minimumWidth: Math.max(38, implicitWidth)
                 font.features: ({ "tnum": 1 })
                 horizontalAlignment: Text.AlignRight
-                text: StringUtils.friendlyTimeForSeconds(root.player?.length ?? 0)
+                text: root.player?.length > 0 ? StringUtils.friendlyTimeForSeconds(root.player.length) : "–:––"
                 font.pixelSize: 12
                 color: root.ink
             }

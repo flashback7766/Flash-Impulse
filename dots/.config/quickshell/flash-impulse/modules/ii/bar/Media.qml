@@ -20,7 +20,7 @@ Item {
     implicitHeight: Appearance.sizes.barHeight
 
     Timer {
-        running: activePlayer?.playbackState == MprisPlaybackState.Playing
+        running: root.visible && !!root.activePlayer?.isPlaying && root.activePlayer.length > 0
         interval: Config.options.resources.updateInterval
         repeat: true
         onTriggered: activePlayer?.positionChanged()
@@ -39,11 +39,11 @@ Item {
             // No MPRIS player at all is normal (nothing playing); the widget
             // stays, the buttons must not throw on it.
             if (event.button === Qt.MiddleButton) {
-                activePlayer?.togglePlaying();
+                MprisController.togglePlaying();
             } else if (event.button === Qt.BackButton) {
-                activePlayer?.previous();
+                MprisController.previous();
             } else if (event.button === Qt.ForwardButton || event.button === Qt.RightButton) {
-                activePlayer?.next();
+                MprisController.next();
             } else if (event.button === Qt.LeftButton) {
                 GlobalStates.mediaControlsOpen = !GlobalStates.mediaControlsOpen
             }
@@ -60,7 +60,7 @@ Item {
             id: mediaCircProg
             Layout.alignment: Qt.AlignVCenter
             lineWidth: Appearance.rounding.unsharpen
-            value: activePlayer?.position / activePlayer?.length
+            value: activePlayer?.length > 0 ? Math.max(0, Math.min(1, activePlayer.position / activePlayer.length)) : 0
             implicitSize: 20
             colPrimary: Appearance.colors.colOnSecondaryContainer
             enableAnimation: false

@@ -28,7 +28,7 @@ ApplicationWindow {
             icon: "home",
             category: "",
             description: Translation.tr("Wallpaper, layout and performance"),
-            keywords: "quick start overview dashboard game mode performance режим игры производительность",
+            keywords: "quick start overview dashboard game mode performance режим игры производительность главная игровой режим игра скорость эффекты",
             component: "modules/settings/pages/Home.qml"
         },
 
@@ -38,7 +38,7 @@ ApplicationWindow {
             icon: "palette",
             category: Translation.tr("Appearance"),
             description: Translation.tr("Light and dark, when to switch, and how colors are derived"),
-            keywords: "dark light auto sunset schedule palette scheme accent transparency material you",
+            keywords: "dark light auto sunset schedule palette scheme accent transparency material you тема темы тёмная светлая закат расписание палитра прозрачность акцент скругление",
             component: "modules/settings/pages/Theme.qml"
         },
         {
@@ -47,7 +47,7 @@ ApplicationWindow {
             icon: "wallpaper",
             category: Translation.tr("Appearance"),
             description: Translation.tr("The image behind everything, and how it reacts to the workspace"),
-            keywords: "background image parallax selector picker фон обои заставка",
+            keywords: "background image parallax selector picker фон обои заставка параллакс картинка изображение",
             component: "modules/settings/pages/Wallpaper.qml"
         },
         {
@@ -56,7 +56,7 @@ ApplicationWindow {
             icon: "text_fields",
             category: Translation.tr("Appearance"),
             description: Translation.tr("Typefaces for the shell, numbers, code and reading"),
-            keywords: "font typeface family monospace reading expressive title",
+            keywords: "font typeface family monospace reading expressive title шрифт шрифты размер моноширинный",
             component: "modules/settings/pages/Fonts.qml"
         },
         {
@@ -65,7 +65,7 @@ ApplicationWindow {
             icon: "colors",
             category: Translation.tr("Appearance"),
             description: Translation.tr("How the palette is extracted from the wallpaper"),
-            keywords: "material colors generate contrast harmony terminal",
+            keywords: "material colors generate contrast harmony terminal генерация цвета терминал контраст",
             component: "modules/settings/pages/ColorGeneration.qml"
         },
         {
@@ -74,7 +74,7 @@ ApplicationWindow {
             icon: "clock_loader_40",
             category: Translation.tr("Appearance"),
             description: Translation.tr("The clock widget drawn on the wallpaper"),
-            keywords: "clock analog digital cookie dial hands date quote widget",
+            keywords: "clock analog digital cookie dial hands date quote widget часы время виджет рабочий стол",
             component: "modules/settings/pages/DesktopClock.qml"
         },
         {
@@ -83,7 +83,7 @@ ApplicationWindow {
             icon: "weather_mix",
             category: Translation.tr("Appearance"),
             description: Translation.tr("The weather widget drawn on the wallpaper"),
-            keywords: "weather widget forecast desktop",
+            keywords: "weather widget forecast desktop погода виджет рабочий стол",
             component: "modules/settings/pages/DesktopWeather.qml"
         },
 
@@ -94,7 +94,7 @@ ApplicationWindow {
             iconRotation: 180,
             category: Translation.tr("Shell"),
             description: Translation.tr("Where the bar sits and what shape it takes"),
-            keywords: "bar panel position top bottom left right corner style float hide background",
+            keywords: "bar panel position top bottom left right corner style float hide background бар панель верхняя нижняя скрывать положение островки",
             component: "modules/settings/pages/Bar.qml"
         },
         {
@@ -103,7 +103,7 @@ ApplicationWindow {
             icon: "widgets",
             category: Translation.tr("Shell"),
             description: Translation.tr("Which modules are on it, and how wide the capsules get"),
-            keywords: "tray systray utility buttons screenshot color picker keyboard weather tooltip notification count modules resources media clock battery status icons width verbose",
+            keywords: "tray systray utility buttons screenshot color picker keyboard weather tooltip notification count modules resources media clock battery status icons width verbose бар панель модули трей кнопки ресурсы иконки ширина",
             component: "modules/settings/pages/BarModules.qml"
         },
         {
@@ -112,7 +112,7 @@ ApplicationWindow {
             icon: "workspaces",
             category: Translation.tr("Shell"),
             description: Translation.tr("How many are shown, and how they are numbered"),
-            keywords: "workspace numbers app icons scroll",
+            keywords: "workspace numbers app icons scroll рабочие столы пространства номера приложения прокрутка",
             component: "modules/settings/pages/Workspaces.qml"
         },
         {
@@ -121,7 +121,7 @@ ApplicationWindow {
             icon: "side_navigation",
             category: Translation.tr("Shell"),
             description: Translation.tr("The left AI panel and the right quick-settings panel"),
-            keywords: "sidebar left right quick toggles sliders corner open translator",
+            keywords: "sidebar left right quick toggles sliders corner open translator сайдбар боковая панель правая левая переключатели переводчик",
             component: "modules/settings/pages/Sidebars.qml"
         },
         {
@@ -130,7 +130,7 @@ ApplicationWindow {
             icon: "overview_key",
             category: Translation.tr("Shell"),
             description: Translation.tr("The workspace grid and the search field over it"),
-            keywords: "overview launcher search grid rows columns scale",
+            keywords: "overview launcher search grid rows columns scale обзор сетка масштаб столы строки столбцы запуск приложений",
             component: "modules/settings/pages/Overview.qml"
         },
         {
@@ -139,7 +139,7 @@ ApplicationWindow {
             icon: "notifications",
             category: Translation.tr("Shell"),
             description: Translation.tr("Popup behaviour and timeouts"),
-            keywords: "notification popup timeout do not disturb",
+            keywords: "notification popup timeout do not disturb уведомления время не беспокоить",
             component: "modules/settings/pages/Notifications.qml"
         },
         {
@@ -148,7 +148,7 @@ ApplicationWindow {
             icon: "voting_chip",
             category: Translation.tr("Shell"),
             description: Translation.tr("The volume and brightness overlay"),
-            keywords: "osd volume brightness overlay timeout",
+            keywords: "osd volume brightness overlay timeout громкость яркость индикатор",
             component: "modules/settings/pages/Osd.qml"
         },
         {
@@ -157,7 +157,7 @@ ApplicationWindow {
             icon: "lock",
             category: Translation.tr("Shell"),
             description: Translation.tr("What the lock screen shows, and how it behaves"),
-            keywords: "lock screen idle blur security password fingerprint",
+            keywords: "lock screen idle blur security password fingerprint экран блокировки пароль отпечаток размытие",
             component: "modules/settings/pages/LockScreen.qml"
         },
         {
@@ -166,7 +166,7 @@ ApplicationWindow {
             icon: "point_scan",
             category: Translation.tr("Shell"),
             description: Translation.tr("Crosshair and floating image, drawn over everything"),
-            keywords: "overlay crosshair floating image gaming",
+            keywords: "overlay crosshair floating image gaming прицел оверлей картинка",
             component: "modules/settings/pages/Overlays.qml"
         },
         {
@@ -175,7 +175,7 @@ ApplicationWindow {
             icon: "screenshot_frame_2",
             category: Translation.tr("Shell"),
             description: Translation.tr("Region selection for screenshots and Google Lens"),
-            keywords: "screenshot snip region selector google lens circle to search ocr",
+            keywords: "screenshot snip region selector google lens circle to search ocr скриншот снимок захват экрана распознавание текста",
             component: "modules/settings/pages/ScreenCapture.qml"
         },
         {
@@ -184,7 +184,7 @@ ApplicationWindow {
             icon: "keyboard",
             category: Translation.tr("Shell"),
             description: Translation.tr("The keybind reference and its keyboard glyphs"),
-            keywords: "cheatsheet keybinds shortcuts super key periodic table",
+            keywords: "cheatsheet keybinds shortcuts super key periodic table шпаргалка горячие клавиши сочетания бинды",
             component: "modules/settings/pages/CheatSheet.qml"
         },
 
@@ -194,7 +194,7 @@ ApplicationWindow {
             icon: "volume_up",
             category: Translation.tr("System"),
             description: Translation.tr("Volume limits and step size"),
-            keywords: "audio volume sound protection overdrive increment",
+            keywords: "audio volume sound protection overdrive increment звук громкость защита лимит шаг",
             component: "modules/settings/pages/Audio.qml"
         },
         {
@@ -203,7 +203,7 @@ ApplicationWindow {
             icon: "battery_android_full",
             category: Translation.tr("System"),
             description: Translation.tr("Power profiles, adaptive charging, and cooling modes"),
-            keywords: "battery power charge low critical suspend automatic suspend threshold fan cooling ppd",
+            keywords: "battery power charge low critical suspend automatic suspend threshold fan cooling ppd батарея заряд аккумулятор вентилятор питание",
             component: "modules/settings/pages/Battery.qml"
         },
         {
@@ -212,7 +212,7 @@ ApplicationWindow {
             icon: "nest_clock_farsight_analog",
             category: Translation.tr("System"),
             description: Translation.tr("Clock format across the shell"),
-            keywords: "time date format 24 hour clock",
+            keywords: "time date format 24 hour clock часы время дата формат",
             component: "modules/settings/pages/TimeDate.qml"
         },
         {
@@ -221,7 +221,7 @@ ApplicationWindow {
             icon: "language",
             category: Translation.tr("System"),
             description: Translation.tr("Interface language, and generating a missing translation"),
-            keywords: "language locale translation translate gemini",
+            keywords: "language locale translation translate gemini язык перевод локализация",
             component: "modules/settings/pages/Language.qml"
         },
         {
@@ -230,7 +230,7 @@ ApplicationWindow {
             icon: "notification_sound",
             category: Translation.tr("System"),
             description: Translation.tr("Feedback sounds for shell events"),
-            keywords: "sound effects feedback click notification",
+            keywords: "sound effects feedback click notification звуки эффекты уведомления",
             component: "modules/settings/pages/Sounds.qml"
         },
         {
@@ -239,7 +239,7 @@ ApplicationWindow {
             icon: "shield_person",
             category: Translation.tr("System"),
             description: Translation.tr("What the shell is allowed to do, and what it hides at work"),
-            keywords: "policy ai weather privacy work safety nsfw blur keywords network",
+            keywords: "policy ai weather privacy work safety nsfw blur keywords network конфиденциальность приватность скрыть размытие",
             component: "modules/settings/pages/Privacy.qml"
         },
         {
@@ -248,7 +248,7 @@ ApplicationWindow {
             icon: "monitor",
             category: Translation.tr("System"),
             description: Translation.tr("Arrangement, resolution, refresh rate and scale per screen"),
-            keywords: "display monitor screen resolution refresh rate hz scale orientation rotate arrangement multi-monitor",
+            keywords: "display monitor screen resolution refresh rate hz scale orientation rotate arrangement multi-monitor монитор экран разрешение частота герцы масштаб поворот",
             component: "modules/settings/pages/Displays.qml"
         },
         {
@@ -257,7 +257,7 @@ ApplicationWindow {
             icon: "bedtime",
             category: Translation.tr("System"),
             description: Translation.tr("When the screen locks, turns off and sleeps — on battery and plugged in"),
-            keywords: "idle sleep suspend lock timeout screen off power battery ac",
+            keywords: "idle sleep suspend lock timeout screen off power battery ac простой ожидание сон блокировка питание экран",
             component: "modules/settings/pages/IdlePower.qml"
         },
         {
@@ -266,7 +266,7 @@ ApplicationWindow {
             icon: "nightlight",
             category: Translation.tr("System"),
             description: Translation.tr("Warming the display after dark"),
-            keywords: "night light color temperature blue anti flashbang gamma",
+            keywords: "night light color temperature blue anti flashbang gamma ночной свет температура фильтр гамма",
             component: "modules/settings/pages/NightLight.qml"
         },
         {
@@ -275,7 +275,7 @@ ApplicationWindow {
             icon: "swipe",
             category: Translation.tr("System"),
             description: Translation.tr("How the shell reads your wheel and your touchpad"),
-            keywords: "scroll scrolling mouse touchpad wheel dead pixel workaround",
+            keywords: "scroll scrolling mouse touchpad wheel dead pixel workaround мышь тачпад прокрутка скролл колесо скорость",
             component: "modules/settings/pages/Input.qml"
         },
         {
@@ -284,7 +284,7 @@ ApplicationWindow {
             icon: "apps",
             category: Translation.tr("System"),
             description: Translation.tr("Which program opens when a panel offers to open one"),
-            keywords: "apps default terminal task manager network bluetooth password users volume mixer",
+            keywords: "apps default terminal task manager network bluetooth password users volume mixer приложения по умолчанию терминал диспетчер задач микшер",
             component: "modules/settings/pages/Apps.qml"
         },
 
@@ -294,7 +294,7 @@ ApplicationWindow {
             icon: "neurology",
             category: Translation.tr("Services"),
             description: Translation.tr("Defaults for the assistant in the left sidebar"),
-            keywords: "ai assistant gemini openai claude model system prompt",
+            keywords: "ai assistant gemini openai claude model system prompt mcp tools ии чат ассистент промпт модель инструменты",
             component: "modules/settings/pages/Ai.qml"
         },
         {
@@ -303,7 +303,7 @@ ApplicationWindow {
             icon: "search",
             category: Translation.tr("Services"),
             description: Translation.tr("Launcher prefixes, web search and what gets searched"),
-            keywords: "search launcher prefix web engine math clipboard emoji",
+            keywords: "search launcher prefix web engine math clipboard emoji поиск буфер обмена эмодзи префиксы",
             component: "modules/settings/pages/Search.qml"
         },
         {
@@ -312,7 +312,7 @@ ApplicationWindow {
             icon: "cloud",
             category: Translation.tr("Services"),
             description: Translation.tr("Where weather comes from and how often it refreshes"),
-            keywords: "weather location city units metric imperial interval",
+            keywords: "weather location city units metric imperial interval погода город местоположение единицы измерения",
             component: "modules/settings/pages/WeatherService.qml"
         },
         {
@@ -321,7 +321,7 @@ ApplicationWindow {
             icon: "cell_tower",
             category: Translation.tr("Services"),
             description: Translation.tr("Wi-Fi and Bluetooth polling"),
-            keywords: "network wifi bluetooth interval scan",
+            keywords: "network wifi bluetooth interval scan сеть вайфай блютуз сканирование",
             component: "modules/settings/pages/Network.qml"
         },
         {
@@ -330,7 +330,7 @@ ApplicationWindow {
             icon: "memory",
             category: Translation.tr("Services"),
             description: Translation.tr("How often CPU, memory and GPU are polled"),
-            keywords: "resources cpu memory gpu vram polling interval",
+            keywords: "resources cpu memory gpu vram polling interval ресурсы нагрузка видеокарта память процессор графики история интервал",
             component: "modules/settings/pages/Resources.qml"
         },
         {
@@ -339,7 +339,7 @@ ApplicationWindow {
             icon: "folder",
             category: Translation.tr("Services"),
             description: Translation.tr("Where screenshots and recordings are written"),
-            keywords: "path folder screenshot recording save directory",
+            keywords: "path folder screenshot recording save directory папка путь сохранение скриншот запись экрана",
             component: "modules/settings/pages/Files.qml"
         },
         {
@@ -348,7 +348,7 @@ ApplicationWindow {
             icon: "music_cast",
             category: Translation.tr("Services"),
             description: Translation.tr("Identifying whatever is currently playing"),
-            keywords: "music recognition shazam identify song listen",
+            keywords: "music recognition shazam identify song listen музыка песня распознавание",
             component: "modules/settings/pages/MusicRecognition.qml"
         },
 
@@ -358,7 +358,7 @@ ApplicationWindow {
             icon: "deployed_code_update",
             category: Translation.tr("Services"),
             description: Translation.tr("Checking for pending packages"),
-            keywords: "updates packages pacman check interval threshold",
+            keywords: "updates packages pacman check interval threshold обновления пакеты проверка",
             component: "modules/settings/pages/Updates.qml"
         },
 
@@ -368,7 +368,7 @@ ApplicationWindow {
             icon: "monitor_heart",
             category: Translation.tr("About"),
             description: Translation.tr("Session health, automatic profiles and recovery"),
-            keywords: "crash GPU Hyprland Qt Polkit battery games monitors shortcuts recovery диагностика вылеты батарея экраны",
+            keywords: "crash GPU Hyprland Qt Polkit battery games monitors shortcuts recovery диагностика вылеты батарея экраны сбой восстановление перезапуск профили мониторы",
             component: "modules/settings/pages/Diagnostics.qml"
         },
         {
@@ -377,7 +377,7 @@ ApplicationWindow {
             icon: "construction",
             category: Translation.tr("About"),
             description: Translation.tr("Titlebars, conflicting programs, and timing workarounds"),
-            keywords: "advanced titlebar window conflict kill daemon tray media duplicate race condition hack",
+            keywords: "advanced titlebar window conflict kill daemon tray media duplicate race condition hack дополнительно заголовок окна конфликты трей",
             component: "modules/settings/pages/Advanced.qml"
         },
         {
@@ -386,7 +386,7 @@ ApplicationWindow {
             icon: "info",
             category: Translation.tr("About"),
             description: Translation.tr("This system, and the dotfiles behind it"),
-            keywords: "about version distro kernel dotfiles update git",
+            keywords: "about version distro kernel dotfiles update git о системе версия ядро дистрибутив доты",
             component: "modules/settings/pages/About.qml"
         }
     ]
@@ -445,7 +445,7 @@ ApplicationWindow {
     Shortcut { sequences: ["Ctrl+Shift+Tab", "Ctrl+PgUp"]; onActivated: root.stepPage(-1) }
     Shortcut { sequence: "Alt+Left"; onActivated: root.jump(-1) }
     Shortcut { sequence: "Alt+Right"; onActivated: root.jump(1) }
-    Shortcut { sequence: "Escape"; enabled: root.drawer; onActivated: root.drawer = false }
+    Shortcut { sequence: "Escape"; enabled: root.drawer && !nav.searchFocused; onActivated: root.drawer = false }
 
     component Tool: ImpulseButton {
         id: tool
@@ -476,7 +476,9 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.leftMargin: root.gutter - 6
                 Layout.rightMargin: root.gutter - 6
-                Layout.preferredHeight: 60
+                // Keep compact navigation reachable without a titlebar.
+                visible: Config.options.windows.showTitlebar || root.compact
+                Layout.preferredHeight: Config.options.windows.showTitlebar ? 60 : 44
                 spacing: 3
                 Tool {
                     symbol: "menu"
@@ -505,7 +507,7 @@ ApplicationWindow {
                     onClicked: root.close()
                 }
             }
-            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Impulse.line }
+            Rectangle { visible: Config.options.windows.showTitlebar || root.compact; Layout.fillWidth: true; implicitHeight: 1; color: Impulse.line }
             ColumnLayout {
                 Layout.fillWidth: true
                 Layout.leftMargin: root.gutter
@@ -564,6 +566,6 @@ ApplicationWindow {
         pages: root.pages
         currentId: root.currentPageId
         onNavigate: destination => root.goToPage(destination)
-        onDismiss: root.drawer = false
+        onDismiss: { root.drawer = false; pane.forceActiveFocus() }
     }
 }

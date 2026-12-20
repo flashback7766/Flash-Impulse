@@ -6,7 +6,7 @@ import QtQuick.Layouts
 
 StyledPopup {
     id: root
-    property string formattedDate: Qt.locale().toString(DateTime.clock.date, "dddd, MMMM dd, yyyy")
+    property string formattedDate: Qt.locale(Translation.languageCode).toString(DateTime.clock.date, "dddd, MMMM dd, yyyy")
     property string formattedTime: DateTime.time
     property string formattedUptime: DateTime.uptime
     property string todosSection: getUpcomingTodos()
@@ -60,6 +60,8 @@ StyledPopup {
             }
 
             StyledText {
+                width: Math.min(360, implicitWidth)
+                textFormat: Text.PlainText
                 horizontalAlignment: Text.AlignLeft
                 wrapMode: Text.Wrap
                 color: Appearance.colors.colOnSurfaceVariant

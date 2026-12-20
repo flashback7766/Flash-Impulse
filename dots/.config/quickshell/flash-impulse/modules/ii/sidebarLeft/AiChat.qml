@@ -488,6 +488,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
     Connections {
         target: Ai
         function onCurrentChatIdChanged() { messageListView.resume() }
+        function onChatOpened() { messageInputField._resetHistoryNav() }
         function onCommandRequested(text) {
             root.handleInput(text);
         }
@@ -1341,14 +1342,8 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
             }
 
             function acceptSuggestion(word) {
-                const words = messageInputField.text.trim().split(/\s+/);
-                if (words.length > 0) {
-                    words[words.length - 1] = word;
-                } else {
-                    words.push(word);
-                }
-                const updatedText = words.join(" ") + " ";
-                messageInputField.text = updatedText;
+                // Suggestions contain the complete command, including multi-word titles.
+                messageInputField.text = word + " ";
                 messageInputField.cursorPosition = messageInputField.text.length;
                 messageInputField.forceActiveFocus();
             }
@@ -1462,7 +1457,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
 
                         onTextChanged: {
                             // Handle suggestions
-                            if (messageInputField.text.length === 0) {
+                            if (!messageInputField.text.startsWith(root.commandPrefix)) {
                                 root.suggestionQuery = "";
                                 root.suggestionList = [];
                                 return;
@@ -1479,7 +1474,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                 });
                                 root.suggestionList = modelResults.map(model => {
                                     return {
-                                        name: `${messageInputField.text.trim().split(" ").length == 1 ? (root.commandPrefix + "model ") : ""}${model.target}`,
+                                        name: `${root.commandPrefix}model ${model.target}`,
                                         displayName: `${Ai.models[model.target].name}`,
                                         description: `${Ai.models[model.target].description}`,
                                         removable: Ai.isRemovableModel(model.target),
@@ -1499,7 +1494,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                 });
                                 root.suggestionList = promptFileResults.map(file => {
                                     return {
-                                        name: `${messageInputField.text.trim().split(" ").length == 1 ? (root.commandPrefix + "prompt ") : ""}${file.target}`,
+                                        name: `${root.commandPrefix}prompt ${file.target}`,
                                         displayName: `${FileUtils.trimFileExt(FileUtils.fileNameForPath(file.target))}`,
                                         description: Translation.tr("Load prompt from %1").arg(file.target)
                                     };
@@ -1518,7 +1513,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                 root.suggestionList = promptFileResults.map(entry => {
                                     const chatName = entry.target;
                                     return {
-                                        name: `${messageInputField.text.trim().split(" ").length == 1 ? (root.commandPrefix + "save ") : ""}${chatName}`,
+                                        name: `${root.commandPrefix}save ${chatName}`,
                                         displayName: `${chatName}`,
                                         description: Translation.tr("Reuse the name %1").arg(chatName)
                                     };
@@ -1537,7 +1532,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                 root.suggestionList = promptFileResults.map(entry => {
                                     const chatName = entry.target;
                                     return {
-                                        name: `${messageInputField.text.trim().split(" ").length == 1 ? (root.commandPrefix + "load ") : ""}${chatName}`,
+                                        name: `${root.commandPrefix}load ${chatName}`,
                                         displayName: `${chatName}`,
                                         description: Translation.tr("Open this chat")
                                     };
@@ -1556,7 +1551,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                 root.suggestionList = toolResults.map(tool => {
                                     const toolName = tool.target;
                                     return {
-                                        name: `${messageInputField.text.trim().split(" ").length == 1 ? (root.commandPrefix + "tool ") : ""}${tool.target}`,
+                                        name: `${root.commandPrefix}tool ${toolName}`,
                                         displayName: toolName,
                                         description: Ai.toolDescriptions[toolName]
                                     };
@@ -1573,26 +1568,27 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         }
 
                         function accept() {
-                            root.handleInput(text);
-                            text = "";
+                            const inputText = text;
+                            clear();
                             _resetHistoryNav();
+                            root.handleInput(inputText);
                         }
 
                         Keys.onPressed: event => {
                             if (event.modifiers === Qt.NoModifier && (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown)) {
                                 messageListView.page(event.key);
                                 event.accepted = true;
-                            } else if (event.key === Qt.Key_Tab) {
+                            } else if (event.key === Qt.Key_Tab && event.modifiers === Qt.NoModifier && suggestions.visible) {
                                 suggestions.acceptSelectedWord();
                                 event.accepted = true;
                             } else if (event.key === Qt.Key_Up && suggestions.visible) {
                                 suggestions.selectedIndex = Math.max(0, suggestions.selectedIndex - 1);
                                 event.accepted = true;
                             } else if (event.key === Qt.Key_Down && suggestions.visible) {
-                                suggestions.selectedIndex = Math.min(Math.max(0, root.suggestionList.length - 1), suggestions.selectedIndex + 1);
+                                suggestions.selectedIndex = Math.min(Math.max(0, suggestionRepeater.count - 1), suggestions.selectedIndex + 1);
                                 event.accepted = true;
                             } else if (event.key === Qt.Key_Up && event.modifiers === Qt.NoModifier
-                                    && messageInputField.cursorRectangle.y <= 0) {
+                                    && messageInputField.cursorRectangle.y <= messageInputField.positionToRectangle(0).y) {
                                 // Only when the cursor is already on the first visual line —
                                 // otherwise Up on a pasted multi-line draft replaced the whole
                                 // box with chat history instead of just moving the cursor up.
@@ -1610,15 +1606,14 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                 }
                                 event.accepted = true;
                             } else if (event.key === Qt.Key_Down && event.modifiers === Qt.NoModifier
-                                    && messageInputField.cursorRectangle.y + messageInputField.cursorRectangle.height
-                                        >= messageInputField.contentHeight) {
+                                    && messageInputField.cursorRectangle.y >= messageInputField.positionToRectangle(messageInputField.length).y) {
                                 // Same reasoning as Up: a history entry can itself be
                                 // multi-line, and Down should move within it until the
                                 // cursor is already on its last visual line.
                                 // Come forward; at the end, restore the draft
                                 if (messageInputField._historyIndex < 0) { event.accepted = false; return; }
                                 const hist = messageInputField._userPromptHistory();
-                                const next = messageInputField._historyIndex - 1;
+                                const next = Math.min(hist.length, messageInputField._historyIndex) - 1;
                                 messageInputField._historyIndex = next;
                                 if (next < 0) {
                                     messageInputField.text = messageInputField._historyDraft;
@@ -1650,9 +1645,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                     event.accepted = true;
                                 } else {
                                     // Accept text — queued if an answer is still arriving
-                                    const inputText = messageInputField.text;
-                                    messageInputField.clear();
-                                    root.handleInput(inputText);
+                                    messageInputField.accept();
                                     event.accepted = true;
                                 }
                             } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_V) {
@@ -1763,9 +1756,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         if (sendButton.stops) {
                             Ai.abortAll();
                         } else {
-                            const inputText = messageInputField.text;
-                            root.handleInput(inputText);
-                            messageInputField.clear();
+                            messageInputField.accept();
                         }
                     }
 

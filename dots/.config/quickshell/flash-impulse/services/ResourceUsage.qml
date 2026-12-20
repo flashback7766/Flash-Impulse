@@ -93,30 +93,14 @@ Singleton {
         return (kb / (1024 * 1024)).toFixed(1) + " GB";
     }
 
-    function updateMemoryUsageHistory() {
-        memoryUsageHistory = [...memoryUsageHistory, memoryUsedPercentage]
-        if (memoryUsageHistory.length > historyLength) {
-            memoryUsageHistory.shift()
-        }
-    }
-    function updateSwapUsageHistory() {
-        swapUsageHistory = [...swapUsageHistory, swapUsedPercentage]
-        if (swapUsageHistory.length > historyLength) {
-            swapUsageHistory.shift()
-        }
-    }
-    function updateCpuUsageHistory() {
-        cpuUsageHistory = [...cpuUsageHistory, cpuUsage]
-        if (cpuUsageHistory.length > historyLength) {
-            cpuUsageHistory.shift()
-        }
-    }
     function updateHistories() {
-        updateMemoryUsageHistory()
-        updateSwapUsageHistory()
-        updateCpuUsageHistory()
+        // Apply a shortened history on the next sample, including existing data.
+        const limit = Math.max(1, historyLength)
+        memoryUsageHistory = [...memoryUsageHistory, memoryUsedPercentage].slice(-limit)
+        swapUsageHistory = [...swapUsageHistory, swapUsedPercentage].slice(-limit)
+        cpuUsageHistory = [...cpuUsageHistory, cpuUsage].slice(-limit)
         if (gpuDetected)
-            gpuUsageHistory = [...gpuUsageHistory, gpuUsage / 100].slice(-Math.max(1, historyLength))
+            gpuUsageHistory = [...gpuUsageHistory, gpuUsage / 100].slice(-limit)
     }
 
     // --- Sensor paths, filled in once by the discovery script

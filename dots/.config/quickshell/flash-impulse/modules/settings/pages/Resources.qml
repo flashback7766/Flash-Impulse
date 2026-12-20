@@ -16,9 +16,12 @@ ContentPage {
     ContentSection {
         icon: "av_timer"
         title: Translation.tr("Polling")
-        description: Translation.tr("Lower is more responsive and costs more CPU. The bar reads sysfs directly, so this is the only cost.")
+        description: Translation.tr("Graph history (samples)") + "   ·   " + history.value
+            + " × " + polling.value + " ms   ≈   "
+            + StringUtils.friendlyTimeForSeconds(history.value * polling.value / 1000)
 
         ConfigSpinBox {
+            id: polling
             icon: "av_timer"
             text: Translation.tr("Polling interval (ms)")
             value: Config.options.resources.updateInterval
@@ -31,6 +34,7 @@ ContentPage {
         }
 
         ConfigSpinBox {
+            id: history
             icon: "timeline"
             text: Translation.tr("Graph history (samples)")
             value: Config.options.resources.historyLength

@@ -11,15 +11,17 @@ ImpulseButton {
     id: track
     required property bool narrow
     readonly property var player: MprisController.activePlayer
+    Layout.minimumWidth: equalizer.implicitWidth + 8
     implicitWidth: now.implicitWidth + 8
     implicitHeight: 34
     buttonRadius: 7
     onClicked: GlobalStates.mediaControlsOpen = !GlobalStates.mediaControlsOpen
-    middleClickAction: () => player?.togglePlaying()
-    altAction: () => player?.next()
+    middleClickAction: () => MprisController.togglePlaying()
+    altAction: () => MprisController.next()
     RowLayout {
         id: now
         anchors.centerIn: parent
+        width: Math.max(0, parent.width - 8)
         spacing: 9
         Row {
             id: equalizer
@@ -54,7 +56,9 @@ ImpulseButton {
         }
         ImpulseTrackText {
             visible: !!text && !track.narrow && Config.options.bar.modules.mediaTitle
-            Layout.preferredWidth: Math.min(146, Config.options.bar.mediaTitleWidth)
+            Layout.minimumWidth: 0
+            Layout.fillWidth: true
+            Layout.preferredWidth: Config.options.bar.mediaTitleWidth
             Layout.maximumWidth: Layout.preferredWidth
             text: StringUtils.cleanMusicTitle(track.player?.trackTitle) || ""
             weight: 600

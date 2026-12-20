@@ -31,14 +31,17 @@ ListView {
         step.stop();
         cancelFlick();
         const dest = Math.max(originY, Math.min(lastY, base + distance));
+        // Remember intent across streaming updates. The endpoint can move
+        // between the wheel event and the final frame of the animation.
+        step.toEnd = distance > 0 && dest >= lastY;
         following = false;
         // Offscreen heights are estimates. Never animate to an estimated
         // endpoint across a long run of uninstantiated messages.
-        if (dest <= originY && contentY - originY > height * 2) {
+        if (distance < 0 && dest <= originY && contentY - originY > height * 2) {
             positionViewAtBeginning();
             return;
         }
-        if (dest >= lastY && lastY - contentY > height * 2) {
+        if (step.toEnd && lastY - contentY > height * 2) {
             resume();
             return;
         }
@@ -59,7 +62,11 @@ ListView {
         target: view
         property: "contentY"
         time: 155
-        onFinished: view.following = view.atYEnd
+        property bool toEnd: false
+        onFinished: {
+            if (toEnd) view.resume();
+            else view.following = view.atYEnd;
+        }
     }
     // The viewport stays put even over code blocks with their own horizontal
     // scroller. Leave horizontal gestures and mouse selection to those blocks.

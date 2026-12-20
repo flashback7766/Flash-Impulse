@@ -43,18 +43,16 @@ LazyLoader {
         exclusiveZone: 0
         margins {
             left: {
-                if (!Config.options.bar.vertical) return root.QsWindow?.mapFromItem(
-                    root.hoverTarget, 
-                    (root.hoverTarget.width - popupBackground.implicitWidth) / 2, 0
-                ).x;
+                if (!Config.options.bar.vertical) {
+                    const center = root.QsWindow?.mapFromItem(root.hoverTarget, root.hoverTarget.width / 2, 0).x ?? 0
+                    return Math.max(0, Math.min(center - popupWindow.implicitWidth / 2, popupWindow.screen.width - popupWindow.implicitWidth))
+                }
                 return Appearance.sizes.verticalBarWidth
             }
             top: {
                 if (!Config.options.bar.vertical) return Appearance.sizes.barHeight;
-                return root.QsWindow?.mapFromItem(
-                    root.hoverTarget, 
-                    (root.hoverTarget.height - popupBackground.implicitHeight) / 2, 0
-                ).y;
+                const center = root.QsWindow?.mapFromItem(root.hoverTarget, 0, root.hoverTarget.height / 2).y ?? 0
+                return Math.max(0, Math.min(center - popupWindow.implicitHeight / 2, popupWindow.screen.height - popupWindow.implicitHeight))
             }
             right: Appearance.sizes.verticalBarWidth
             bottom: Appearance.sizes.barHeight

@@ -42,6 +42,7 @@ Item {
         color: Impulse.accent
         visible: workspaces.shownCount > 0
     }
+    WorkspaceWheel { id: wheelSteps }
     WorkspaceModel {
         id: workspaces
         monitor: Hyprland.monitorFor(root.QsWindow.window?.screen)
@@ -67,7 +68,7 @@ Item {
                     Hyprland.dispatch("hl.dsp.workspace.toggle_special(" + JSON.stringify(workspaces.specialWorkspaceName) + ")")
                 else Hyprland.dispatch("hl.dsp.focus({workspace = " + number + "})")
             }
-            onWheel: event => Hyprland.dispatch(event.angleDelta.y < 0 ? 'hl.dsp.focus({workspace = "r+1"})' : 'hl.dsp.focus({workspace = "r-1"})')
+            onWheel: event => wheelSteps.scroll(event.angleDelta.y)
             Rectangle {
                 anchors.centerIn: parent
                 width: parent.width - 3

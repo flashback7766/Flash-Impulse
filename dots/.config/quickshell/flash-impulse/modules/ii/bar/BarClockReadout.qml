@@ -11,7 +11,7 @@ MouseArea {
     implicitWidth: date.implicitWidth + 6
     implicitHeight: 34
     hoverEnabled: !Config.options.bar.tooltips.clickToShow
-    onClicked: GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen
+    onClicked: if (!Config.options.bar.tooltips.clickToShow) GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen
     RowLayout {
         id: date
         anchors.centerIn: parent

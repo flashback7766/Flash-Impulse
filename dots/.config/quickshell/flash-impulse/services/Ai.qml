@@ -2482,7 +2482,7 @@ EOP_CACHE
         onExited: exitCode => {
             const raw = titleProc.buffer;
             titleProc.buffer = "";
-            if (exitCode !== 0) return;
+            if (exitCode !== 0 || !titleProc.targetChatId) return;
             let title = "";
             try {
                 title = JSON.parse(raw).candidates?.[0]?.content?.parts?.[0]?.text ?? "";
@@ -2493,7 +2493,6 @@ EOP_CACHE
             if (title.length === 0 || title.length > 80) return;
             // The user may have moved on to another chat while this was in flight.
             root.renameChat(titleProc.targetChatId, title);
-            if (titleProc.targetChatId === root.currentChatId) root.currentChatTitle = title;
         }
     }
 
@@ -3981,6 +3980,7 @@ EOP_CACHE
         root.clearMessages();
         root.currentChatId = chat.id ?? id;
         root.currentChatTitle = chat.title ?? "";
+        root.titleGenerated = root.currentChatTitle.length > 0;
         root.currentChatCreatedAt = chat.createdAt ?? Date.now();
         root.currentChatDraft = chat.draft ?? "";
         root.sessionSummary = chat.sessionSummary ?? "";
@@ -4081,6 +4081,7 @@ EOP_CACHE
     function saveChat(chatName) {
         const name = (chatName ?? "").trim();
         if (name.length === 0) return;
+        if (titleProc.targetChatId === root.currentChatId) titleProc.targetChatId = "";
         root.currentChatTitle = name;
         root.titleGenerated = true; // An explicit name is never overwritten by the auto-titler
         root.persistCurrentChat();
@@ -4107,6 +4108,7 @@ EOP_CACHE
      * /new, which keeps it in the list.
      */
     function discardCurrentChat() {
+        if (titleProc.targetChatId === root.currentChatId) titleProc.targetChatId = "";
         if (root.currentChatId.length > 0) chatStore.remove(root.currentChatId);
         memorySummaryTimer.stop();
         root.clearMessages();
@@ -4119,15 +4121,17 @@ EOP_CACHE
     }
 
     function deleteChat(id) {
-        chatStore.remove(id);
         if (id === root.currentChatId) {
-            root.currentChatId = "";
-            root.currentChatTitle = "";
-            root.clearMessages();
+            root.discardCurrentChat();
+            return;
         }
+        if (titleProc.targetChatId === id) titleProc.targetChatId = "";
+        chatStore.remove(id);
     }
 
     function renameChat(id, title) {
+        // A delayed auto-title must never overwrite a manual rename.
+        if (titleProc.targetChatId === id) titleProc.targetChatId = "";
         if (id === root.currentChatId) {
             root.currentChatTitle = title;
             root.titleGenerated = true;

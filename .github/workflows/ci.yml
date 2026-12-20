@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -q && sudo apt-get install -y lua5.4
+      - run: sudo apt-get update -q && sudo apt-get install -y lua5.4 jq
       - run: python3 -m unittest discover -s tests -v
       - run: lua5.4 tests/touchpad.lua
 
@@ -31,7 +31,7 @@ jobs:
       # upstream and lints dirty, so including it would make CI red for
       # reasons no change here can fix.
       - name: Lint installer
-        run: shellcheck install.sh sdata/lib/tui.sh
+        run: shellcheck install.sh sdata/lib/tui.sh dots/.config/hypr/hyprland/scripts/toggle_dropdown_terminal.sh
 
   qml-parse:
     name: QML parse gate
@@ -41,17 +41,13 @@ jobs:
       - name: Install Qt declarative tools
         run: sudo apt-get update -q && sudo apt-get install -y qt6-declarative-dev-tools
       - name: Parse-check all shell QML
-        # No `set -e`: qmlformat --check returns 1 when a file merely needs
-        # reformatting, which is expected and must NOT fail the job. Only a
-        # genuine parse error (rc >= 2) counts. `|| rc=$?` keeps the captured
-        # exit code from tripping the runner's default errexit.
+        # Compile to temporary bytecode. Some Qt versions reject qmlformat
+        # --check with exit 1, indistinguishable from a formatting difference.
         run: |
-          set +e
-          QMLFORMAT="$(command -v qmlformat || echo /usr/lib/qt6/bin/qmlformat)"
-          fail=0
+          compiler="$(find /usr/lib/qt6 -name qmlcachegen -type f -print -quit)"
+          test -x "$compiler"
+          out="$(mktemp -d)"
+          trap 'rm -rf "$out"' EXIT
           while IFS= read -r -d '' f; do
-            rc=0
-            "$QMLFORMAT" --check "$f" >/dev/null 2>&1 || rc=$?
-            if [ "$rc" -ge 2 ]; then echo "PARSE FAIL: $f"; fail=1; fi
+            "$compiler" -o "$out/check.qmlc" "$f" || { echo "PARSE FAIL: $f"; exit 1; }
           done < <(find dots/.config/quickshell -name '*.qml' -print0)
-          exit "$fail"

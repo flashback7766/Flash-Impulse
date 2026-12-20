@@ -50,6 +50,7 @@ ContentPage {
             }
         }
         ConfigSpinBox {
+            enabled: Config.options.interactions.scrolling.fasterTouchpadScroll
             icon: "touchpad_mouse"
             text: Translation.tr("Touchpad scroll factor")
             value: Config.options.interactions.scrolling.touchpadScrollFactor

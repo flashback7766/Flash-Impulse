@@ -249,7 +249,7 @@ Rectangle {
                     implicitWidth: charge.implicitWidth
                     implicitHeight: 32
                     hoverEnabled: !Config.options.bar.tooltips.clickToShow
-                    acceptedButtons: Qt.NoButton
+                    acceptedButtons: Config.options.bar.tooltips.clickToShow ? Qt.LeftButton : Qt.NoButton
                     RowLayout {
                         id: charge
                         anchors.centerIn: parent

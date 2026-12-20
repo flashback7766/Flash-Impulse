@@ -1,37 +1,35 @@
 #!/usr/bin/env bash
-# Robust Quake Dropdown Terminal Toggle for Hyprland
+set -eo pipefail
 
-CLASS="dropdown-terminal"
+# Serialize cold starts. Kitty must not inherit the lock for its whole lifetime.
+exec 9>"${XDG_RUNTIME_DIR:?}/flash-impulse-dropdown.lock"
+flock -n 9 || exit 0
 
-# Check if client exists in Hyprland
-client_address=$(hyprctl clients -j 2>/dev/null | jq -r --arg c "$CLASS" '.[] | select(.class == $c) | .address' | head -1)
+find_terminal() {
+    hyprctl clients -j | jq -r 'first(.[] | select(.class == "dropdown-terminal" and .workspace.name == "special:dropdown") | .address) // empty'
+}
 
-# Check if special:dropdown is currently visible on the focused monitor
-special_on_focused=$(hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.focused == true) | .specialWorkspace.name')
-
-if [[ -z "$client_address" ]]; then
-    # Spawn completely detached from terminal and any file descriptors
-    setsid kitty --class "$CLASS" </dev/null &>/dev/null &
-    
-    # Wait for the client to register
-    for i in {1..30}; do
-        sleep 0.03
-        client_address=$(hyprctl clients -j 2>/dev/null | jq -r --arg c "$CLASS" '.[] | select(.class == $c) | .address' | head -1)
-        if [[ -n "$client_address" ]]; then
-            break
-        fi
+address=$(find_terminal)
+spawned=false
+if [[ -z "$address" ]]; then
+    spawned=true
+    setsid kitty --class dropdown-terminal 9>&- </dev/null &>/dev/null &
+    for ((i=0; i<60; i++)); do
+        sleep 0.05
+        address=$(find_terminal)
+        [[ -n "$address" ]] && break
     done
-    
-    # Check if special:dropdown is visible now (window rules usually map it to special:dropdown)
-    special_on_focused=$(hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.focused == true) | .specialWorkspace.name')
-    if [[ "$special_on_focused" != "special:dropdown" ]]; then
-        hyprctl dispatch 'hl.dsp.workspace.toggle_special("dropdown")' >/dev/null 2>&1
-    fi
-    hyprctl dispatch 'hl.dsp.focus({ window = "class:dropdown-terminal" })' >/dev/null 2>&1 || true
-else
-    # Client exists: cleanly toggle
-    hyprctl dispatch 'hl.dsp.workspace.toggle_special("dropdown")' >/dev/null 2>&1
-    if [[ "$special_on_focused" != "special:dropdown" ]]; then
-        hyprctl dispatch 'hl.dsp.focus({ window = "class:dropdown-terminal" })' >/dev/null 2>&1 || true
+    if [[ -z "$address" ]]; then
+        echo "Dropdown terminal did not appear on special:dropdown" >&2
+        exit 1
     fi
 fi
+
+visible=$(hyprctl monitors -j | jq -er 'first(.[] | select(.focused) | .specialWorkspace.name) // ""')
+if [[ "$visible" != special:dropdown ]]; then
+    hyprctl dispatch 'hl.dsp.workspace.toggle_special("dropdown")'
+elif [[ "$spawned" == false ]]; then
+    hyprctl dispatch 'hl.dsp.workspace.toggle_special("dropdown")'
+    exit 0
+fi
+hyprctl dispatch "hl.dsp.focus({ window = \"address:$address\" })"
