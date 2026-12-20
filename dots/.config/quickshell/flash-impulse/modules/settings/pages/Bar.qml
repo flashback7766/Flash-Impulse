@@ -13,6 +13,12 @@ import qs.modules.common.widgets
 ContentPage {
     forceWidth: true
 
+    ContentSection {
+        icon: "dashboard"
+        title: Translation.tr("Desktop layout")
+        LayoutPicker { Layout.fillWidth: true }
+    }
+
     
     ContentSection {
         icon: "spoke"
@@ -79,7 +85,7 @@ ContentPage {
         }
 
         ConfigRow {
-            
+            visible: Config.options.bar.vertical || Config.options.bar.layout === "classic"
             ContentSubsection {
                 title: Translation.tr("Corner style")
                 Layout.fillWidth: true
@@ -160,6 +166,7 @@ ContentPage {
         }
 
         ConfigSwitch {
+            visible: Config.options.bar.vertical || Config.options.bar.layout === "classic"
             enabled: Config.options.bar.cornerStyle === 1
             buttonIcon: "ev_shadow"
             text: Translation.tr("Shadow behind the floating bar")

@@ -10,6 +10,11 @@ Singleton {
     property string filePath: Directories.shellConfigPath
     property alias options: configOptionsJsonAdapter
     property bool ready: false
+    readonly property var panelShortcuts: {
+        const keys = ["mic", "nightLight", "idle", "game"]
+        const saved = [...options.sidebar.shortcutOrder]
+        return saved.length === keys.length && keys.every(key => saved.includes(key)) ? saved : keys
+    }
     property int readWriteDelay: 50 // milliseconds
     property bool blockWrites: false
 
@@ -271,6 +276,7 @@ Singleton {
             }
 
             property JsonObject bar: JsonObject {
+                property string layout: "classic" // classic, floating, unified
                 property JsonObject autoHide: JsonObject {
                     property bool enable: false
                     property int hoverRegionWidth: 2
@@ -601,6 +607,8 @@ Singleton {
             }
 
             property JsonObject sidebar: JsonObject {
+                property string layout: "classic" // classic, compact, full
+                property list<string> shortcutOrder: ["mic", "nightLight", "idle", "game"]
                 // Seconds a sidebar stays built after you close it. They are the
                 // most expensive thing here to construct, so holding them makes
                 // reopening instant — but holding them forever is how an idle

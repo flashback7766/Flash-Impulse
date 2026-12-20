@@ -36,19 +36,25 @@ Item {
         height: colLayout.implicitHeight + 8
     }
 
-    ColumnLayout {
+    GridLayout {
         id: colLayout
+        readonly property bool horizontal: Appearance.sizes.floatingBar || Appearance.sizes.unifiedBar
+        columns: horizontal ? 2 : 1
 
         anchors.verticalCenter: parent.verticalCenter
         anchors.left: parent.left
         anchors.right: parent.right
-        spacing: -4
+        rowSpacing: -4
+        columnSpacing: 8
 
         StyledText {
             id: appIdText
-            Layout.fillWidth: true
-            font.pixelSize: Appearance.font.pixelSize.smaller
+            Layout.fillWidth: !colLayout.horizontal
+            Layout.maximumWidth: colLayout.horizontal ? 110 : Infinity
+            font.pixelSize: colLayout.horizontal ? 14 : Appearance.font.pixelSize.smaller
+            font.weight: colLayout.horizontal ? Font.DemiBold : Font.Normal
             color: Appearance.colors.colSubtext
+            textFormat: Text.PlainText
             elide: Text.ElideRight
             text: root.focusingThisMonitor && root.activeWindow?.activated && root.biggestWindow ? 
                 root.activeWindow?.appId :
@@ -61,6 +67,7 @@ Item {
             Layout.fillWidth: true
             font.pixelSize: Appearance.font.pixelSize.small
             color: Appearance.colors.colOnLayer0
+            textFormat: Text.PlainText
             elide: Text.ElideRight
             text: root.focusingThisMonitor && root.activeWindow?.activated && root.biggestWindow ? 
                 root.activeWindow?.title :

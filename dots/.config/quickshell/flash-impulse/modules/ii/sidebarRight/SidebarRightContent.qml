@@ -20,7 +20,9 @@ import qs.modules.ii.sidebarRight.wifiNetworks
 Item {
     id: root
     property int sidebarWidth: Appearance.sizes.sidebarWidth
-    property int sidebarPadding: 10
+    readonly property bool modern: ["compact", "full"].includes(Config.options.sidebar.layout)
+    readonly property real preferredHeight: Math.max(660, (body.item?.implicitHeight ?? 0) + sidebarPadding * 2)
+    property int sidebarPadding: modern ? 18 : 10
     property string settingsQmlPath: Quickshell.shellPath("settings.qml")
     property bool showAudioOutputDialog: false
     property bool showAudioInputDialog: false
@@ -33,6 +35,7 @@ Item {
         target: GlobalStates
         function onSidebarRightOpenChanged() {
             if (!GlobalStates.sidebarRightOpen) {
+                root.showNightLightDialog = false;
                 root.showWifiDialog = false;
                 root.showBluetoothDialog = false;
                 root.showAudioOutputDialog = false;
@@ -56,57 +59,105 @@ Item {
         color: Appearance.colors.colLayer0
         border.width: 1
         border.color: Appearance.colors.colLayer0Border
-        radius: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
+        radius: root.modern ? 28 : Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
 
-        ColumnLayout {
+        Loader {
+            id: body
             anchors.fill: parent
-            anchors.margins: sidebarPadding
-            spacing: sidebarPadding
-
-            SystemButtonRow {
-                Layout.fillHeight: false
-                Layout.fillWidth: true
-                // Layout.margins: 10
-                Layout.topMargin: 5
-                Layout.bottomMargin: 0
-            }
-
-            Loader {
-                id: slidersLoader
-                Layout.fillWidth: true
-                visible: active
-                active: {
-                    const configQuickSliders = Config.options.sidebar.quickSliders
-                    if (!configQuickSliders.enable) return false
-                    if (!configQuickSliders.showMic && !configQuickSliders.showVolume && !configQuickSliders.showBrightness) return false;
-                    return true;
+            anchors.margins: root.sidebarPadding
+            sourceComponent: root.modern ? dashboard : classic
+        }
+        Component {
+            id: dashboard
+            ControlPanel {
+                onMixerRequested: sink => {
+                    if (sink) root.showAudioOutputDialog = true
+                    else root.showAudioInputDialog = true
                 }
-                sourceComponent: QuickSliders {}
+                onNightLightRequested: root.showNightLightDialog = true
+                onSessionRequested: (x, y) => GlobalStates.openSessionFrom((root.QsWindow.window?.screen?.width ?? 0) - root.sidebarWidth + x, y)
             }
+        }
+        Component {
+            id: classic
+            ColumnLayout {
+                spacing: sidebarPadding
 
-            LoaderedQuickPanelImplementation {
-                styleName: "classic"
-                sourceComponent: ClassicQuickPanel {}
-            }
+                SystemButtonRow {
+                    Layout.fillHeight: false
+                    Layout.fillWidth: true
+                    // Layout.margins: 10
+                    Layout.topMargin: 5
+                    Layout.bottomMargin: 0
+                }
 
-            LoaderedQuickPanelImplementation {
-                styleName: "android"
-                sourceComponent: AndroidQuickPanel {
-                    editMode: root.editMode
+                Loader {
+                    id: slidersLoader
+                    Layout.fillWidth: true
+                    visible: active
+                    active: {
+                        const configQuickSliders = Config.options.sidebar.quickSliders
+                        if (!configQuickSliders.enable) return false
+                        if (!configQuickSliders.showMic && !configQuickSliders.showVolume && !configQuickSliders.showBrightness) return false;
+                        return true;
+                    }
+                    sourceComponent: QuickSliders {}
+                }
+
+                LoaderedQuickPanelImplementation {
+                    styleName: "classic"
+                    sourceComponent: ClassicQuickPanel {}
+                }
+
+                LoaderedQuickPanelImplementation {
+                    styleName: "android"
+                    sourceComponent: AndroidQuickPanel {
+                        editMode: root.editMode
+                    }
+                }
+
+                CenterWidgetGroup {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.fillHeight: true
+                    Layout.fillWidth: true
+                }
+
+                BottomWidgetGroup {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.fillHeight: false
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: implicitHeight
                 }
             }
+        }
+    }
 
-            CenterWidgetGroup {
-                Layout.alignment: Qt.AlignHCenter
-                Layout.fillHeight: true
-                Layout.fillWidth: true
+    Loader {
+        anchors.fill: parent
+        active: GlobalStates.layoutPickerOpen
+        sourceComponent: Rectangle {
+            color: Appearance.colors.colScrim
+            radius: sidebarRightBackground.radius
+            MouseArea {
+                anchors.fill: parent
+                onClicked: GlobalStates.layoutPickerOpen = false
             }
-
-            BottomWidgetGroup {
-                Layout.alignment: Qt.AlignHCenter
-                Layout.fillHeight: false
-                Layout.fillWidth: true
-                Layout.preferredHeight: implicitHeight
+            Rectangle {
+                anchors { top: parent.top; left: parent.left; right: parent.right; margins: 10 }
+                implicitHeight: picker.implicitHeight + 36
+                color: Appearance.colors.colLayer0Base
+                radius: 24
+                MouseArea { anchors.fill: parent }
+                ColumnLayout {
+                    id: picker
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 18 }
+                    LayoutPicker { Layout.fillWidth: true }
+                    DialogButton {
+                        Layout.alignment: Qt.AlignRight
+                        buttonText: Translation.tr("Done")
+                        onClicked: GlobalStates.layoutPickerOpen = false
+                    }
+                }
             }
         }
     }
@@ -130,8 +181,8 @@ Item {
         dialog: BluetoothDialog {}
         onShownChanged: {
             if (!shown) {
-                Bluetooth.defaultAdapter.discovering = false;
-            } else {
+                if (Bluetooth.defaultAdapter) Bluetooth.defaultAdapter.discovering = false;
+            } else if (Bluetooth.defaultAdapter) {
                 Bluetooth.defaultAdapter.enabled = true;
                 Bluetooth.defaultAdapter.discovering = true;
             }

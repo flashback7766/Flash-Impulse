@@ -54,6 +54,7 @@ Scope {
                 property bool mustShow: hoverRegion.containsMouse || superShow
                 exclusionMode: ExclusionMode.Ignore
                 exclusiveZone: (Config?.options.bar.autoHide.enable && (!mustShow || !Config?.options.bar.autoHide.pushWindows)) ? 0 :
+                    (Appearance.sizes.unifiedBar || Appearance.sizes.floatingBar) ? Appearance.sizes.barHeight :
                     Appearance.sizes.baseBarHeight + (Config.options.bar.cornerStyle === 1 ? Appearance.sizes.hyprlandGapsOut : 0)
                 WlrLayershell.namespace: "quickshell:bar"
                 implicitHeight: Appearance.sizes.barHeight + Appearance.rounding.screenRounding
@@ -101,10 +102,13 @@ Scope {
                         }
                     }
 
-                    BarContent {
+                    Loader {
                         id: barContent
+                        sourceComponent: (Appearance.sizes.floatingBar || Appearance.sizes.unifiedBar) ? modernBar : classicBar
+                        Component { id: modernBar; LayoutBar {} }
+                        Component { id: classicBar; BarContent {} }
                         
-                        implicitHeight: Appearance.sizes.barHeight
+                        height: Appearance.sizes.barHeight
                         anchors {
                             right: parent.right
                             left: parent.left
@@ -151,7 +155,7 @@ Scope {
                             bottom: undefined
                         }
                         height: Appearance.rounding.screenRounding
-                        active: showBarBackground && Config.options.bar.cornerStyle === 0 // Hug
+                        active: !Appearance.sizes.floatingBar && !Appearance.sizes.unifiedBar && showBarBackground && Config.options.bar.cornerStyle === 0 // Hug
 
                         states: State {
                             name: "bottom"

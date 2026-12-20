@@ -14,6 +14,12 @@ ContentPage {
     forceWidth: true
 
     ContentSection {
+        icon: "dashboard"
+        title: Translation.tr("Desktop layout")
+        LayoutPicker { Layout.fillWidth: true }
+    }
+
+    ContentSection {
         icon: "side_navigation"
         title: Translation.tr("Panels")
 
@@ -33,6 +39,7 @@ ContentPage {
 
 
         ContentSubsection {
+            visible: Config.options.sidebar.layout === "classic"
             title: Translation.tr("Quick toggles")
             
             ConfigSelectionArray {

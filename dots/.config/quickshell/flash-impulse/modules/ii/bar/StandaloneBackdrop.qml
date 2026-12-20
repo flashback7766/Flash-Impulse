@@ -16,7 +16,7 @@ Loader {
     property color color: Appearance.colors.colLayer0
     property real radius: Appearance.rounding.full
 
-    active: !(Config.options?.bar.showBackground ?? true)
+    active: !Appearance.sizes.floatingBar && !Appearance.sizes.unifiedBar && !(Config.options?.bar.showBackground ?? true)
     z: -1 // Behind whatever it is backing
 
     sourceComponent: Item {

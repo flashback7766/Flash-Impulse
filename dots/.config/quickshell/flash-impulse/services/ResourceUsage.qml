@@ -86,6 +86,7 @@ Singleton {
 
     readonly property int historyLength: Config?.options.resources.historyLength ?? 60
     property list<real> cpuUsageHistory: []
+    property list<real> gpuUsageHistory: []
     property list<real> memoryUsageHistory: []
     property list<real> swapUsageHistory: []
 
@@ -115,6 +116,8 @@ Singleton {
         updateMemoryUsageHistory()
         updateSwapUsageHistory()
         updateCpuUsageHistory()
+        if (gpuDetected)
+            gpuUsageHistory = [...gpuUsageHistory, gpuUsageEffective / 100].slice(-Math.max(1, historyLength))
     }
 
     // --- Sensor paths, filled in once by the discovery script

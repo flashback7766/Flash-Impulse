@@ -73,6 +73,20 @@ to say "check config.json for the rest" no longer have a rest to point at.
 First run opens a wizard instead — language, look, layout, performance, privacy, one
 screen at a time, with the step count in the corner.
 
+### Desktop layout
+
+Open **Settings → Shell → Bar** or **Sidebars**. Choose **A · Floating** for three
+islands and a compact control panel, or **B · Unified** for a continuous bar with
+centered workspaces and a full-height panel. The two selectors below the presets
+let you mix layouts or restore **Classic** for either component. Switching keeps
+your color scheme and workspace count. Horizontal layouts apply at the top and
+bottom of the screen. The vertical bar keeps its existing layout.
+
+Click the Flash-Impulse logo on either new bar or the dashboard icon in the new
+panel to switch layouts in place. Select two shortcut icons to swap their order.
+Click the date for the calendar, tasks and timer. The arrows beside Wi-Fi and
+Bluetooth expand device lists.
+
 ## The rest of the shell
 
 Nothing here just cuts in or out — every open, close and state change is a real animation,

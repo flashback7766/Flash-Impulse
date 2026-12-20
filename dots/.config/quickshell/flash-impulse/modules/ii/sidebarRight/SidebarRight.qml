@@ -9,7 +9,9 @@ import Quickshell.Hyprland
 
 Scope {
     id: root
-    property int sidebarWidth: Appearance.sizes.sidebarWidth
+    readonly property bool compact: Config.options.sidebar.layout === "compact"
+    readonly property bool fromBottom: Config.options.bar.bottom && !Config.options.bar.vertical
+    readonly property int sidebarWidth: Config.options.sidebar.layout === "full" ? 426 + Appearance.sizes.hyprlandGapsOut + Appearance.sizes.elevationMargin : Appearance.sizes.sidebarWidth
 
     PanelWindow {
         id: panelWindow
@@ -20,15 +22,18 @@ Scope {
         }
 
         exclusiveZone: 0
-        implicitWidth: sidebarWidth
+        implicitWidth: Math.min(root.sidebarWidth, screen.width)
+        // A compact panel must not intercept clicks below its visible edge.
+        implicitHeight: Math.min(screen.height - Appearance.sizes.barHeight - 8,
+            (sidebarContentLoader.item?.preferredHeight ?? 720) + 2 * Appearance.sizes.hyprlandGapsOut)
         WlrLayershell.namespace: "quickshell:sidebarRight"
         WlrLayershell.keyboardFocus: GlobalStates.sidebarRightOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         color: "transparent"
 
         anchors {
-            top: true
+            top: !root.compact || !root.fromBottom
             right: true
-            bottom: true
+            bottom: !root.compact || root.fromBottom
         }
 
         onVisibleChanged: {
@@ -54,17 +59,16 @@ Scope {
                 margins: Appearance.sizes.hyprlandGapsOut
                 leftMargin: Appearance.sizes.elevationMargin
             }
-            width: sidebarWidth - Appearance.sizes.hyprlandGapsOut - Appearance.sizes.elevationMargin
-            height: parent.height - Appearance.sizes.hyprlandGapsOut * 2
 
             focus: GlobalStates.sidebarRightOpen
             Keys.onPressed: event => {
                 if (event.key === Qt.Key_Escape) {
-                    panelWindow.hide();
+                    if (GlobalStates.layoutPickerOpen) GlobalStates.layoutPickerOpen = false;
+                    else panelWindow.hide();
                 }
             }
 
-            sourceComponent: SidebarRightContent {}
+            sourceComponent: SidebarRightContent { sidebarWidth: panelWindow.width }
         }
     }
 
