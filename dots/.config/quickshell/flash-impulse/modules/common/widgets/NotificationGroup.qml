@@ -35,8 +35,10 @@ MouseArea { // Notification group area
         dragIndexDiff == 2 ? (parentDragDistance * 0.1) : 0
 
     function destroyWithAnimation(left = false) {
+        if (destroyAnimation.running) return;
+        // Messages arriving during the exit animation were never swiped.
+        destroyAnimation.ids = root.notifications.map(n => n.notificationId);
         root.qmlParent.resetDrag()
-        background.anchors.leftMargin = background.anchors.leftMargin; // Break binding
         destroyAnimation.left = left;
         destroyAnimation.running = true;
     }
@@ -55,6 +57,7 @@ MouseArea { // Notification group area
     SequentialAnimation { // Drag finish animation
         id: destroyAnimation
         property bool left: true
+        property var ids: []
         running: false
 
         NumberAnimation {
@@ -65,11 +68,11 @@ MouseArea { // Notification group area
             easing.type: Appearance.animation.elementMove.type
             easing.bezierCurve: Appearance.animation.elementMove.bezierCurve
         }
-        onFinished: () => {
-            root.notifications.forEach((notif) => {
-                Qt.callLater(() => {
-                    Notifications.discardNotification(notif.notificationId);
-                });
+        onFinished: {
+            const dismissed = ids;
+            ids = [];
+            Qt.callLater(() => {
+                for (const id of dismissed) Notifications.discardNotification(id);
             });
         }
     }
@@ -87,7 +90,7 @@ MouseArea { // Notification group area
         automaticallyReset: false
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
 
-        onPressed: {
+        onPressed: (mouse) => {
             if (mouse.button === Qt.RightButton) 
                 root.toggleExpanded();
         }
@@ -125,7 +128,7 @@ MouseArea { // Notification group area
         width: parent.width
         color: root.brief ? Impulse.surface : popup ? Appearance.colors.colBackgroundSurfaceContainer : Appearance.colors.colLayer2
         radius: root.brief ? 8 : Appearance.rounding.normal
-        anchors.leftMargin: root.xOffset
+        anchors.leftMargin: destroyAnimation.running ? 0 : root.xOffset
 
         Behavior on anchors.leftMargin {
             enabled: !dragManager.dragging
@@ -251,7 +254,7 @@ MouseArea { // Notification group area
             ColumnLayout { // Content
                 Layout.fillWidth: true
                 spacing: expanded ? (root.multipleNotifications ? 
-                    (notificationGroup?.notifications[root.notificationCount - 1].image != "") ? 35 : 
+                    (notificationGroup?.notifications[root.notificationCount - 1]?.image) ? 35 :
                     5 : 0) : 0
                 // spacing: 00
                 Behavior on spacing {

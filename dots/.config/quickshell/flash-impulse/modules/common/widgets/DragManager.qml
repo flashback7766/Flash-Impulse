@@ -62,15 +62,14 @@ MouseArea {
         if (mouse.buttons & Qt.LeftButton) {
             root._dragDiffX = mouse.x - startX
             root._dragDiffY = mouse.y - startY
-            const dist = Math.sqrt(root._dragDiffX * root._dragDiffX + root._dragDiffY * root._dragDiffY);
             root.dragPressed(_dragDiffX, _dragDiffY);
             root.dragging = true;
         }
     }
-    onCanceled: (mouse) => {
-        if (!root.interactive) {
-            return;
-        }
-        released(mouse);
+    // A vertical flick can hand the pointer to the parent ListView.
+    // Cancellation must never commit the partially completed swipe.
+    onCanceled: {
+        dragging = false
+        resetDrag()
     }
 }

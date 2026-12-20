@@ -18,7 +18,12 @@ Singleton {
 	id: root;
 	property list<MprisPlayer> players: Mpris.players.values.filter(player => isRealPlayer(player));
 	property MprisPlayer trackedPlayer: null;
-	property MprisPlayer activePlayer: trackedPlayer ?? Mpris.players.values[0] ?? null;
+	readonly property MprisPlayer activePlayer: {
+		// Only expose players available in the picker, including during
+		// D-Bus owner changes and live duplicate-filter updates.
+		if (trackedPlayer && players.includes(trackedPlayer)) return trackedPlayer;
+		return players.find(player => player.isPlaying) ?? players[0] ?? null;
+	}
 	signal trackChanged(reverse: bool);
 
 	property bool __reverse: false;
@@ -41,7 +46,6 @@ Singleton {
             !(player.dbusName?.endsWith('.mpd') && !player.dbusName.endsWith('MediaPlayer2.mpd')));
     }
 
-	// Original stuff from fox below
 	Instantiator {
 		model: Mpris.players;
 
@@ -50,28 +54,19 @@ Singleton {
 			target: modelData;
 
 			Component.onCompleted: {
-				if (root.trackedPlayer == null || modelData.isPlaying) {
+				if (modelData.isPlaying && root.isRealPlayer(modelData))
 					root.trackedPlayer = modelData;
-				}
-			}
-
-			Component.onDestruction: {
-				if (root.trackedPlayer == null || !root.trackedPlayer.isPlaying) {
-					for (const player of Mpris.players.values) {
-						if (player.isPlaying) {
-							root.trackedPlayer = player;
-							break;
-						}
-					}
-
-					if (trackedPlayer == null && Mpris.players.values.length != 0) {
-						trackedPlayer = Mpris.players.values[0];
-					}
-				}
 			}
 
 			function onPlaybackStateChanged() {
-				if (root.trackedPlayer !== modelData) root.trackedPlayer = modelData;
+				if (!root.isRealPlayer(modelData)) return;
+				if (modelData.isPlaying) {
+					root.trackedPlayer = modelData;
+				} else if (modelData === root.trackedPlayer) {
+					// A player pausing must yield to remaining audio. Keep it
+					// selected when nothing else plays so Resume still works.
+					root.trackedPlayer = root.players.find(p => p.isPlaying) ?? modelData;
+				}
 			}
 		}
 	}
@@ -154,10 +149,10 @@ Singleton {
 	}
 
 	function setActivePlayer(player: MprisPlayer) {
-		const targetPlayer = player ?? Mpris.players[0];
+		const targetPlayer = player ?? this.players[0] ?? null;
 
 		if (targetPlayer && this.activePlayer) {
-			this.__reverse = Mpris.players.indexOf(targetPlayer) < Mpris.players.indexOf(this.activePlayer);
+			this.__reverse = this.players.indexOf(targetPlayer) < this.players.indexOf(this.activePlayer);
 		} else {
 			// always animate forward if going to null
 			this.__reverse = false;
@@ -170,7 +165,7 @@ Singleton {
 		target: "mpris"
 
 		function pauseAll(): void {
-			for (const player of Mpris.players.values) {
+			for (const player of root.players) {
 				if (player.canPause) player.pause();
 			}
 		}

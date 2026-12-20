@@ -68,7 +68,7 @@ Item {
                     Hyprland.dispatch("hl.dsp.workspace.toggle_special(" + JSON.stringify(workspaces.specialWorkspaceName) + ")")
                 else Hyprland.dispatch("hl.dsp.focus({workspace = " + number + "})")
             }
-            onWheel: event => wheelSteps.scroll(event.angleDelta.y)
+            onWheel: event => wheelSteps.scroll(event)
             Rectangle {
                 anchors.centerIn: parent
                 width: parent.width - 3

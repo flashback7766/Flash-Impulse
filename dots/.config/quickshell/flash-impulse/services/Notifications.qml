@@ -17,32 +17,21 @@ import Quickshell.Services.Notifications
 Singleton {
 	id: root
     component Notif: QtObject {
-        id: wrapper
-        required property int notificationId // Could just be `id` but it conflicts with the default prop in QtObject
-        property Notification notification
-        // Restored history has no live D-Bus object. Keep stable typed
-        // defaults while the previous server releases its handles on reload.
-        property list<var> actions: wrapper.notification ? wrapper.notification.actions.map(action => ({
-            identifier: action.identifier, text: action.text
-        })) : []
+        required property int notificationId
+        property list<var> actions: []
         property bool popup: false
-        property bool isTransient: !!wrapper.notification?.hints?.transient
-        property string appIcon: wrapper.notification ? wrapper.notification.appIcon : ""
-        property string appName: wrapper.notification ? wrapper.notification.appName : ""
-        property string body: wrapper.notification ? wrapper.notification.body : ""
-        property string image: wrapper.notification ? wrapper.notification.image : ""
+        property bool unread: false
+        property bool isTransient: false
+        property string appIcon: ""
+        property string appName: ""
+        property string body: ""
+        property string image: ""
         property string cachedIcon: ""
         property bool caching: false
-        property string summary: wrapper.notification ? wrapper.notification.summary : ""
+        property string summary: ""
         property double time
-        property string urgency: wrapper.notification ? String(wrapper.notification.urgency) : "normal"
+        property string urgency: "normal"
         property Timer timer
-
-        onNotificationChanged: {
-            if (notification === null) {
-                root.discardNotification(notificationId);
-            }
-        }
     }
 
     // Provider handles belong to one shell process. Persist only a bounded
@@ -96,30 +85,40 @@ Singleton {
         required property int notificationId
         interval: 7000
         running: true
-        onTriggered: () => {
-            const index = root.list.findIndex((notif) => notif.notificationId === notificationId);
-            const notifObject = root.list[index];
-            // Already gone — dismissed by hand, or replaced by the same app,
-            // while this timer was still counting. findIndex returns -1 there
-            // and list[-1] is undefined, which threw on the read below every
-            // time a notification was closed before it expired.
-            if (!notifObject) {
-                destroy();
-                return;
-            }
-            if (notifObject.isTransient) root.discardNotification(notificationId);
-            else root.timeoutNotification(notificationId);
-            destroy()
-        }
+        onTriggered: root.timeoutNotification(notificationId)
     }
 
     property bool silent: false
-    property int unread: 0
+    readonly property int unread: list.filter(n => n.unread).length
     property var filePath: Directories.notificationsPath
     property list<Notif> list: []
     property var popupList: list.filter((notif) => notif.popup);
     property bool popupInhibited: (GlobalStates?.sidebarRightOpen ?? false) || silent
-    property var latestTimeForApp: ({})
+    Component {
+        id: liveNotifComponent
+        // Restored records have no live D-Bus object. Only bind live records
+        // to a server handle so replacements from the same sender still work.
+        Notif {
+            id: wrapper
+            required property Notification notification
+            actions: wrapper.notification?.actions.map(action => ({
+                identifier: action.identifier, text: action.text
+            })) ?? []
+            isTransient: wrapper.notification?.transient ?? false
+            appIcon: wrapper.notification?.appIcon ?? ""
+            appName: wrapper.notification?.appName ?? ""
+            body: wrapper.notification?.body ?? ""
+            image: wrapper.notification?.image ?? ""
+            summary: wrapper.notification?.summary ?? ""
+            urgency: String(wrapper.notification?.urgency ?? "normal")
+
+            onNotificationChanged: {
+                if (notification === null) {
+                    root.discardNotification(notificationId);
+                }
+            }
+        }
+    }
     Component {
         id: notifComponent
         Notif {}
@@ -133,21 +132,6 @@ Singleton {
         return JSON.stringify(list.filter(n => !n.isTransient).map((notif) => notifToJSON(notif)), null, 2);
     }
     
-    onListChanged: {
-        // Update latest time for each app
-        root.list.forEach((notif) => {
-            if (!root.latestTimeForApp[notif.appName] || notif.time > root.latestTimeForApp[notif.appName]) {
-                root.latestTimeForApp[notif.appName] = Math.max(root.latestTimeForApp[notif.appName] || 0, notif.time);
-            }
-        });
-        // Remove apps that no longer have notifications
-        Object.keys(root.latestTimeForApp).forEach((appName) => {
-            if (!root.list.some((notif) => notif.appName === appName)) {
-                delete root.latestTimeForApp[appName];
-            }
-        });
-    }
-
     function appNameListForGroups(groups) {
         return Object.keys(groups).sort((a, b) => {
             // Sort by time, descending
@@ -156,7 +140,7 @@ Singleton {
     }
 
     function groupsForList(list) {
-        const groups = {};
+        const groups = Object.create(null);
         list.forEach((notif) => {
             if (!groups[notif.appName]) {
                 groups[notif.appName] = {
@@ -168,7 +152,7 @@ Singleton {
             }
             groups[notif.appName].notifications.push(notif);
             // Always set to the latest time in the group
-            groups[notif.appName].time = latestTimeForApp[notif.appName] || notif.time;
+            groups[notif.appName].time = Math.max(groups[notif.appName].time, notif.time);
         });
         return groups;
     }
@@ -200,8 +184,10 @@ Singleton {
         persistenceSupported: true
 
         onNotification: (notification) => {
+            // Inhibited transient notices have neither a popup timer nor a history entry.
+            if (root.popupInhibited && notification.transient) return;
             notification.tracked = true
-            const newNotifObject = notifComponent.createObject(root, {
+            const newNotifObject = liveNotifComponent.createObject(root, {
                 "notificationId": notification.id + root.idOffset,
                 "notification": notification,
                 "time": Date.now(),
@@ -212,12 +198,12 @@ Singleton {
             if (!root.popupInhibited) {
                 newNotifObject.popup = true;
                 if (notification.expireTimeout != 0) {
-                    newNotifObject.timer = notifTimerComponent.createObject(root, {
+                    newNotifObject.timer = notifTimerComponent.createObject(newNotifObject, {
                         "notificationId": newNotifObject.notificationId,
                         "interval": notification.expireTimeout < 0 ? (Config?.options.notifications.timeout ?? 7000) : notification.expireTimeout,
                     });
                 }
-                root.unread++;
+                newNotifObject.unread = true;
             }
             root.notify(newNotifObject);
             // console.log(notifToString(newNotifObject));
@@ -226,19 +212,20 @@ Singleton {
     }
 
     function markAllRead() {
-        root.unread = 0;
+        root.list.forEach(n => n.unread = false);
     }
 
     function discardNotification(id) {
         console.log("[Notifications] Discarding notification with ID: " + id);
         const index = root.list.findIndex((notif) => notif.notificationId === id);
         const notifServerIndex = notifServer.trackedNotifications.values.findIndex((notif) => notif.id + root.idOffset === id);
-        if (index !== -1) {
-            root.removeIcons([root.list[index]]);
-            root.list.splice(index, 1);
-            notifFileView.setText(stringifyList(root.list));
-            triggerListChange()
-        }
+        if (index === -1) return;
+        const removed = root.list[index];
+        root.removeIcons([removed]);
+        root.list = root.list.filter(n => n !== removed);
+        removed.timer?.stop();
+        removed.destroy();
+        notifFileView.setText(stringifyList(root.list));
         if (notifServerIndex !== -1) {
             notifServer.trackedNotifications.values[notifServerIndex].dismiss()
         }
@@ -246,11 +233,15 @@ Singleton {
     }
 
     function discardAllNotifications() {
-        root.removeIcons(root.list);
-        root.list = []
-        triggerListChange()
+        const removed = root.list.slice();
+        root.removeIcons(removed);
+        root.list = [];
+        removed.forEach(n => {
+            n.timer?.stop();
+            n.destroy();
+        });
         notifFileView.setText(stringifyList(root.list));
-        notifServer.trackedNotifications.values.forEach((notif) => {
+        notifServer.trackedNotifications.values.slice().forEach((notif) => {
             notif.dismiss()
         })
         root.discardAll();
@@ -263,19 +254,19 @@ Singleton {
     }
 
     function timeoutNotification(id) {
-        const index = root.list.findIndex((notif) => notif.notificationId === id);
-        if (root.list[index] != null)
-            root.list[index].popup = false;
+        const notif = root.list.find(n => n.notificationId === id);
+        if (!notif?.popup) return;
+        notif.timer?.stop();
+        if (notif.isTransient) {
+            root.discardNotification(id);
+            return;
+        }
+        notif.popup = false;
         root.timeout(id);
     }
 
     function timeoutAll() {
-        root.popupList.forEach((notif) => {
-            root.timeout(notif.notificationId);
-        })
-        root.popupList.forEach((notif) => {
-            notif.popup = false;
-        });
+        root.popupList.slice().forEach(n => root.timeoutNotification(n.notificationId));
     }
 
     function attemptInvokeAction(id, notifIdentifier) {
@@ -293,10 +284,6 @@ Singleton {
             console.log("Notification not found in server: " + id)
         }
         root.discardNotification(id);
-    }
-
-    function triggerListChange() {
-        root.list = root.list.slice(0)
     }
 
     function refresh() {

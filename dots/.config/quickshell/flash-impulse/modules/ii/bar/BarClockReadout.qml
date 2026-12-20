@@ -17,12 +17,21 @@ MouseArea {
         anchors.centerIn: parent
         spacing: 10
         ImpulseText {
+            Layout.alignment: Qt.AlignBaseline
             visible: clock.showDate
             color: Impulse.muted
             text: Qt.locale(Translation.languageCode).toString(DateTime.clock.date, "ddd, d MMM")
             weight: 550
         }
-        ImpulseText { text: DateTime.time; font.pixelSize: 16; weight: 680; font.letterSpacing: 0.35 }
+        ImpulseText {
+            Layout.alignment: Qt.AlignBaseline
+            // Native hinting places the larger numerals one pixel above the date.
+            transform: Translate { y: clock.showDate ? 1 : 0 }
+            text: DateTime.time
+            font.pixelSize: 16
+            weight: 680
+            font.letterSpacing: 0.35
+        }
     }
     ClockWidgetPopup { hoverTarget: clock }
 }

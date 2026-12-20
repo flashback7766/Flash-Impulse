@@ -70,7 +70,7 @@ ButtonMouseArea {
             Hyprland.dispatch('hl.dsp.workspace.toggle_special("dropdown")');
         }
     }
-    onWheel: event => wheelSteps.scroll(event.angleDelta.y)
+    onWheel: event => wheelSteps.scroll(event)
 
     // Indications
     Item {

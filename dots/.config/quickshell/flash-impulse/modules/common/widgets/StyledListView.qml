@@ -32,18 +32,30 @@ ListView {
     ScrollBar.vertical: StyledScrollBar {}
 
     MouseArea {
-        visible: Config?.options.interactions.scrolling.fasterTouchpadScroll
+        visible: root.interactive && Config?.options.interactions.scrolling.fasterTouchpadScroll
         anchors.fill: parent
         acceptedButtons: Qt.NoButton
         onWheel: function(wheelEvent) {
-            const delta = wheelEvent.angleDelta.y / root.mouseScrollDeltaThreshold;
-            // The angleDelta.y of a touchpad is usually small and continuous,
-            // while that of a mouse wheel is typically in multiples of ±120.
-            var scrollFactor = Math.abs(wheelEvent.angleDelta.y) >= root.mouseScrollDeltaThreshold ? root.mouseScrollFactor : root.touchpadScrollFactor;
-
-            const maxY = Math.max(0, root.contentHeight - root.height);
+            const pixels = wheelEvent.pixelDelta;
+            const angle = wheelEvent.angleDelta;
+            const hasPixels = pixels.x !== 0 || pixels.y !== 0;
+            const movement = hasPixels ? pixels : angle;
+            if (!movement.y || Math.abs(movement.x) > Math.abs(movement.y) || root.contentHeight <= root.height) {
+                wheelEvent.accepted = false;
+                return;
+            }
+            const threshold = Math.max(1, root.mouseScrollDeltaThreshold);
+            const factor = Math.abs(angle.y) >= threshold ? root.mouseScrollFactor : root.touchpadScrollFactor;
+            const distance = hasPixels ? pixels.y * root.touchpadScrollFactor / 100 : angle.y * factor / threshold;
+            // ListView.originY shifts when delegates above the viewport change.
+            const minY = root.originY;
+            const maxY = minY + root.contentHeight - root.height;
             const base = scrollAnim.running ? root.scrollTargetY : root.contentY;
-            var targetY = Math.max(0, Math.min(base - delta * scrollFactor, maxY));
+            const targetY = Math.max(minY, Math.min(base - distance, maxY));
+            if (targetY === base) {
+                wheelEvent.accepted = false;
+                return;
+            }
 
             root.scrollTargetY = targetY;
             root.contentY = targetY;

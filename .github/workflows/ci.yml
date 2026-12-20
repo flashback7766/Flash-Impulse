@@ -31,7 +31,7 @@ jobs:
       # upstream and lints dirty, so including it would make CI red for
       # reasons no change here can fix.
       - name: Lint installer
-        run: shellcheck install.sh sdata/lib/tui.sh dots/.config/hypr/hyprland/scripts/toggle_dropdown_terminal.sh
+        run: shellcheck tests/notifications.sh install.sh sdata/lib/tui.sh dots/.config/hypr/hyprland/scripts/toggle_dropdown_terminal.sh
 
   qml-parse:
     name: QML parse gate
@@ -50,4 +50,4 @@ jobs:
           trap 'rm -rf "$out"' EXIT
           while IFS= read -r -d '' f; do
             "$compiler" -o "$out/check.qmlc" "$f" || { echo "PARSE FAIL: $f"; exit 1; }
-          done < <(find dots/.config/quickshell -name '*.qml' -print0)
+          done < <(find dots/.config/quickshell tests -name '*.qml' -print0)

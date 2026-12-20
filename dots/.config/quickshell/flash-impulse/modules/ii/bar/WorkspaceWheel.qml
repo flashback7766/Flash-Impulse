@@ -8,7 +8,22 @@ Timer {
     property real remainder: 0
     onTriggered: remainder = 0
 
-    function scroll(delta: real) {
+    function scroll(event) {
+        if (event.phase === Qt.ScrollBegin || event.phase === Qt.ScrollEnd)
+            remainder = 0
+        if (event.phase === Qt.ScrollEnd || event.phase === Qt.ScrollMomentum)
+            return
+
+        // Ignore incidental vertical jitter during a horizontal swipe.
+        // Some touchpads only provide pixels. Count 60 logical px per step.
+        const angle = event.angleDelta
+        const useAngle = angle.x !== 0 || angle.y !== 0
+        const movement = useAngle ? angle : event.pixelDelta
+        if (Math.abs(movement.x) > Math.abs(movement.y)) {
+            remainder = 0
+            return
+        }
+        const delta = movement.y * (useAngle ? 1 : 2)
         if (!delta) return
         if (delta * remainder < 0) remainder = 0
         remainder += delta

@@ -19,10 +19,8 @@ ColumnLayout {
     spacing: 6
     Layout.minimumHeight: implicitHeight
 
-    onEntranceChanged: if (entrance === 0) {
-        expanded = false
-        feed.positionViewAtBeginning()
-    }
+    onEntranceChanged: if (entrance === 0) expanded = false
+    onFoldedChanged: if (folded) feed.positionViewAtBeginning()
 
     RowLayout {
         Layout.fillWidth: true
@@ -85,11 +83,18 @@ ColumnLayout {
             values: root.folded && root.feedHeight <= 73 ? Notifications.appNameList.slice(0, 1) : Notifications.appNameList
         }
         delegate: NotificationGroup {
+            id: groupDelegate
             required property int index
             required property var modelData
             notificationGroup: Notifications.groupsByAppName[modelData]
             summaryMode: true
             width: feed.width
+            Connections {
+                target: root
+                function onFoldedChanged() {
+                    if (root.folded) groupDelegate.expanded = false
+                }
+            }
             onExpandedChanged: if (expanded && root.folded) root.expanded = true
         }
         ImpulseText {
@@ -108,7 +113,6 @@ ColumnLayout {
         onClicked: {
             root.expanded = !root.expanded
             feed.positionViewAtBeginning()
-            if (root.folded && feed.itemAtIndex(0)) feed.itemAtIndex(0).expanded = false
         }
         RowLayout {
             id: moreRow
