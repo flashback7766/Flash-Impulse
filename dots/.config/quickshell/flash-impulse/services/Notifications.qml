@@ -20,21 +20,22 @@ Singleton {
         id: wrapper
         required property int notificationId // Could just be `id` but it conflicts with the default prop in QtObject
         property Notification notification
-        property list<var> actions: notification?.actions.map((action) => ({
-            "identifier": action.identifier,
-            "text": action.text,
-        })) ?? []
+        // Restored history has no live D-Bus object. Keep stable typed
+        // defaults while the previous server releases its handles on reload.
+        property list<var> actions: wrapper.notification ? wrapper.notification.actions.map(action => ({
+            identifier: action.identifier, text: action.text
+        })) : []
         property bool popup: false
-        property bool isTransient: notification?.hints.transient ?? false
-        property string appIcon: notification?.appIcon ?? ""
-        property string appName: notification?.appName ?? ""
-        property string body: notification?.body ?? ""
-        property string image: notification?.image ?? ""
+        property bool isTransient: !!wrapper.notification?.hints?.transient
+        property string appIcon: wrapper.notification ? wrapper.notification.appIcon : ""
+        property string appName: wrapper.notification ? wrapper.notification.appName : ""
+        property string body: wrapper.notification ? wrapper.notification.body : ""
+        property string image: wrapper.notification ? wrapper.notification.image : ""
         property string cachedIcon: ""
         property bool caching: false
-        property string summary: notification?.summary ?? ""
+        property string summary: wrapper.notification ? wrapper.notification.summary : ""
         property double time
-        property string urgency: notification?.urgency.toString() ?? "normal"
+        property string urgency: wrapper.notification ? String(wrapper.notification.urgency) : "normal"
         property Timer timer
 
         onNotificationChanged: {
@@ -48,7 +49,7 @@ Singleton {
     // thumbnail of the rendered icon, never the original notification payload.
     readonly property string iconDirectory: Directories.notificationsPath.replace(/[^/]+$/, "icons/")
     function persistentImage(image) {
-        return image && !image.startsWith("image://qsimage/") ? image : "";
+        return typeof image === "string" && !image.startsWith("image://qsimage/") ? image : "";
     }
     function cacheIcon(source, item) {
         if (!source.startsWith("image://qsimage/") || !item.Window.window?.visible) return;
@@ -285,6 +286,7 @@ Singleton {
             const notifServerNotif = notifServer.trackedNotifications.values[notifServerIndex];
             const action = notifServerNotif.actions.find((action) => action.identifier === notifIdentifier);
             // console.log("Action found: " + JSON.stringify(action));
+            if (!action) return;
             action.invoke()
         } 
         else {
@@ -319,17 +321,17 @@ Singleton {
                 console.warn("[Notifications] Unreadable history");
                 return;
             }
-            root.list = history.map((notif) => {
+            root.list = history.filter(notif => Number.isInteger(notif?.notificationId)).map(notif => {
                 return notifComponent.createObject(root, {
                     "notificationId": notif.notificationId,
                     "actions": [], // Notification actions are meaningless if they're not tracked by the server or the sender is dead
-                    "appIcon": notif.appIcon,
-                    "appName": notif.appName,
-                    "body": notif.body,
+                    "appIcon": notif.appIcon ?? "",
+                    "appName": notif.appName ?? "",
+                    "body": notif.body ?? "",
                     "image": root.persistentImage(notif.image),
-                    "summary": notif.summary,
-                    "time": notif.time,
-                    "urgency": notif.urgency,
+                    "summary": notif.summary ?? "",
+                    "time": notif.time ?? 0,
+                    "urgency": String(notif.urgency ?? "normal"),
                 });
             });
             // Find largest notificationId
