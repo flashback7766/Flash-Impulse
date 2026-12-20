@@ -18,6 +18,8 @@ MouseArea {
         spacing: 10
         ImpulseText {
             Layout.alignment: Qt.AlignBaseline
+            // Center the smaller date optically against the taller time digits.
+            transform: Translate { y: -1 }
             visible: clock.showDate
             color: Impulse.muted
             text: Qt.locale(Translation.languageCode).toString(DateTime.clock.date, "ddd, d MMM")
@@ -25,7 +27,6 @@ MouseArea {
         }
         ImpulseText {
             Layout.alignment: Qt.AlignBaseline
-            // Native hinting places the larger numerals one pixel above the date.
             transform: Translate { y: clock.showDate ? 1 : 0 }
             text: DateTime.time
             font.pixelSize: 16
