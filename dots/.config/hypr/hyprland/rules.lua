@@ -189,7 +189,7 @@ hl.layer_rule({ match = { namespace = "gtk4-layer-shell" }, no_anim = true})
 -- Quake-style dropdown terminal
 hl.window_rule({ match = { class = "^(dropdown-terminal)$" }, float = true })
 hl.window_rule({ match = { class = "^(dropdown-terminal)$" }, size = {"(monitor_w*0.52)", "(monitor_h*0.82)"} })
-hl.window_rule({ match = { class = "^(dropdown-terminal)$" }, move = {"(monitor_w*.5-window_w*.5)", "60"} })
+hl.window_rule({ match = { class = "^(dropdown-terminal)$" }, move = {"(monitor_w*.5-window_w*.5)", "80"} })
 hl.window_rule({ match = { class = "^(dropdown-terminal)$" }, animation = "slide top" })
 hl.window_rule({ match = { class = "^(dropdown-terminal)$" }, rounding = 16 })
 hl.window_rule({ match = { class = "^(dropdown-terminal)$" }, workspace = "special:dropdown" })

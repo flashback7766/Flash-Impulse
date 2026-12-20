@@ -49,18 +49,17 @@ Singleton {
     property int gpuUsage: 0             // %, raw busy time
     property int gpuTemp: 0              // °C
     property real gpuFreqMhz: 0          // MHz, shader clock
-    property real gpuMaxFreqMhz: 0       // MHz, top shader DPM state
 
-    /**
-     * Busy time alone overstates a downclocked GPU: the driver reports 100% while
-     * idling at 200 MHz just as it does when saturated at 2200 MHz, even though
-     * the actual work done differs ~11x. Weighting by the clock ratio gives a
-     * figure proportional to real throughput, so the bar stops screaming at
-     * light compositing work.
-     */
-    readonly property real gpuUsageEffective: (gpuMaxFreqMhz > 0 && gpuFreqMhz > 0)
-        ? gpuUsage * (gpuFreqMhz / gpuMaxFreqMhz)
-        : gpuUsage
+    // Utilization is the driver's busy time. A boost clock can exceed a
+    // previously sampled DPM state and must not multiply the percentage.
+    function updateGpuUsage(sample) {
+        if (!sample.trim()) return false;
+        const percent = Number(sample);
+        if (!Number.isFinite(percent)) return false;
+        root.gpuUsage = Math.max(0, Math.min(100, Math.round(percent)));
+        return true;
+    }
+
     property real gpuPowerW: 0           // W, scope depends on gpuPowerLabel
     property real gpuVoltage: 0          // V, vddgfx rail
     property string gpuPowerLabel: ""    // sysfs label, e.g. "PPT" (whole SoC on an APU)
@@ -117,7 +116,7 @@ Singleton {
         updateSwapUsageHistory()
         updateCpuUsageHistory()
         if (gpuDetected)
-            gpuUsageHistory = [...gpuUsageHistory, gpuUsageEffective / 100].slice(-Math.max(1, historyLength))
+            gpuUsageHistory = [...gpuUsageHistory, gpuUsage / 100].slice(-Math.max(1, historyLength))
     }
 
     // --- Sensor paths, filled in once by the discovery script
@@ -164,10 +163,7 @@ Singleton {
             const khz = parseInt(fileCpuFreq.text());
             if (!isNaN(khz)) root.cpuFreqGhz = khz / 1000000;
         }
-        if (fileGpuBusy.path.length > 0) {
-            const busy = parseInt(fileGpuBusy.text());
-            if (!isNaN(busy)) root.gpuUsage = busy;
-        }
+        if (fileGpuBusy.path.length > 0) root.updateGpuUsage(fileGpuBusy.text());
         if (fileGpuTemp.path.length > 0) {
             const raw = parseInt(fileGpuTemp.text());
             if (!isNaN(raw)) root.gpuTemp = Math.round(raw / 1000);
@@ -179,10 +175,6 @@ Singleton {
         if (fileGpuPower.path.length > 0) {
             const uw = parseInt(fileGpuPower.text());
             if (!isNaN(uw)) root.gpuPowerW = uw / 1000000;
-        }
-        if (fileGpuSclk.path.length > 0 && root.gpuMaxFreqMhz === 0) {
-            // Static for a given card, so parse it once.
-            root.gpuMaxFreqMhz = root.parseDpmMax(fileGpuSclk.text());
         }
         if (fileGpuVolt.path.length > 0) {
             const mv = parseInt(fileGpuVolt.text());
@@ -436,7 +428,6 @@ Singleton {
         if (fileGpuFreq.path.length > 0) fileGpuFreq.reload();
         if (fileGpuPower.path.length > 0) fileGpuPower.reload();
         if (fileGpuVolt.path.length > 0) fileGpuVolt.reload();
-        if (fileGpuSclk.path.length > 0 && root.gpuMaxFreqMhz === 0) fileGpuSclk.reload();
         if (fileVramUsed.path.length > 0) fileVramUsed.reload();
         if (fileBatStatus.path.length > 0) fileBatStatus.reload();
         if (fileBatPower.path.length > 0) fileBatPower.reload();
@@ -467,7 +458,6 @@ Singleton {
     FileView { id: fileGpuFreq;    path: root.sensorPaths.GPU_FREQ ?? "" }
     FileView { id: fileGpuPower;   path: root.sensorPaths.GPU_POWER ?? "" }
     FileView { id: fileGpuVolt;    path: root.sensorPaths.GPU_VOLT ?? "" }
-    FileView { id: fileGpuSclk;    path: root.sensorPaths.GPU_SCLK ?? "" }
     FileView { id: fileCpuGovernor; path: root.sensorPaths.CPU_GOVERNOR ?? "" }
     FileView { id: fileZramStat;   path: root.zramStatPath }
     FileView { id: fileVramTotal;  path: root.sensorPaths.VRAM_TOTAL ?? "" }
@@ -521,12 +511,10 @@ Singleton {
             onStreamFinished: {
                 const parts = nvidiaOut.text.trim().split(",");
                 if (parts.length < 2) return;
-                const usage = parseInt(parts[0]);
                 const temp = parseInt(parts[1]);
-                if (isNaN(usage)) return;
+                if (!root.updateGpuUsage(parts[0])) return;
                 root.gpuType = "nvidia";
                 root.gpuDetected = true;
-                root.gpuUsage = usage;
                 if (!isNaN(temp)) root.gpuTemp = temp;
             }
         }

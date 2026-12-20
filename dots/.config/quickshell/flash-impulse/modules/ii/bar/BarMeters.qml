@@ -106,7 +106,7 @@ MouseArea {
             visible: ResourceUsage.gpuDetected && Config.options.bar.resources.showGpu
             label: "GPU"
             threshold: root.prefs.gpuWarningThreshold
-            percent: ResourceUsage.gpuUsageEffective
+            percent: ResourceUsage.gpuUsage
             samples: ResourceUsage.gpuUsageHistory
             tint: Impulse.blue
         }
