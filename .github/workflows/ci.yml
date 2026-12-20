@@ -15,7 +15,7 @@ jobs:
   desktop:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: sudo apt-get update -q && sudo apt-get install -y lua5.4 jq
       - run: python3 -m unittest discover -s tests -v
       - run: lua5.4 tests/touchpad.lua
@@ -25,7 +25,7 @@ jobs:
     name: shellcheck installer
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install shellcheck
         run: sudo apt-get update -q && sudo apt-get install -y shellcheck
       # Only the files this fork owns. The rest of sdata/lib is inherited from
@@ -38,7 +38,7 @@ jobs:
     name: QML parse gate
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install Qt declarative tools
         run: sudo apt-get update -q && sudo apt-get install -y qt6-declarative-dev-tools
       - name: Parse-check all shell QML
