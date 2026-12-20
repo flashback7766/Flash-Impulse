@@ -28,8 +28,13 @@ ContentPage {
     property string defaultAcProfile: "performance"
     property bool autoSwitchProfiles: true
     // 101 is the existing on-disk sentinel. Never show it as a percentage.
-    readonly property bool fullAlert: Config.options.battery.full <= 100
+    readonly property int fullChargeValue: Config.options.battery.full
+    readonly property bool fullAlert: fullChargeValue >= 0 && fullChargeValue <= 100
     property int previousFull: 100
+    onFullChargeValueChanged: {
+        // Keep the last valid threshold even if another window disables it.
+        if (fullChargeValue >= 0 && fullChargeValue <= 100) previousFull = fullChargeValue
+    }
     property int chargeThreshold: 100
     property bool adaptiveCharging: false
     // Guards the adaptive switch's handler: every programmatic write of
@@ -53,6 +58,7 @@ ContentPage {
     }
 
     Component.onCompleted: {
+        if (page.fullAlert) page.previousFull = page.fullChargeValue
         page.loadPowerConfig();
     }
 
@@ -302,7 +308,6 @@ ContentPage {
                 checked: page.fullAlert
                 onCheckedChanged: {
                     if (checked === page.fullAlert) return
-                    if (!checked) page.previousFull = Config.options.battery.full
                     Config.options.battery.full = checked ? page.previousFull : 101
                 }
             }
@@ -311,11 +316,11 @@ ContentPage {
                 Layout.fillWidth: false
                 text: Translation.tr("at")
                 suffix: "%"
-                value: page.fullAlert ? Config.options.battery.full : page.previousFull
+                value: page.previousFull
                 from: 0
                 to: 100
                 stepSize: 5
-                onValueModified: Config.options.battery.full = value
+                onValueModified: if (page.fullAlert) Config.options.battery.full = value
             }
         }
     }

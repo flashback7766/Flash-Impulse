@@ -20,7 +20,7 @@ Singleton {
     property bool isLow: available && (percentage <= Config.options.battery.low / 100)
     property bool isCritical: available && (percentage <= Config.options.battery.critical / 100)
     property bool isSuspending: available && (percentage <= Config.options.battery.suspend / 100)
-    property bool isFull: available && Config.options.battery.full <= 100 && percentage >= Config.options.battery.full / 100
+    property bool isFull: available && Config.options.battery.full >= 0 && Config.options.battery.full <= 100 && percentage >= Config.options.battery.full / 100
 
     // A connected charger may pause at a charge limit. Neither warn nor
     // suspend until UPower confirms that the system is on battery.
