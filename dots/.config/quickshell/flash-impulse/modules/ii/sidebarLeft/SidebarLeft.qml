@@ -155,7 +155,19 @@ Scope { // Scope
             // while the panel inside slides and fades, and unmaps once that has
             // finished. Before this the sidebar simply blinked into existence.
             readonly property bool interactive: GlobalStates.sidebarLeftOpen && !GlobalStates.screenLocked
-            property real progress: interactive ? 1 : 0
+            // Wayland can clear the focus grab immediately if the layer has
+            // not committed its first frame. Arm it only on a mapped surface.
+            property bool presented: false
+            onVisibleChanged: if (!visible) presented = false
+            Connections {
+                target: sidebarLeftBackground.Window.window
+                enabled: panelWindow.visible && !panelWindow.presented
+                function onFrameSwapped() {
+                    if (panelWindow.interactive) panelWindow.presented = true;
+                }
+            }
+            readonly property bool grabReady: interactive && presented
+            property real progress: interactive && (presented || !Impulse.motion) ? 1 : 0
             readonly property real reveal: Impulse.phase(progress, 0, 1)
             Behavior on progress {
                 enabled: Impulse.motion
@@ -229,8 +241,8 @@ Scope { // Scope
                 Region { item: panelWindow.interactive ? resizeHandle : null }
             }
 
-            onInteractiveChanged: {
-                if (interactive) {
+            onGrabReadyChanged: {
+                if (grabReady) {
                     GlobalFocusGrab.addDismissable(panelWindow);
                 } else {
                     GlobalFocusGrab.removeDismissable(panelWindow);

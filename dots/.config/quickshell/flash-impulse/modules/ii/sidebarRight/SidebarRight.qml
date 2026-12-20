@@ -68,8 +68,9 @@ Scope {
             bottom: true
         }
 
-        onInteractiveChanged: {
-            if (interactive) {
+        readonly property bool grabReady: interactive && presented
+        onGrabReadyChanged: {
+            if (grabReady) {
                 GlobalFocusGrab.addDismissable(panelWindow);
             } else {
                 GlobalFocusGrab.removeDismissable(panelWindow);
@@ -86,7 +87,10 @@ Scope {
             id: sidebarContentLoader
             wanted: panelWindow.visible
             enabled: panelWindow.interactive
-            opacity: Math.max(0.008, panelWindow.surface)
+            // Composite the drawer before fading. Per-child opacity otherwise
+            // exposes multiple overlapping backgrounds during the first frames.
+            layer.enabled: panelWindow.visible && panelWindow.surface < 1 && Impulse.motion
+            opacity: panelWindow.surface
             // Only translate the surface. Keep native text at its final scale.
             x: Appearance.sizes.elevationMargin + Math.round((1 - panelWindow.surface) * 22)
             y: root.compact && root.fromBottom ? parent.height - height - root.gap : root.gap

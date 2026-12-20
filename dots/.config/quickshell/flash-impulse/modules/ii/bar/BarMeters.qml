@@ -10,9 +10,9 @@ MouseArea {
     required property bool graphs
     required property real available
     readonly property var prefs: Config.options.bar.resources
-    readonly property bool extraMemory: available >= (prefs.showNetworkSpeed ? 405 : 365) && prefs.showVram && ResourceUsage.gpuDetected && ResourceUsage.vramTotal > 0
+    readonly property bool extraMemory: available >= (prefs.showNetworkSpeed ? 416 : 308) && prefs.showVram && ResourceUsage.gpuDetected && ResourceUsage.vramTotal > 0
     readonly property bool showGraphs: graphs && available >= (430 + (extraMemory ? 148 : 0) + (prefs.showNetworkSpeed ? 143 : 0))
-    readonly property bool compact: dense || (prefs.showNetworkSpeed && available < (extraMemory ? 490 : 390))
+    readonly property bool compact: dense || !showGraphs
     required property bool dense
     implicitWidth: outer.implicitWidth
     implicitHeight: 36
@@ -29,7 +29,7 @@ MouseArea {
         required property color tint
         property real displayed: percent
         Behavior on displayed { enabled: Impulse.continuous && reading.visible; ImpulseMove { time: 220 } }
-        spacing: root.compact ? 3 : 5
+        spacing: root.compact ? 4 : 5
         ImpulseText {
             text: reading.label
             color: Impulse.muted
@@ -39,7 +39,7 @@ MouseArea {
         }
         Loader {
             visible: active
-            active: root.showGraphs && root.visible && reading.samples.length > 0
+            active: root.showGraphs && reading.visible && reading.samples.length > 0
             sourceComponent: Canvas {
                 id: chart
                 implicitWidth: 46
@@ -80,28 +80,36 @@ MouseArea {
             }
         }
         ImpulseText {
+            id: valueText
+            TextMetrics {
+                id: widest
+                font: valueText.font
+                text: reading.label === "CPU" && root.prefs.cpuPerCoreSum
+                    ? Math.max(10, ResourceUsage.cpuCoreCount) * 100 + "%" : "100%"
+            }
             text: Math.round(reading.displayed) + "%"
             color: reading.warning ? Appearance.colors.colError : Impulse.ink
             // Keep the tray still as utilization crosses a digit boundary.
-            Layout.minimumWidth: reading.label === "CPU" && Config.options.bar.resources.cpuPerCoreSum ? (root.compact ? 40 : 46) : (root.compact ? 32 : 37)
+            Layout.minimumWidth: Math.ceil(widest.advanceWidth) + 1
+            Layout.maximumWidth: Layout.minimumWidth
             horizontalAlignment: Text.AlignLeft
-            font.pixelSize: 13
+            font.pixelSize: root.compact ? 12 : 13
+            font.features: ({ "tnum": 1 })
             weight: 650
         }
     }
     RowLayout {
         id: outer
         anchors.centerIn: parent
-        spacing: root.compact ? 9 : 16
+        spacing: root.compact ? 7 : 12
         BarNetworkRate {
             readonly property real room: root.available - meters.implicitWidth - outer.spacing
             compact: root.compact
-            visible: root.prefs.showNetworkSpeed && room >= (compact ? 103 : 119)
-            both: room >= (compact ? 180 : 208)
+            visible: root.prefs.showNetworkSpeed && room >= implicitWidth
         }
         RowLayout {
             id: meters
-            spacing: root.compact ? 9 : 16
+            spacing: root.compact ? 7 : 12
             Reading {
                 label: "CPU"
                 visible: root.prefs.alwaysShowCpu || !MprisController.activePlayer?.trackTitle

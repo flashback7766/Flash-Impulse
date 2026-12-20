@@ -18,9 +18,10 @@ Rectangle {
     color: floating ? "transparent" : Impulse.bar
     property bool toolsOpen: false
     property real toolsProgress: toolsOpen ? 1 : 0
-    Behavior on toolsProgress { ImpulseMove { time: 280; easing.type: Easing.InOutSine } }
-    readonly property bool showTools: toolsProgress >= 0.5
-    readonly property real toolsOpacity: Math.abs(2 * toolsProgress - 1)
+    Behavior on toolsProgress {
+        enabled: Impulse.motion
+        SmoothedAnimation { velocity: 1000 / Math.max(1, Impulse.ms(265)); maximumEasingTime: 60; reversingMode: SmoothedAnimation.Immediate }
+    }
     Behavior on color { ColorAnimation { duration: Impulse.ms(205) } }
 
     component Section: Rectangle {
@@ -30,8 +31,7 @@ Rectangle {
         Behavior on color { ColorAnimation { duration: Impulse.ms(170) } }
         property bool volume: true
         property bool pinRight: false
-        // Grow the tray background towards the left. The controls stay
-        // pinned to the screen edge while the meter row is replaced.
+        // Icon and language changes can still alter the natural width.
         Behavior on implicitWidth { enabled: section.pinRight && section.visible; ImpulseMove { time: 165 } }
         property real limit: root.sideWidth
         implicitHeight: root.floating ? 46 : central ? 36 : 44
@@ -147,41 +147,78 @@ Rectangle {
         readonly property real room: {
             const gap = root.narrow ? 5 : 10
             let used = (root.floating ? 16 : 20) + 7 + 1 + gap
-            for (const control of [toolsButton, keyboard, status, clockLine, rightPower, rightClock])
+            if (root.modules.resources && slot.trayWidth > 0) used += toolsButton.implicitWidth + gap
+            for (const control of [keyboard, status, clockLine, rightPower, rightClock])
                 if (control.visible) used += control.implicitWidth + gap
             return root.sideWidth - used - 3
         }
-        BarMeters {
-            id: meters
-            available: right.room
-            Layout.leftMargin: 7
-            opacity: root.toolsOpacity
-            transform: Translate { x: root.toolsProgress * 12 }
-            visible: !root.showTools && root.modules.resources && right.room > 220
-            dense: right.room < 268
-            graphs: root.floating && right.room > 425
+        // The same slot holds both rows. Neither opacity nor the tray's
+        // expanded state participates in measuring the surrounding bar.
+        Item {
+            id: slot
+            readonly property bool withMeters: root.modules.resources && right.room > 220
+            readonly property bool showTray: root.modules.tray && tray.hasItems
+            readonly property bool showUtils: root.modules.utilButtons
+            readonly property real trayWidth: (showTray ? tray.implicitWidth : 0)
+                + (showUtils ? utilities.implicitWidth : 0) + (showTray && showUtils ? 10 : 0)
+            readonly property real t: withMeters && toolsButton.visible ? root.toolsProgress : withMeters ? 0 : 1
+            implicitWidth: Math.max(0, Math.min(right.room, Math.max(withMeters ? meters.implicitWidth : 0, trayWidth)))
+            implicitHeight: 36
+            Layout.leftMargin: 3
+            visible: implicitWidth > 0
+            clip: true
+
+            BarMeters {
+                id: meters
+                anchors.centerIn: parent
+                available: right.room
+                opacity: 1 - Impulse.phase(slot.t, 0, 0.70)
+                transform: Translate { y: -9 * Impulse.phase(slot.t, 0, 0.72) }
+                visible: slot.withMeters
+                enabled: slot.t < 0.5
+                dense: right.room < 268
+                graphs: root.floating && right.room > 425
+            }
+            Flickable {
+                anchors.fill: parent
+                contentWidth: Math.max(width, slot.trayWidth)
+                contentHeight: height
+                boundsBehavior: Flickable.StopAtBounds
+                flickableDirection: Flickable.HorizontalFlick
+                interactive: contentWidth > width
+                opacity: Impulse.phase(slot.t, 0.30, 1)
+                transform: Translate { y: 9 * (1 - Impulse.phase(slot.t, 0.28, 1)) }
+                visible: opacity > 0
+                enabled: slot.t >= 0.5
+                Row {
+                    anchors.centerIn: parent
+                    spacing: 10
+                    SysTray {
+                        id: tray
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: slot.showTray
+                        showSeparator: false
+                        invertSide: Config.options.bar.bottom
+                    }
+                    UtilButtons {
+                        id: utilities
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: slot.showUtils
+                    }
+                }
+            }
         }
-        Line { visible: meters.visible; opacity: root.toolsOpacity }
-        SysTray {
-            id: tray
-            opacity: root.toolsOpacity
-            transform: Translate { x: (root.toolsProgress - 1) * 12 }
-            visible: root.modules.tray && hasItems && root.showTools
-            showSeparator: false
-            invertSide: Config.options.bar.bottom
-        }
-        UtilButtons {
-            opacity: root.toolsOpacity
-            transform: Translate { x: (root.toolsProgress - 1) * 12 }
-            visible: root.modules.utilButtons && root.showTools && right.room > 150
-        }
+        Line { visible: slot.visible }
         ImpulseButton {
             id: toolsButton
-            visible: root.modules.tray && tray.hasItems || root.modules.utilButtons
+            visible: slot.withMeters && slot.trayWidth > 0
             implicitWidth: 24
             implicitHeight: 30
             buttonRadius: 12
-            onClicked: root.toolsOpen = !root.toolsOpen
+            onClicked: {
+                if (root.toolsOpen) tray.closeOverflowMenu()
+                root.toolsOpen = !root.toolsOpen
+            }
             MaterialSymbol {
                 anchors.centerIn: parent
                 text: "chevron_left"

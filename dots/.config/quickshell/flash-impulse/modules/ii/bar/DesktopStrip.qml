@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Hyprland
 import qs
@@ -85,29 +84,16 @@ Item {
             readonly property string appClass: workspaces.biggestWindow[index]?.class ?? ""
             readonly property bool reveal: GlobalStates.workspaceShowNumbers || containsMouse || GlobalStates.screenLocked
             readonly property bool showApp: !reveal && root.prefs.showAppIcons && !!appClass && root.cell >= 22 && !(current && workspaces.specialWorkspace?.id < 0)
-            Loader {
-                anchors.centerIn: parent
-                active: root.prefs.showAppIcons && !!cellArea.appClass && root.cell >= 22 && !GlobalStates.screenLocked
-                opacity: cellArea.showApp ? 1 : 0
-                Behavior on opacity { ImpulseMove { time: 130 } }
-                sourceComponent: Image {
-                    source: Quickshell.iconPath(AppSearch.guessIcon(cellArea.appClass), "application-x-executable")
-                    sourceSize: Qt.size(36, 36)
-                    width: 18
-                    height: 18
-                    layer.enabled: root.prefs.monochromeIcons
-                    layer.effect: ColorOverlay { color: cellArea.current ? Impulse.accent : Impulse.ink }
-                }
-            }
-            ImpulseText {
-                anchors.centerIn: parent
-                opacity: cellArea.showApp ? 0 : 1
-                Behavior on opacity { ImpulseMove { time: 130 } }
-                text: cellArea.current && workspaces.specialWorkspace?.id < 0 ? "✦" : !cellArea.reveal && !root.prefs.alwaysShowNumbers ? "•" : root.prefs.numberMap[cellArea.number - 1] || String(cellArea.number)
-                font.family: root.prefs.useNerdFont ? Appearance.font.family.iconNerd : Appearance.font.family.main
-                font.pixelSize: 14
-                weight: 620
-                color: cellArea.current ? Impulse.accent : cellArea.occupied ? Impulse.ink : Impulse.muted
+            WorkspaceGlyph {
+                anchors.fill: parent
+                icon: cellArea.showApp ? Quickshell.iconPath(AppSearch.guessIcon(cellArea.appClass), "application-x-executable") : ""
+                caption: cellArea.current && workspaces.specialWorkspace?.id < 0 ? "✦"
+                    : !cellArea.reveal && !root.prefs.alwaysShowNumbers ? "•"
+                    : root.prefs.numberMap[cellArea.number - 1] || String(cellArea.number)
+                nerdFont: root.prefs.useNerdFont
+                monochrome: root.prefs.monochromeIcons
+                iconInk: cellArea.current ? Impulse.accent : Impulse.ink
+                ink: cellArea.current ? Impulse.accent : cellArea.occupied ? Impulse.ink : Impulse.muted
             }
             Rectangle {
                 opacity: cellArea.occupied && !cellArea.current ? 1 : 0

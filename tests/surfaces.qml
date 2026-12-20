@@ -6,6 +6,7 @@ import Quickshell.Wayland
 import qs
 import qs.modules.common
 import qs.modules.common.panels.lock
+import qs.modules.ii.bar as Bar
 import qs.modules.ii.lock
 import qs.modules.ii.onScreenDisplay
 import qs.modules.ii.overlay
@@ -38,6 +39,19 @@ ShellRoot {
         color: "transparent"
         anchors { top: true; left: true; bottom: true; right: true }
         WlrLayershell.layer: WlrLayer.Background
+        Bar.WorkspaceGlyph {
+            id: glyph
+            width: 32
+            height: 32
+            icon: ""
+            caption: "3"
+            ink: Impulse.ink
+            iconInk: Impulse.accent
+            monochrome: false
+            nerdFont: false
+            property bool interpolated: false
+            onMixChanged: if (mix > 0 && mix < 1) interpolated = true
+        }
         LockSurface { id: dock; anchors.fill: parent; context: mock }
     }
 
@@ -49,6 +63,7 @@ ShellRoot {
             const state = Persistent.states.overlay
             switch (root.step++) {
             case 0:
+                glyph.icon = Quickshell.iconPath("folder")
                 Config.options.lock.security.requirePasswordToPower = true
                 Config.options.lock.materialShapeChars = true
                 mock.currentText = "x".repeat(300)
@@ -57,6 +72,9 @@ ShellRoot {
                 osd.triggerOsd("volume", "test")
                 break
             case 1:
+                root.check(glyph.mix === 1 && (!Impulse.motion || glyph.interpolated), "workspace icon fade")
+                glyph.interpolated = false
+                glyph.icon = ""
                 dock.cancel()
                 root.check(mock.targetAction === LockContext.ActionEnum.Unlock, "cancel")
                 Config.options.lock.security.requirePasswordToPower = false
@@ -73,6 +91,7 @@ ShellRoot {
                 state.notes.pinned = true
                 break
             case 2:
+                root.check(glyph.mix === 0 && (!Impulse.motion || glyph.interpolated), "workspace number fade")
                 root.check(!osd.shown && osd.reveal === 0, "OSD dismissed")
                 root.check(OverlayContext.hasPinnedWidgets && OverlayContext.clickableRegions.length === 1, "pinned restore")
                 GlobalStates.overlayOpen = true

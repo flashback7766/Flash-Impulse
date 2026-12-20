@@ -7,10 +7,9 @@ import qs.services
 // Fixed slots keep neighbouring meters still across unit and interface changes.
 Row {
     id: root
-    property bool both: false
     property bool compact: false
     readonly property var sample: ResourceUsage.networkSample
-    spacing: compact ? 3 : 5
+    spacing: 5
     height: 20
     Accessible.name: ResourceUsage.networkLabel + " " + Translation.tr("↓ Receive") + " "
         + ResourceUsage.rate(sample?.down) + " " + Translation.tr("↑ Send") + " " + ResourceUsage.rate(sample?.up)
@@ -24,16 +23,13 @@ Row {
         font.letterSpacing: 0.32
         weight: 650
     }
-    component Speed: ImpulseText {
-        required property bool incoming
+    ImpulseText {
         anchors.verticalCenter: parent.verticalCenter
-        font.pixelSize: root.compact ? 12 : 13
+        font.pixelSize: 12
         font.features: ({ "tnum": 1 })
         weight: 650
-        width: root.compact ? 74 : 84
-        readonly property var speed: incoming ? root.sample?.down : root.sample?.up
-        text: speed === undefined ? "—" : (incoming ? "↓" : "↑") + ResourceUsage.rate(speed)
+        width: 80
+        readonly property var speed: root.sample?.down
+        text: speed === undefined ? "—" : "↓ " + ResourceUsage.rate(speed)
     }
-    Speed { incoming: true }
-    Speed { incoming: false; visible: root.both }
 }
