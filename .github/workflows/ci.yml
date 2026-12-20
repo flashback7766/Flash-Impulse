@@ -21,6 +21,7 @@ jobs:
       - run: lua5.4 tests/touchpad.lua
       - run: TZ=America/New_York node tests/calendar.cjs
       - run: node tests/resources.cjs
+      - run: node tests/desktop.cjs
 
   shellcheck:
     name: shellcheck installer

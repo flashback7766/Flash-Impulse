@@ -89,6 +89,27 @@ Bluetooth expand device lists. The **…** button swaps the resource meters for 
 system tray and utility actions. The new bars use numbered workspaces with a dot
 for occupied desktops. Classic retains the original workspace icon options.
 
+## Desktop widgets
+
+Right-click or long-press empty wallpaper on the monitor you want to edit.
+Choose a preset or toggle individual widgets. Drag a widget to move it, pull
+its lower-right corner to resize it, or use × to remove it. Collapse the
+gallery or move the toolbar to the opposite edge if it gets in the way.
+Grid snapping and card opacity are independent for each monitor.
+
+**Done** saves the layout for that output. **Cancel** discards the draft.
+Choose **Empty** and save to clear the board. The separate wallpaper clock and
+weather settings still take priority when enabled. The player hides without a
+media session. The optional Fastfetch widget uses the system `fastfetch`
+executable every ten seconds with a fixed set of local modules. It pauses on
+lock and fullscreen. Weather uses the shell’s existing location settings.
+
+Notes are shared between outputs, saved locally as plain text
+and hidden on the lock screen. Removing the note widget keeps its text.
+
+For a key binding use `qs -c flash-impulse ipc call desktopWidgets edit` on
+an empty workspace. The same IPC target supports `status` and `cancel`.
+
 ## The rest of the shell
 
 Nothing here just cuts in or out — every open, close and state change is a real animation,

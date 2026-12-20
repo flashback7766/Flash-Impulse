@@ -1,0 +1,40 @@
+const assert = require("node:assert/strict")
+const fs = require("node:fs")
+const vm = require("node:vm")
+const layout = {}
+vm.runInNewContext(fs.readFileSync("dots/.config/quickshell/flash-impulse/modules/ii/background/desktop/layout.js", "utf8"), layout)
+const spec = {x:1, y:1, w:310, h:160, minW:240, minH:110}
+const catalog = {clock:spec, player:spec}
+const a = layout.insert({}, "clock", catalog, 1366, 714)
+const b = layout.insert(a, "player", catalog, 1366, 714)
+assert.equal(a.player, undefined)
+assert.equal(b.clock, a.clock)
+const saved = layout.restore(JSON.parse(JSON.stringify(b)), catalog)
+const first = layout.geometry(saved.clock, spec, 1366, 714)
+const next = layout.geometry(saved.player, spec, 1366, 714)
+assert.ok(next.x + next.w <= first.x || next.y + next.h <= first.y)
+for (const [width, height] of [[3840,2160], [120,90], [720,1280], [0,0]]) {
+    const box = layout.geometry(saved.clock, spec, width, height)
+    assert.equal(box.x + box.w, width)
+    assert.equal(box.y + box.h, height)
+    assert.ok(box.x >= 0 && box.y >= 0)
+}
+const moved = layout.store(123, 345, 370, 190, 1200, 800)
+assert.deepEqual({...layout.geometry(moved, spec, 1200, 800)}, {x:123, y:345, w:370, h:190})
+const clean = layout.restore({clock:{x:-3,y:9,w:12,h:-8}, player:{x:NaN}, unknown:spec},catalog)
+assert.deepEqual(Object.keys(clean), ["clock"])
+assert.deepEqual({...clean.clock}, {x:0,y:1,w:240,h:110})
+
+// Keep compositor geometry in sync with the shell without a runtime dependency.
+const tokens = fs.readFileSync("dots/.config/quickshell/flash-impulse/modules/common/Impulse.qml", "utf8")
+const general = fs.readFileSync("dots/.config/hypr/hyprland/general.lua", "utf8")
+const rules = fs.readFileSync("dots/.config/hypr/hyprland/rules.lua", "utf8")
+const metric = name => Number(tokens.match(new RegExp("int " + name + ": ([0-9]+)"))[1])
+const setting = name => Number(general.match(new RegExp("\\b" + name + " = ([0-9.]+)"))[1])
+assert.equal(setting("rounding"), metric("panelRadius"))
+assert.equal(setting("rounding_power"), 2)
+assert.equal(setting("gaps_in") * 2, metric("groupGap"))
+assert.equal(setting("window_gap"), metric("groupGap"))
+assert.equal(setting("gaps_out"), metric("panelInset"))
+assert.equal(setting("monitor_gap"), metric("panelInset"))
+assert.doesNotMatch(rules, /dropdown-terminal.*rounding\s*=/)

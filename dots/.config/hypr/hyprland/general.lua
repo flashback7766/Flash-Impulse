@@ -65,10 +65,10 @@ hl.config({
         workspace_swipe_direction_lock_threshold = 10
     },
     general = {
-        -- Gaps and border (slightly roomier than upstream — M3 Expressive
-        -- spacing leaves more air than the default)
+        -- Match Impulse.qml. Two inner half-gaps form one groupGap,
+        -- and the outer inset lines up with the floating bar.
         gaps_in = 6,
-        gaps_out = 10,
+        gaps_out = 16,
         gaps_workspaces = 50,
 
         border_size = 1,
@@ -83,16 +83,15 @@ hl.config({
         allow_tearing = true, -- This just allows the `immediate` window rule to work
         snap = {
             enabled = true,
-            window_gap = 6,
-            monitor_gap = 10,
+            window_gap = 12,
+            monitor_gap = 16,
             respect_gaps = true
         }
     },
     decoration = {
-        -- 2 = circle, higher = squircle, 4 = very obvious squircle
-        -- Big radius, gentle squircle (matches Appearance.windowRounding)
-        rounding_power = 3.0,
-        rounding = 26,
+        -- Qt Quick Rectangle uses circular corners at Impulse.panelRadius.
+        rounding_power = 2.0,
+        rounding = 12,
 
         active_opacity = 1.0,
         inactive_opacity = 0.94,

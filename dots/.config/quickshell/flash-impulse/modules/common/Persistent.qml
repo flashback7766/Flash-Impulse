@@ -57,6 +57,8 @@ Singleton {
             id: persistentStatesJsonAdapter
 
             property string hyprlandInstanceSignature: ""
+            property list<var> desktopLayouts: []
+            property string desktopNote: ""
 
             property JsonObject ai: JsonObject {
                 property string model: "gemini-2.5-flash"

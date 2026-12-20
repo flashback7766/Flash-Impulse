@@ -57,6 +57,13 @@ ContentPage {
         title: Translation.tr("Desktop layout")
         BarLayoutChoices {}
         Destination { destination: "bar"; label: Translation.tr("Bar"); symbol: "tune" }
+        ImpulseText {
+            Layout.fillWidth: true
+            Layout.leftMargin: Impulse.gap
+            wrapMode: Text.Wrap
+            color: Impulse.muted
+            text: Translation.tr("Right-click or hold an empty spot on the desktop to edit widgets.")
+        }
     }
     ContentSection {
         icon: "speed"

@@ -18,6 +18,16 @@ Singleton {
     property bool osdBrightnessOpen: false
     property bool osdVolumeOpen: false
     property bool overlayOpen: false
+    property string desktopEditor: ""
+    IpcHandler {
+        target: "desktopWidgets"
+        function edit(): void {
+            if (!root.screenLocked)
+                root.desktopEditor = Hyprland.focusedMonitor?.name ?? Quickshell.screens[0]?.name ?? ""
+        }
+        function cancel(): void { root.desktopEditor = "" }
+        function status(): string { return root.desktopEditor || "closed" }
+    }
     property bool overviewOpen: false
     property bool regionSelectorOpen: false
     property bool searchOpen: false

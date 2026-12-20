@@ -14,6 +14,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 
+import qs.modules.ii.background.desktop
 import qs.modules.ii.background.widgets
 import qs.modules.ii.background.widgets.clock
 import qs.modules.ii.background.widgets.weather
@@ -74,6 +75,17 @@ Variants {
         }
         Behavior on colText {
             animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
+        }
+
+        readonly property bool editing: GlobalStates.desktopEditor === modelData.name && !GlobalStates.screenLocked
+        WlrLayershell.keyboardFocus: !GlobalStates.screenLocked && (editing || board.hasNotes)
+            ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        onVisibleChanged: if (!visible && editing) GlobalStates.desktopEditor = ""
+        Connections {
+            target: GlobalStates
+            function onScreenLockedChanged() {
+                if (GlobalStates.screenLocked) GlobalStates.desktopEditor = ""
+            }
         }
 
         // Layer props
@@ -270,8 +282,18 @@ Variants {
                 }
             }
 
+            DesktopBoard {
+                id: board
+                anchors.fill: parent
+                output: bgRoot.modelData.name
+                fullscreen: !!bgRoot.activeWorkspaceWithFullscreen
+                visible: !GlobalStates.screenLocked && bgRoot.visible
+            }
+
             WidgetCanvas {
                 id: widgetCanvas
+                acceptedButtons: Qt.NoButton
+                enabled: !bgRoot.editing
                 width: parent.width
                 height: parent.height
                 readonly property real parallaxFactor: {

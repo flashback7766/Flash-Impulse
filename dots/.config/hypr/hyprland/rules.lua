@@ -95,7 +95,7 @@ hl.window_rule({match = {class = "^(steam_app).*" }, immediate = true})
 hl.window_rule({match = {float = 0 }, no_shadow = true})
 
 -- ######## Workspace rules ########
-hl.workspace_rule({ workspace = "special:special", gaps_out = 30 })
+hl.workspace_rule({ workspace = "special:special", gaps_out = 32 })
 
 -- ######## Layer rules ########
 hl.layer_rule({ match = { namespace = ".*" }, xray = true})
@@ -192,7 +192,6 @@ hl.window_rule({ match = { class = "^(dropdown-terminal)$" }, float = true })
 hl.window_rule({ match = { class = "^(dropdown-terminal)$" }, size = {"(monitor_w*0.52)", "(monitor_h*0.82)"} })
 hl.window_rule({ match = { class = "^(dropdown-terminal)$" }, move = {"(monitor_w*.5-window_w*.5)", "80"} })
 hl.window_rule({ match = { class = "^(dropdown-terminal)$" }, animation = "slide top" })
-hl.window_rule({ match = { class = "^(dropdown-terminal)$" }, rounding = 16 })
 hl.window_rule({ match = { class = "^(dropdown-terminal)$" }, workspace = "special:dropdown" })
 
 -- Fullscreen games immediate (Tearing support)
