@@ -21,6 +21,8 @@ RowLayout {
     property string text: ""
     property string buttonIcon: ""
     property alias value: slider.value
+    property alias live: slider.live
+    signal moved()
     property alias stopIndicatorValues: slider.stopIndicatorValues
     property alias stepSize: slider.stepSize
     property bool usePercentTooltip: true
@@ -29,8 +31,8 @@ RowLayout {
     property bool showValue: false
     property int valueDecimals: 2
     property string valueSuffix: ""
-    property real from: slider.from
-    property real to: slider.to
+    property alias from: slider.from
+    property alias to: slider.to
     property real textWidth: 120
 
     RowLayout {
@@ -65,11 +67,17 @@ RowLayout {
         handleColor: highlightColor
         trackColor: settingsWindow ? Impulse.field : Appearance.colors.colSecondaryContainer
         trackWidth: settingsWindow ? 5 : configuration
+        Layout.minimumHeight: 34
         handleHeight: settingsWindow ? (pressed ? 23 : 18) : Math.max(33, trackWidth + 9)
+        onMoved: root.moved()
         usePercentTooltip: root.usePercentTooltip
-        value: root.value
-        from: root.from
-        to: root.to
+        tooltipContent: {
+            const preview = valueAt(position)
+            return usePercentTooltip ? Math.round(position * 100) + "%" :
+                root.showValue ? preview.toFixed(root.valueDecimals) + root.valueSuffix : String(Math.round(preview))
+        }
+        Accessible.name: root.text
+        Behavior on handleHeight { ImpulseMove { time: 125 } }
     }
 
     StyledText {

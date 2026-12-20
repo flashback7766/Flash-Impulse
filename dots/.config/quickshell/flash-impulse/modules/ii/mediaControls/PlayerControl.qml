@@ -232,7 +232,8 @@ Item { // Player instance
                         }
                         TrackChangeButton {
                             iconName: "skip_previous"
-                            downAction: () => root.player?.previous()
+                            enabled: root.player?.canGoPrevious ?? false
+                            onClicked: root.player?.previous()
                         }
                         Item {
                             id: progressBarContainer
@@ -242,15 +243,15 @@ Item { // Player instance
                             Loader {
                                 id: sliderLoader
                                 anchors.fill: parent
-                                active: root.player?.canSeek ?? false
+                                active: !!root.player?.canSeek && root.player.length > 0
                                 sourceComponent: StyledSlider { 
                                     configuration: StyledSlider.Configuration.Wavy
                                     highlightColor: blendedColors.colPrimary
                                     trackColor: blendedColors.colSecondaryContainer
                                     handleColor: blendedColors.colPrimary
-                                    value: root.player?.position / root.player?.length
+                                    value: root.player?.length > 0 ? root.player.position / root.player.length : 0
                                     onMoved: {
-                                        root.player.position = value * root.player.length;
+                                        if (root.player?.canSeek && root.player.length > 0) root.player.position = value * root.player.length
                                     }
                                 }
                             }
@@ -262,12 +263,12 @@ Item { // Player instance
                                     left: parent.left
                                     right: parent.right
                                 }
-                                active: !(root.player?.canSeek ?? false)
+                                active: !sliderLoader.active
                                 sourceComponent: StyledProgressBar { 
                                     wavy: root.player?.isPlaying
                                     highlightColor: blendedColors.colPrimary
                                     trackColor: blendedColors.colSecondaryContainer
-                                    value: root.player?.position / root.player?.length
+                                    value: root.player?.length > 0 ? root.player.position / root.player.length : 0
                                 }
                             }
 
@@ -275,7 +276,8 @@ Item { // Player instance
                         }
                         TrackChangeButton {
                             iconName: "skip_next"
-                            downAction: () => root.player?.next()
+                            enabled: root.player?.canGoNext ?? false
+                            onClicked: root.player?.next()
                         }
                     }
 
@@ -287,7 +289,8 @@ Item { // Player instance
                         property real size: 44
                         implicitWidth: size
                         implicitHeight: size
-                        downAction: () => root.player.togglePlaying();
+                        enabled: root.player?.canTogglePlaying ?? false
+                        onClicked: root.player?.togglePlaying()
 
                         buttonRadius: root.player?.isPlaying ? Appearance?.rounding.normal : size / 2
                         colBackground: root.player?.isPlaying ? blendedColors.colPrimary : blendedColors.colSecondaryContainer

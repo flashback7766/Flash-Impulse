@@ -2,90 +2,73 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import qs.modules.common
-import qs.modules.common.functions
 import qs.modules.common.widgets
 
 Rectangle {
     id: root
-
     property bool show: false
     default property alias contentData: contentColumn.data
-    property real backgroundHeight: dialogBackground.implicitHeight
+    property real backgroundHeight: contentColumn.implicitHeight + inset * 2
     property real backgroundWidth: 350
-    property real backgroundAnimationMovementDistance: 60
-    
+    readonly property real inset: Appearance.rounding.large
+    property bool constrained: false
+    implicitWidth: backgroundWidth
+    implicitHeight: backgroundHeight
     signal dismiss()
-    Keys.onPressed: (event) => {
-        if (event.key === Qt.Key_Escape) {
-            root.dismiss();
-            event.accepted = true;
-        }
+    Keys.onEscapePressed: event => {
+        root.dismiss()
+        event.accepted = true
     }
 
-    color: root.show ? Appearance.colors.colScrim : ColorUtils.transparentize(Appearance.colors.colScrim)
-    Behavior on color {
-        animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
-    }
-    visible: dialogBackground.implicitHeight > 0
-
-    onShowChanged: {
-        dialogBackgroundHeightAnimation.easing.bezierCurve = (show ? Appearance.animationCurves.emphasizedDecel : Appearance.animationCurves.emphasizedAccel)
-        dialogBackground.implicitHeight = show ? backgroundHeight : 0
-    }
-
+    // Size once, then fade and translate as a unit. Reflow during opening
+    // used to move the buttons under the pointer and clip the bottom row.
+    property real progress: show ? 1 : 0
+    Behavior on progress { ImpulseMove { time: root.show ? 225 : 145 } }
+    visible: show || progress > 0
+    opacity: progress
+    color: constrained ? Appearance.colors.colScrim : "transparent"
     radius: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
 
-    MouseArea { // Clicking outside the dialog should dismiss
+    MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.AllButtons
         hoverEnabled: true
-        onPressed: root.dismiss()
+        onWheel: event => event.accepted = true
+        onClicked: root.dismiss()
     }
 
     Rectangle {
         id: dialogBackground
-        anchors.horizontalCenter: parent.horizontalCenter
-        radius: Appearance.rounding.large
-        color: Appearance.colors.colLayer3Base // Use opaque version of layer3
-        
-        property real targetY: root.height / 2 - root.backgroundHeight / 2
-        y: root.show ? targetY : (targetY - root.backgroundAnimationMovementDistance)
-        implicitWidth: root.backgroundWidth
-        implicitHeight: contentColumn.implicitHeight + dialogBackground.radius * 2
-        Behavior on implicitHeight {
-            NumberAnimation {
-                id: dialogBackgroundHeightAnimation
-                duration: Appearance.animation.elementMoveFast.duration
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Appearance.animationCurves.emphasizedDecel
-            }
-        }
-        Behavior on y {
-            NumberAnimation {
-                duration: dialogBackgroundHeightAnimation.duration
-                easing.type: dialogBackgroundHeightAnimation.easing.type
-                easing.bezierCurve: dialogBackgroundHeightAnimation.easing.bezierCurve
-            }
-        }
-
-        MouseArea { // So clicking inside the dialog won't dismiss
+        anchors.centerIn: parent
+        width: Math.min(root.backgroundWidth, Math.max(0, root.width - (root.constrained ? 24 : 0)))
+        height: Math.min(root.backgroundHeight, Math.max(0, root.height - (root.constrained ? 24 : 0)))
+        transform: Translate { y: Math.round((1 - root.progress) * 12) }
+        radius: root.inset
+        color: Appearance.colors.colLayer3Base
+        border.color: Impulse.line
+        border.width: 1
+        MouseArea {
             anchors.fill: parent
             acceptedButtons: Qt.AllButtons
             hoverEnabled: true
         }
-
-        ColumnLayout {
-            id: contentColumn
-            anchors {
-                fill: parent
-                margins: dialogBackground.radius
+        Flickable {
+            id: viewport
+            anchors.fill: parent
+            anchors.margins: root.inset
+            enabled: root.show
+            contentWidth: width
+            contentHeight: Math.max(height, root.backgroundHeight - 2 * root.inset)
+            interactive: contentHeight > height
+            boundsBehavior: Flickable.StopAtBounds
+            clip: interactive
+            ScrollEdgeFade { target: viewport; color: dialogBackground.color }
+            ColumnLayout {
+                id: contentColumn
+                width: viewport.width
+                height: viewport.contentHeight
+                spacing: 16
             }
-            spacing: 16
-            opacity: root.show ? 1 : 0
-            Behavior on opacity {
-                animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-            }
-
         }
     }
 }

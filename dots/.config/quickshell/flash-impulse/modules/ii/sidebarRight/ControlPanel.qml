@@ -22,6 +22,10 @@ ColumnLayout {
     signal sessionRequested(real x, real y)
     spacing: 16
 
+    onAgendaOpenChanged: if (agendaOpen) {
+        scroller.cancelFlick()
+        scroller.contentY = scroller.originY
+    }
     onEntranceChanged: if (entrance === 0) {
         agendaOpen = false
         scroller.contentY = 0
@@ -174,11 +178,15 @@ ColumnLayout {
             spacing: 0
             ImpulseReveal {
                 id: calendar
+                Layout.bottomMargin: Math.round(9 * progress)
                 shown: root.agendaOpen
                 Loader {
                     width: parent.width
                     active: calendar.shown || calendar.progress > 0
-                    sourceComponent: BottomWidgetGroup {}
+                    sourceComponent: BottomWidgetGroup {
+                        embedded: true
+                        onCloseRequested: root.agendaOpen = false
+                    }
                 }
             }
             PanelConnections {

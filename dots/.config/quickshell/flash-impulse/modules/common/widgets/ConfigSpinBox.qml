@@ -33,6 +33,7 @@ RowLayout {
             id: labelWidget
             Layout.fillWidth: true
             text: root.text
+            wrapMode: Text.Wrap
             color: Appearance.colors.colOnSecondaryContainer
             opacity: root.enabled ? 1 : 0.4
         }
@@ -40,6 +41,7 @@ RowLayout {
 
     StyledSpinBox {
         id: spinBoxWidget
+        Accessible.name: root.text
         Layout.fillWidth: false
         // `value` forwards through the alias on root; binding it to root.value
         // here as well made the property depend on itself — a binding-loop

@@ -20,7 +20,17 @@ ImpulseButton {
         power.mainAction()
     }
     altAction: () => menuOpen = !menuOpen
-    onVisibleChanged: if (!visible) menuOpen = false
+    toggled: menuOpen
+    onVisibleChanged: if (!visible) {
+        menuOpen = false
+        showHint = false
+    }
+    Connections {
+        target: root.QsWindow.window
+        function onVisibleChanged() {
+            if (!root.QsWindow.window?.visible) root.menuOpen = false
+        }
+    }
     property bool showHint: false
 
     PowerProfilesToggle { id: power }

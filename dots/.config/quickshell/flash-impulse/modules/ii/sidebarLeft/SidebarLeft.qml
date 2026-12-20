@@ -154,12 +154,18 @@ Scope { // Scope
             // The window can't animate its own appearance, so it stays mapped
             // while the panel inside slides and fades, and unmaps once that has
             // finished. Before this the sidebar simply blinked into existence.
-            property real reveal: GlobalStates.sidebarLeftOpen ? 1 : 0
-            Behavior on reveal {
+            readonly property bool interactive: GlobalStates.sidebarLeftOpen && !GlobalStates.screenLocked
+            property real progress: interactive ? 1 : 0
+            readonly property real reveal: Impulse.phase(progress, 0, 1)
+            Behavior on progress {
                 enabled: Impulse.motion
-                ImpulseMove { time: GlobalStates.sidebarLeftOpen ? 305 : 175 }
+                SmoothedAnimation {
+                    velocity: 1000 / Math.max(1, Impulse.ms(panelWindow.interactive ? 295 : 170))
+                    maximumEasingTime: 20
+                    reversingMode: SmoothedAnimation.Immediate
+                }
             }
-            visible: panelWindow.reveal > 0.001
+            visible: !GlobalStates.screenLocked && (interactive || progress > 0)
             
             property bool extend: false
 
@@ -206,7 +212,7 @@ Scope { // Scope
             implicitWidth: panelWindow.maxSidebarWidth + Appearance.sizes.elevationMargin
             WlrLayershell.namespace: "quickshell:sidebarLeft"
             // Hyprland 0.49: OnDemand is Exclusive, Exclusive just breaks click-outside-to-close
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+            WlrLayershell.keyboardFocus: interactive ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
             color: "transparent"
 
             anchors {
@@ -219,12 +225,12 @@ Scope { // Scope
             // to whatever is behind, which is what makes click-outside-to-close
             // work at all.
             mask: Region {
-                item: sidebarLeftBackground
-                Region { item: resizeHandle }
+                item: panelWindow.interactive ? sidebarLeftBackground : null
+                Region { item: panelWindow.interactive ? resizeHandle : null }
             }
 
-            onVisibleChanged: {
-                if (visible) {
+            onInteractiveChanged: {
+                if (interactive) {
                     GlobalFocusGrab.addDismissable(panelWindow);
                 } else {
                     GlobalFocusGrab.removeDismissable(panelWindow);
@@ -247,7 +253,7 @@ Scope { // Scope
             // place for the whole close animation.
             Translate {
                 id: sidebarRevealTranslate
-                x: (panelWindow.reveal - 1) * 24
+                x: Math.round((panelWindow.reveal - 1) * 24)
             }
             StyledRectangularShadow {
                 target: sidebarLeftBackground
@@ -276,7 +282,7 @@ Scope { // Scope
                 Behavior on width {
                     // Off while dragging: an eased width lags the pointer, and a
                     // handle that doesn't sit under your finger feels broken.
-                    enabled: !resizeHandle.pressed
+                    enabled: Impulse.motion && !resizeHandle.pressed
                     animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
                 }
 
@@ -284,6 +290,7 @@ Scope { // Scope
                 Keys.onPressed: (event) => {
                     if (event.key === Qt.Key_Escape) {
                         panelWindow.hide();
+                        event.accepted = true
                     }
                     if (event.modifiers === Qt.ControlModifier) {
                         if (event.key === Qt.Key_O) {
@@ -292,7 +299,7 @@ Scope { // Scope
                             root.toggleDetach();
                         } else if (event.key === Qt.Key_P) {
                             root.togglePin();
-                        }
+                        } else return
                         event.accepted = true;
                     }
                 }

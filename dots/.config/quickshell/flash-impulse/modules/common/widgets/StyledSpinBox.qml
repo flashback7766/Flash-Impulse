@@ -17,26 +17,72 @@ SpinBox {
     opacity: root.enabled ? 1 : 0.4
 
     background: Rectangle {
-        color: Appearance.colors.colLayer2
+        color: Impulse.surface
+        border.width: 1
+        border.color: root.activeFocus ? Impulse.accent : Impulse.line
+        Behavior on border.color { ColorAnimation { duration: Impulse.ms(130) } }
         radius: root.radius
     }
 
-    contentItem: Item {
-        implicitHeight: root.baseHeight
-        implicitWidth: Math.max(labelText.implicitWidth, 40)
-
-        StyledTextInput {
-            id: labelText
-            anchors.centerIn: parent
-            text: root.value // displayText would make the numbers weird like 1,000 instead of 1000
-            color: Appearance.colors.colOnLayer2
-            font.family: Appearance.font.family.numbers
-            font.variableAxes: Appearance.font.variableAxes.numbers
-            font.pixelSize: Appearance.font.pixelSize.small
-            validator: root.validator
-            onTextChanged: {
-                root.value = parseFloat(text);
+    // Use SpinBox's native editor contract. Partial text must never write
+    // intermediate values into a live config while a number is being typed.
+    leftPadding: baseHeight + 3
+    rightPadding: baseHeight + 3
+    topPadding: 0
+    bottomPadding: 0
+    textFromValue: (value, locale) => String(value)
+    valueFromText: (text, locale) => {
+        const trimmed = text.trim()
+        if (!trimmed || trimmed === "-" || trimmed === "+") return root.value
+        const value = Number.fromLocaleString(locale, trimmed)
+        return Number.isFinite(value) ? value : root.value
+    }
+    implicitWidth: leftPadding + rightPadding + Math.max(46, metrics.advanceWidth + 8)
+    implicitHeight: baseHeight
+    contentItem: StyledTextInput {
+        id: editor
+        TextMetrics {
+            id: metrics
+            font: editor.font
+            text: String(Math.max(Math.abs(root.from), Math.abs(root.to))) + (Math.min(root.from, root.to) < 0 ? "-" : "")
+        }
+        text: root.displayText
+        horizontalAlignment: Text.AlignHCenter
+        verticalAlignment: Text.AlignVCenter
+        readOnly: !root.editable
+        selectByMouse: true
+        property bool freshFocus: true
+        onActiveFocusChanged: {
+            freshFocus = true
+            if (activeFocus && root.visualFocus) selectAll()
+        }
+        TapHandler {
+            onTapped: {
+                if (editor.freshFocus) editor.selectAll()
+                editor.freshFocus = false
             }
+        }
+        onTextEdited: freshFocus = false
+        Keys.onShortcutOverride: event => {
+            if (event.matches(StandardKey.SelectAll)) event.accepted = true
+        }
+        Keys.onPressed: event => {
+            if (event.matches(StandardKey.SelectAll)) {
+                selectAll()
+                event.accepted = true
+            }
+        }
+        clip: true
+        color: Impulse.ink
+        font.family: Appearance.font.family.numbers
+        font.variableAxes: Appearance.font.variableAxes.numbers
+        font.pixelSize: Appearance.font.pixelSize.small
+        validator: root.validator
+        inputMethodHints: Qt.ImhFormattedNumbersOnly
+        Keys.onEscapePressed: event => {
+            text = String(root.value)
+            deselect()
+            root.forceActiveFocus()
         }
     }
 
@@ -52,11 +98,11 @@ SpinBox {
         topRightRadius: root.innerButtonRadius
         bottomRightRadius: root.innerButtonRadius
 
-        color: root.down.pressed ? Appearance.colors.colLayer2Active : 
-            root.down.hovered ? Appearance.colors.colLayer2Hover : 
-            ColorUtils.transparentize(Appearance.colors.colLayer2)
+        opacity: root.down.indicator.enabled ? 1 : 0.35
+        color: root.down.pressed ? Impulse.field : root.down.hovered ? Impulse.raised : "transparent"
+        Behavior on opacity { ImpulseMove { time: 120 } }
         Behavior on color {
-            animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
+            ColorAnimation { duration: Impulse.ms(115) }
         }
 
         MaterialSymbol {
@@ -79,11 +125,11 @@ SpinBox {
         topLeftRadius: root.innerButtonRadius
         bottomLeftRadius: root.innerButtonRadius
 
-        color: root.up.pressed ? Appearance.colors.colLayer2Active : 
-            root.up.hovered ? Appearance.colors.colLayer2Hover : 
-            ColorUtils.transparentize(Appearance.colors.colLayer2)
+        opacity: root.up.indicator.enabled ? 1 : 0.35
+        color: root.up.pressed ? Impulse.field : root.up.hovered ? Impulse.raised : "transparent"
+        Behavior on opacity { ImpulseMove { time: 120 } }
         Behavior on color {
-            animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
+            ColorAnimation { duration: Impulse.ms(115) }
         }
 
         MaterialSymbol {

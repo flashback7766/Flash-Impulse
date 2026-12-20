@@ -19,12 +19,24 @@ LazyLoader {
         enabled: Config.options.bar.tooltips.clickToShow
         function onClicked() { root.clickTimeout.restart() }
     }
-    active: !!hoverTarget && hoverTarget.visible &&
-        (Config.options.bar.tooltips.clickToShow ? clickTimeout.running : hoverTarget.containsMouse)
+    // Crossing neighboring icons should not create a stream of surfaces.
+    readonly property bool hovering: !!hoverTarget?.visible && !Config.options.bar.tooltips.clickToShow
+        && (hoverTarget.containsMouse ?? hoverTarget.hovered ?? false)
+    property Timer hoverDelay: Timer {
+        interval: 275
+        running: root.hovering
+        onTriggered: root.hoverReady = true
+    }
+    property bool hoverReady: false
+    onHoveringChanged: if (!hovering) hoverReady = false
+    active: !!hoverTarget?.visible && (Config.options.bar.tooltips.clickToShow ? clickTimeout.running : hoverReady)
 
     component: PanelWindow {
         id: popupWindow
         color: "transparent"
+        property real reveal: 0
+        Component.onCompleted: reveal = 1
+        Behavior on reveal { ImpulseMove { time: 165 } }
         screen: root.hoverTarget.QsWindow.window?.screen ?? Quickshell.screens[0]
 
         anchors.left: !Config.options.bar.vertical || (Config.options.bar.vertical && !Config.options.bar.bottom)
@@ -62,10 +74,12 @@ LazyLoader {
 
         StyledRectangularShadow {
             target: popupBackground
+            opacity: popupWindow.reveal
         }
 
         Rectangle {
             id: popupBackground
+            opacity: popupWindow.reveal
             readonly property real margin: 10
             anchors {
                 fill: parent

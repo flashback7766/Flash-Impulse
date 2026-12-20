@@ -37,7 +37,7 @@ Button {
     scale: root.down ? root.pressScale : 1.0
     Behavior on scale {
         NumberAnimation {
-            duration: root.down ? 90 : (Appearance?.animationCurves.expressiveFastSpatialDuration ?? 350)
+            duration: Impulse.ms(root.down ? 85 : 175)
             easing.type: Easing.BezierSpline
             easing.bezierCurve: root.down
                 ? (Appearance?.animationCurves.expressiveEffects ?? [0.34, 0.80, 0.34, 1.00, 1, 1])
@@ -66,48 +66,38 @@ Button {
     }
 
     component RippleAnim: NumberAnimation {
-        duration: rippleDuration
+        duration: Impulse.ms(rippleDuration)
         easing.type: Appearance?.animation.elementMoveEnter.type
         easing.bezierCurve: Appearance?.animationCurves.standardDecel
     }
 
+    // Let AbstractButton own focus, drag-out cancellation and Space.
+    // An explicit assignment to down would also override keyboard feedback.
+    onPressed: {
+        if (root.rippleEnabled && Impulse.motion)
+            startRipple(root.visualFocus ? width / 2 : pressX, root.visualFocus ? height / 2 : pressY)
+        if (root.downAction) root.downAction()
+    }
+    onReleased: {
+        if (root.rippleEnabled) rippleFadeAnim.restart()
+        if (root.releaseAction) root.releaseAction()
+    }
+    onCanceled: if (root.rippleEnabled) rippleFadeAnim.restart()
+
     MouseArea {
         anchors.fill: parent
         cursorShape: root.pointingHandCursor ? Qt.PointingHandCursor : Qt.ArrowCursor
-        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-        onPressed: (event) => { 
-            if(event.button === Qt.RightButton) {
-                if (root.altAction) root.altAction(event);
-                return;
-            }
-            if(event.button === Qt.MiddleButton) {
-                if (root.middleClickAction) root.middleClickAction();
-                return;
-            }
-            root.down = true
-            if (root.downAction) root.downAction();
-            if (!root.rippleEnabled) return;
-            const {x,y} = event
-            startRipple(x, y)
-        }
-        onReleased: (event) => {
-            root.down = false
-            if (event.button != Qt.LeftButton) return;
-            if (root.releaseAction) root.releaseAction();
-            root.click() // Because the MouseArea already consumed the event
-            if (!root.rippleEnabled) return;
-            rippleFadeAnim.restart();
-        }
-        onCanceled: (event) => {
-            root.down = false
-            if (!root.rippleEnabled) return;
-            rippleFadeAnim.restart();
+        acceptedButtons: Qt.RightButton | Qt.MiddleButton
+        onPressed: event => {
+            if (event.button === Qt.RightButton && root.altAction) root.altAction(event)
+            else if (event.button === Qt.MiddleButton && root.middleClickAction) root.middleClickAction()
+            else event.accepted = false
         }
     }
 
     RippleAnim {
         id: rippleFadeAnim
-        duration: rippleDuration * 2
+        duration: Impulse.ms(215)
         target: ripple
         property: "opacity"
         to: 0
@@ -156,7 +146,7 @@ Button {
         border.width: root.visualFocus ? 1 : 0
         border.color: Impulse.accent
         Behavior on color {
-            ColorAnimation { duration: Impulse.ms(root.down ? 65 : 145) }
+            ColorAnimation { duration: Impulse.ms(root.down ? 55 : root.hovered ? 105 : 165); easing.type: Easing.OutCubic }
         }
 
         // Only while there is a ripple to clip.
@@ -193,10 +183,6 @@ Button {
 
             property real implicitWidth: 0
             property real implicitHeight: 0
-
-            Behavior on opacity {
-                ColorAnimation { duration: Impulse.ms(root.down ? 65 : 145) }
-            }
 
             RadialGradient {
                 anchors.fill: parent

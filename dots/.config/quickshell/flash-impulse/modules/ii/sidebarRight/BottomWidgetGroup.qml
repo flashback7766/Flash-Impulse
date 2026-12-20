@@ -14,9 +14,10 @@ Rectangle {
     color: Appearance.colors.colLayer1
     clip: true
     implicitHeight: collapsed ? collapsedBottomWidgetGroupRow.implicitHeight : 350
-    property int selectedTab: Persistent.states.sidebar.bottomGroup.tab
-    property int previousIndex: -1
-    property bool collapsed: Persistent.states.sidebar.bottomGroup.collapsed
+    readonly property int selectedTab: Math.max(0, Math.min(2, Persistent.states.sidebar.bottomGroup.tab))
+    property bool embedded: false
+    signal closeRequested()
+    readonly property bool collapsed: !embedded && Persistent.states.sidebar.bottomGroup.collapsed
     property var tabs: [
         {
             "type": "calendar",
@@ -38,42 +39,22 @@ Rectangle {
         },
     ]
 
-    Behavior on implicitHeight {
-        NumberAnimation {
-            duration: Appearance.animation.elementMove.duration
-            easing.type: Appearance.animation.elementMove.type
-            easing.bezierCurve: Appearance.animation.elementMove.bezierCurve
-        }
-    }
+    Behavior on implicitHeight { ImpulseMove { time: 250 } }
 
     function setCollapsed(state) {
-        Persistent.states.sidebar.bottomGroup.collapsed = state;
-        if (collapsed) {
-            bottomWidgetGroupRow.opacity = 0;
+        if (embedded) {
+            if (state) closeRequested()
         } else {
-            collapsedBottomWidgetGroupRow.opacity = 0;
-        }
-        collapseCleanFadeTimer.start();
-    }
-
-    Timer {
-        id: collapseCleanFadeTimer
-        interval: Appearance.animation.elementMove.duration / 2
-        repeat: false
-        onTriggered: {
-            if (collapsed)
-                collapsedBottomWidgetGroupRow.opacity = 1;
-            else
-                bottomWidgetGroupRow.opacity = 1;
+            Persistent.states.sidebar.bottomGroup.collapsed = state
         }
     }
 
     Keys.onPressed: event => {
         if ((event.key === Qt.Key_PageDown || event.key === Qt.Key_PageUp) && event.modifiers === Qt.ControlModifier) {
             if (event.key === Qt.Key_PageDown) {
-                root.selectedTab = Math.min(root.selectedTab + 1, root.tabs.length - 1);
+                Persistent.states.sidebar.bottomGroup.tab = Math.min(root.selectedTab + 1, root.tabs.length - 1);
             } else if (event.key === Qt.Key_PageUp) {
-                root.selectedTab = Math.max(root.selectedTab - 1, 0);
+                Persistent.states.sidebar.bottomGroup.tab = Math.max(root.selectedTab - 1, 0);
             }
             event.accepted = true;
         }
@@ -84,14 +65,8 @@ Rectangle {
         id: collapsedBottomWidgetGroupRow
         opacity: collapsed ? 1 : 0
         visible: opacity > 0
-        Behavior on opacity {
-            NumberAnimation {
-                id: collapsedBottomWidgetGroupRowFade
-                duration: Appearance.animation.elementMove.duration / 2
-                easing.type: Appearance.animation.elementMove.type
-                easing.bezierCurve: Appearance.animation.elementMove.bezierCurve
-            }
-        }
+        enabled: root.collapsed
+        Behavior on opacity { ImpulseMove { time: 150 } }
 
         spacing: 15
 
@@ -99,7 +74,7 @@ Rectangle {
             Layout.margins: 10
             Layout.rightMargin: 0
             forceCircle: true
-            downAction: () => {
+            onClicked: {
                 root.setCollapsed(false);
             }
             contentItem: MaterialSymbol {
@@ -127,14 +102,8 @@ Rectangle {
 
         opacity: collapsed ? 0 : 1
         visible: opacity > 0
-        Behavior on opacity {
-            NumberAnimation {
-                id: bottomWidgetGroupRowFade
-                duration: Appearance.animation.elementMove.duration / 2
-                easing.type: Appearance.animation.elementMove.type
-                easing.bezierCurve: Appearance.animation.elementMove.bezierCurve
-            }
-        }
+        enabled: !root.collapsed
+        Behavior on opacity { ImpulseMove { time: 150 } }
 
         anchors.fill: parent
         // implicitHeight: tabStack.implicitHeight
@@ -164,10 +133,7 @@ Rectangle {
                         toggled: root.selectedTab == index
                         buttonText: modelData.name
                         buttonIcon: modelData.icon
-                        onPressed: {
-                            root.selectedTab = index;
-                            Persistent.states.sidebar.bottomGroup.tab = index;
-                        }
+                        onClicked: Persistent.states.sidebar.bottomGroup.tab = index
                     }
                 }
             }
@@ -176,7 +142,7 @@ Rectangle {
                 anchors.left: parent.left
                 anchors.top: parent.top
                 forceCircle: true
-                downAction: () => {
+                onClicked: {
                     root.setCollapsed(true);
                 }
                 contentItem: MaterialSymbol {
@@ -197,82 +163,25 @@ Rectangle {
             Loader {
                 id: tabStack
                 anchors.fill: parent
-                anchors.bottomMargin: -anchors.topMargin
-
-                Component.onCompleted: {
-                    tabStack.source = root.tabs[root.selectedTab].widget;
-                }
-
-                Connections {
-                    target: root
-                    function onSelectedTabChanged() {
-                        if (root.currentTab > root.previousIndex)
-                            tabSwitchBehavior.animation.down = true;
-                        else if (root.currentTab < root.previousIndex)
-                            tabSwitchBehavior.animation.down = false;
-                        tabStack.source = root.tabs[root.selectedTab].widget;
+                property int previous: -1
+                source: root.tabs[root.selectedTab].widget
+                transform: Translate { id: shift }
+                onLoaded: {
+                    if (previous >= 0 && Impulse.motion) {
+                        // Never move layout anchors or finish an obsolete tab change.
+                        const distance = root.selectedTab > previous ? 10 : -10
+                        travel.stop()
+                        shift.y = distance
+                        opacity = 0.45
+                        travel.start()
                     }
+                    previous = root.selectedTab
                 }
-
-                Behavior on source {
-                    id: tabSwitchBehavior
-                    animation: TabSwitchAnim {
-                        id: upAnim
-                        down: true
-                    }
+                ParallelAnimation {
+                    id: travel
+                    ImpulseMove { target: shift; property: "y"; to: 0; time: 210 }
+                    ImpulseMove { target: tabStack; property: "opacity"; to: 1; time: 145 }
                 }
-            }
-        }
-    }
-
-    component TabSwitchAnim: SequentialAnimation {
-        id: switchAnim
-        property bool down: false
-        ParallelAnimation {
-            PropertyAnimation {
-                target: tabStack
-                properties: "opacity"
-                to: 0
-                duration: Appearance.animation.elementMoveFast.duration
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve
-            }
-            PropertyAnimation {
-                target: tabStack.anchors
-                properties: "topMargin"
-                to: 10 * (switchAnim.down ? -1 : 1)
-                duration: Appearance.animation.elementMoveFast.duration
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve
-            }
-        }
-        PropertyAction {
-            target: tabStack
-            property: "source"
-            value: root.tabs[root.selectedTab].widget
-        } // The source change happens here
-        ParallelAnimation {
-            PropertyAnimation {
-                target: tabStack.anchors
-                properties: "topMargin"
-                from: 10 * -(switchAnim.down ? -1 : 1)
-                to: 0
-                duration: Appearance.animation.elementMoveFast.duration
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Appearance.animation.elementMoveEnter.bezierCurve
-            }
-            PropertyAnimation {
-                target: tabStack
-                properties: "opacity"
-                to: 1
-                duration: Appearance.animation.elementMoveFast.duration
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Appearance.animation.elementMoveEnter.bezierCurve
-            }
-        }
-        ScriptAction {
-            script: {
-                root.previousIndex = root.selectedTab;
             }
         }
     }

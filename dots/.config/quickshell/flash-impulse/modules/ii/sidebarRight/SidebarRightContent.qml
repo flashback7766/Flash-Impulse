@@ -23,8 +23,8 @@ Item {
     property int sidebarWidth: Appearance.sizes.sidebarWidth
     readonly property bool modern: ["compact", "full"].includes(Config.options.sidebar.layout)
     readonly property real preferredHeight: {
-        const dialog = showAudioOutputDialog || showAudioInputDialog || showNightLightDialog
-        return Math.max(dialog ? 640 : GlobalStates.layoutPickerOpen ? 510 : 450,
+        const dialog = root.modalVisible
+        return Math.max(nightDialog.active ? 728 : dialog ? 628 : GlobalStates.layoutPickerOpen ? 510 : 450,
             (body.item?.implicitHeight ?? 0) + sidebarPadding * 2)
     }
     property int sidebarPadding: modern ? 22 : 10
@@ -35,6 +35,8 @@ Item {
     property bool showNightLightDialog: false
     property bool showWifiDialog: false
     property bool editMode: false
+    readonly property bool modalVisible: outputDialog.active || inputDialog.active ||
+        bluetoothDialog.active || nightDialog.active || wifiDialog.active
 
     Connections {
         target: GlobalStates
@@ -71,6 +73,7 @@ Item {
 
         Loader {
             id: body
+            enabled: !root.modalVisible && !pickerLayer.active
             anchors.fill: parent
             anchors.margins: root.sidebarPadding
             sourceComponent: root.modern ? dashboard : classic
@@ -147,13 +150,15 @@ Item {
         property real progress: GlobalStates.layoutPickerOpen ? 1 : 0
         Behavior on progress { ImpulseMove { time: GlobalStates.layoutPickerOpen ? 295 : 155 } }
         active: GlobalStates.layoutPickerOpen || progress > 0
-        enabled: GlobalStates.layoutPickerOpen
+        enabled: GlobalStates.layoutPickerOpen && !root.modalVisible
         opacity: progress
         sourceComponent: Rectangle {
             color: Appearance.colors.colScrim
             radius: sidebarRightBackground.radius
             MouseArea {
                 anchors.fill: parent
+                acceptedButtons: Qt.AllButtons
+                onWheel: event => event.accepted = true
                 onClicked: GlobalStates.layoutPickerOpen = false
             }
             Rectangle {
@@ -192,6 +197,7 @@ Item {
     }
 
     ToggleDialog {
+        id: outputDialog
         shownPropertyString: "showAudioOutputDialog"
         dialog: VolumeDialog {
             isSink: true
@@ -199,6 +205,7 @@ Item {
     }
 
     ToggleDialog {
+        id: inputDialog
         shownPropertyString: "showAudioInputDialog"
         dialog: VolumeDialog {
             isSink: false
@@ -206,6 +213,7 @@ Item {
     }
 
     ToggleDialog {
+        id: bluetoothDialog
         shownPropertyString: "showBluetoothDialog"
         dialog: BluetoothDialog {}
         onShownChanged: {
@@ -219,11 +227,13 @@ Item {
     }
 
     ToggleDialog {
+        id: nightDialog
         shownPropertyString: "showNightLightDialog"
         dialog: NightLightDialog {}
     }
 
     ToggleDialog {
+        id: wifiDialog
         shownPropertyString: "showWifiDialog"
         dialog: WifiDialog {}
         onShownChanged: {
@@ -240,22 +250,37 @@ Item {
         readonly property bool shown: root[shownPropertyString]
         anchors.fill: parent
 
-        onShownChanged: if (shown) toggleDialogLoader.active = true;
-        active: shown
-        onActiveChanged: {
-            if (active) {
-                item.show = true;
-                item.forceActiveFocus();
+        property bool closing: false
+        active: shown || closing
+        focus: shown
+        function releaseWhenHidden() {
+            if (!shown && !item?.visible) closing = false
+        }
+        onLoaded: {
+            item.constrained = true
+            item.show = true
+            item.forceActiveFocus()
+        }
+        Connections {
+            target: toggleDialogLoader
+            function onShownChanged() {
+                if (toggleDialogLoader.shown) {
+                    toggleDialogLoader.closing = true
+                    if (toggleDialogLoader.item) {
+                        toggleDialogLoader.item.show = true
+                        toggleDialogLoader.item.forceActiveFocus()
+                    }
+                } else if (toggleDialogLoader.item) {
+                    toggleDialogLoader.item.show = false
+                    toggleDialogLoader.releaseWhenHidden()
+                }
             }
         }
         Connections {
             target: toggleDialogLoader.item
+            function onVisibleChanged() { Qt.callLater(toggleDialogLoader.releaseWhenHidden) }
             function onDismiss() {
-                toggleDialogLoader.item.show = false
-                root[toggleDialogLoader.shownPropertyString] = false;
-            }
-            function onVisibleChanged() {
-                if (!toggleDialogLoader.item.visible && !root[toggleDialogLoader.shownPropertyString]) toggleDialogLoader.active = false;
+                root[toggleDialogLoader.shownPropertyString] = false
             }
         }
     }

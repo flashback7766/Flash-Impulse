@@ -21,70 +21,25 @@ Text {
     color: Impulse.ink
     linkColor: Impulse.blue
 
-    component Anim: NumberAnimation {
-        target: root
-        duration: Impulse.ms(100)
-        easing.type: Easing.BezierSpline
-        easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve
+    // A layout can reposition this label while the text changes. Animate
+    // only a local translation and leave the actual anchors and x/y intact.
+    transform: Translate {
+        x: root.animationDistanceX * root.textOffset
+        y: root.animationDistanceY * root.textOffset
     }
-
-    Component.onCompleted: {
-        textAnimationBehavior.originalX = root.x;
-        textAnimationBehavior.originalY = root.y;
-    }
-
+    property real textOffset: 0
     Behavior on text {
-        id: textAnimationBehavior
-        property real originalX: root.x
-        property real originalY: root.y
-        enabled: root.animateChange && Impulse.motion
-
+        enabled: root.animateChange && Impulse.motion && root.visible
         SequentialAnimation {
-            alwaysRunToEnd: true
             ParallelAnimation {
-                Anim {
-                    property: "x"
-                    to: textAnimationBehavior.originalX - root.animationDistanceX
-                    easing.type: Easing.InSine
-                }
-                Anim {
-                    property: "y"
-                    to: textAnimationBehavior.originalY - root.animationDistanceY
-                    easing.type: Easing.InSine
-                }
-                Anim {
-                    property: "opacity"
-                    to: 0
-                    easing.type: Easing.InSine
-                }
+                NumberAnimation { target: root; property: "textOffset"; to: -1; duration: Impulse.ms(80); easing.type: Easing.InQuad }
+                NumberAnimation { target: root; property: "opacity"; to: 0; duration: Impulse.ms(80) }
             }
-            PropertyAction {} // Tie the text update to this point (we don't want it to happen during the first slide+fade)
-            PropertyAction {
-                target: root
-                property: "x"
-                value: textAnimationBehavior.originalX + root.animationDistanceX
-            }
-            PropertyAction {
-                target: root
-                property: "y"
-                value: textAnimationBehavior.originalY + root.animationDistanceY
-            }
+            PropertyAction {}
+            PropertyAction { target: root; property: "textOffset"; value: 1 }
             ParallelAnimation {
-                Anim {
-                    property: "x"
-                    to: textAnimationBehavior.originalX
-                    easing.type: Easing.OutSine
-                }
-                Anim {
-                    property: "y"
-                    to: textAnimationBehavior.originalY
-                    easing.type: Easing.OutSine
-                }
-                Anim {
-                    property: "opacity"
-                    to: 1
-                    easing.type: Easing.OutSine
-                }
+                ImpulseMove { target: root; property: "textOffset"; to: 0; time: 145 }
+                ImpulseMove { target: root; property: "opacity"; to: 1; time: 125 }
             }
         }
     }

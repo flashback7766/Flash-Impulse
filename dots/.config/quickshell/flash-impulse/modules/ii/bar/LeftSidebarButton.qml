@@ -27,7 +27,7 @@ RippleButton {
     colRippleToggled: Appearance.colors.colSecondaryContainerActive
     toggled: GlobalStates.sidebarLeftOpen
 
-    onPressed: {
+    onClicked: {
         GlobalStates.sidebarLeftOpen = !GlobalStates.sidebarLeftOpen;
     }
 
@@ -78,7 +78,7 @@ RippleButton {
             }
 
             SequentialAnimation on scale {
-                running: root.workingUnseen
+                running: root.workingUnseen && Impulse.continuous && root.visible && !!root.Window.window?.visible
                 loops: Animation.Infinite
                 alwaysRunToEnd: true
                 NumberAnimation { from: 1; to: 0.55; duration: 600; easing.type: Easing.InOutSine }

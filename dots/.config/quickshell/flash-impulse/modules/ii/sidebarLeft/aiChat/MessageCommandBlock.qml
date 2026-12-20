@@ -119,7 +119,7 @@ Item {
                         : "check_circle"
 
                     SequentialAnimation on opacity {
-                        running: root.running
+                        running: root.running && Impulse.continuous && root.visible && !!root.Window.window?.visible
                         loops: Animation.Infinite
                         alwaysRunToEnd: true
                         NumberAnimation { from: 1; to: 0.4; duration: 700; easing.type: Easing.InOutSine }

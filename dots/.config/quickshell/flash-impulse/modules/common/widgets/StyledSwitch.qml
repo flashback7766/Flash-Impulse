@@ -18,7 +18,7 @@ Switch {
         height: parent.height
         radius: Appearance?.rounding.full ?? 9999
         color: root.checked ? root.activeColor : root.inactiveColor
-        border.width: 0
+        border.width: root.visualFocus ? 1 : 0
         border.color: root.checked ? root.activeColor : Impulse.muted
 
         Behavior on color {
@@ -36,9 +36,9 @@ Switch {
         radius: height / 2
         color: root.checked ? Appearance.colors.colOnPrimary : Impulse.muted
         anchors.verticalCenter: parent.verticalCenter
-        anchors.left: parent.left
-        anchors.leftMargin: root.checked !== root.mirrored ? root.width - width - 3 : 3
-        Behavior on anchors.leftMargin { ImpulseMove { time: 195 } }
+        property real travel: root.mirrored ? 1 - root.position : root.position
+        x: 3 + travel * (root.width - width - 6)
+        Behavior on travel { enabled: !root.pressed; ImpulseMove { time: 195 } }
         Behavior on width { ImpulseMove { time: 130 } }
         Behavior on color { ColorAnimation { duration: Impulse.ms(135) } }
     }

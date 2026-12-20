@@ -50,6 +50,14 @@ Rectangle {
         if (i >= 0) {
             links.currentIndex = i
             links.positionViewAtIndex(i, ListView.Contain)
+            if (links.currentItem) {
+                const entry = links.currentItem
+                const end = entry.y + entry.height + 26
+                if (end > links.contentY + links.height)
+                    links.contentY = Math.min(links.originY + Math.max(0, links.contentHeight - links.height), end - links.height)
+                else if (entry.y < links.contentY + 26)
+                    links.contentY = Math.max(links.originY, entry.y - 26)
+            }
         }
     }
     onCurrentIdChanged: Qt.callLater(revealCurrent)
@@ -104,6 +112,7 @@ Rectangle {
                     color: Impulse.ink
                     selectionColor: Impulse.warm
                     selectedTextColor: Impulse.warmInk
+                    Accessible.name: placeholderText
                     placeholderText: Translation.tr("Search settings")
                     placeholderTextColor: Impulse.muted
                     Keys.onEscapePressed: {
@@ -143,9 +152,19 @@ Rectangle {
             clip: true
             spacing: 2
             model: nav.results
-            ScrollBar.vertical: ScrollBar { width: 4 }
+            ScrollBar.vertical: StyledScrollBar { implicitWidth: 8 }
+            highlightMoveDuration: Impulse.ms(145)
+            highlightMoveVelocity: -1
             keyNavigationWraps: true
-            Keys.onReturnPressed: if (currentIndex >= 0) nav.navigate(nav.results[currentIndex].id)
+            function openCurrent() {
+                if (nav.results[currentIndex]) nav.navigate(nav.results[currentIndex].id)
+            }
+            Keys.onReturnPressed: openCurrent()
+            Keys.onEnterPressed: openCurrent()
+            Keys.onEscapePressed: {
+                if (nav.filtering) nav.clearFilter()
+                else nav.dismiss()
+            }
             delegate: Column {
                 id: entry
                 required property var modelData

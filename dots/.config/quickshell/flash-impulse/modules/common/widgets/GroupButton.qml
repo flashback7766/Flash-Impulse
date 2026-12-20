@@ -19,7 +19,7 @@ Button {
     property var releaseAction // When left clicking (release)
     property var altAction // When right clicking
     property var middleClickAction // When middle clicking
-    property bool bounce: true
+    property bool bounce: false
     property real baseWidth: contentItem.implicitWidth + horizontalPadding * 2
     property real baseHeight: contentItem.implicitHeight + verticalPadding * 2
     property bool enableImplicitWidthAnimation: true
@@ -79,42 +79,26 @@ Button {
         animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
     }
 
+    onPressed: if (root.downAction) root.downAction()
+    onClicked: if (root.releaseAction) root.releaseAction()
+    // Connect only where a long press has a distinct action. Otherwise Qt
+    // must still treat a slow release as a normal activation.
+    Connections {
+        target: root.altAction ? root : null
+        function onPressAndHold() { root.altAction() }
+    }
     property alias mouseArea: buttonMouseArea
     MouseArea {
         id: buttonMouseArea
         anchors.fill: parent
+        hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-        onPressed: (event) => { 
-            if(event.button === Qt.RightButton) {
-                if (root.altAction) root.altAction();
-                return;
-            }
-            if(event.button === Qt.MiddleButton) {
-                if (root.middleClickAction) root.middleClickAction();
-                return;
-            }
-            root.down = true
-            if (root.downAction) root.downAction();
+        acceptedButtons: Qt.RightButton | Qt.MiddleButton
+        onPressed: event => {
+            if (event.button === Qt.RightButton && root.altAction) root.altAction()
+            else if (event.button === Qt.MiddleButton && root.middleClickAction) root.middleClickAction()
+            else event.accepted = false
         }
-        onReleased: (event) => {
-            root.down = false
-            if (event.button != Qt.LeftButton) return;
-            if (root.releaseAction) root.releaseAction();
-        }
-        onClicked: (event) => {
-            if (event.button != Qt.LeftButton) return;
-            root.click()
-        }
-        onCanceled: (event) => {
-            root.down = false
-        }
-
-        onPressAndHold: () => {
-            altAction(); 
-            root.down = false; 
-            root.clicked = false;
-        };
     }
 
     property bool tabbedTo: root.focus && (focusReason === Qt.TabFocusReason || focusReason === Qt.BacktabFocusReason)
@@ -128,7 +112,7 @@ Button {
 
         color: root.color
         Behavior on color {
-            animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
+            ColorAnimation { duration: Impulse.ms(root.down ? 55 : 145); easing.type: Easing.OutCubic }
         }
 
         border.width: root.tabbedTo ? 2 : 0

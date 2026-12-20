@@ -52,7 +52,7 @@ RippleButton {
             // Yolo gets a pulse: it's the one mode where nothing else will stop a
             // command, and it should never fade into the furniture.
             SequentialAnimation on opacity {
-                running: root.risky
+                running: root.risky && Impulse.continuous && root.visible && !!root.Window.window?.visible
                 loops: Animation.Infinite
                 alwaysRunToEnd: true
                 NumberAnimation { from: 1; to: 0.45; duration: 800; easing.type: Easing.InOutSine }

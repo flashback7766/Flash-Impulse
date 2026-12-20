@@ -12,8 +12,8 @@ RippleButton {
 
     Layout.fillWidth: true
     implicitHeight: Math.max(38, contentItem.implicitHeight + 16)
-    pressScale: settingsWindow ? 1 : Appearance.animation.press.scale
-    rippleEnabled: !settingsWindow
+    pressScale: 1
+    rippleEnabled: false
     Accessible.role: Accessible.CheckBox
     Accessible.checked: checked
     Accessible.name: text
@@ -27,7 +27,6 @@ RippleButton {
             id: iconWidget
             icon: root.buttonIcon
             color: root.settingsWindow ? Impulse.muted : Appearance.colors.colOnSecondaryContainer
-            opacity: root.enabled ? 1 : 0.4
             iconSize: Appearance.font.pixelSize.larger
         }
         StyledText {
@@ -37,7 +36,6 @@ RippleButton {
             font: root.font
             wrapMode: Text.Wrap
             color: root.settingsWindow ? Impulse.ink : Appearance.colors.colOnSecondaryContainer
-            opacity: root.enabled ? 1 : 0.4
         }
         Rectangle {
             visible: root.settingsWindow
@@ -52,10 +50,11 @@ RippleButton {
                 width: root.down ? 17 : 14
                 height: 14
                 y: 3
-                x: root.checked ? parent.width - width - 3 : 3
+                property real travel: root.checked !== root.mirrored ? 1 : 0
+                x: 3 + travel * (parent.width - width - 6)
                 radius: 7
                 color: root.checked ? Impulse.warmInk : Impulse.muted
-                Behavior on x { ImpulseMove { time: 200 } }
+                Behavior on travel { ImpulseMove { time: 195 } }
                 Behavior on width { ImpulseMove { time: 130 } }
                 Behavior on color { ColorAnimation { duration: Impulse.ms(145) } }
             }

@@ -19,6 +19,7 @@ jobs:
       - run: sudo apt-get update -q && sudo apt-get install -y lua5.4 jq
       - run: python3 -m unittest discover -s tests -v
       - run: lua5.4 tests/touchpad.lua
+      - run: TZ=America/New_York node tests/calendar.cjs
 
   shellcheck:
     name: shellcheck installer

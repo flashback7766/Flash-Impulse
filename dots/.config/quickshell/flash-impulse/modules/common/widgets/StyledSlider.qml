@@ -7,16 +7,10 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell.Widgets
 
-/**
- * Material 3 slider. See https://m3.material.io/components/sliders/overview
- * It doesn't exactly match the spec because it does not make sense to have stuff on a computer that fucking huge.
- * Should be at 3/4 scale...
- */
-
 Slider {
     id: root
 
-    property list<real> stopIndicatorValues: [1]
+    property list<real> stopIndicatorValues: [to]
     property list<real> dividerValues: []
     enum Configuration {
         Wavy = 4,
@@ -49,7 +43,7 @@ Slider {
     property real dividerMargins: 2
     property real trackDotSize: 3
     property bool usePercentTooltip: true
-    property string tooltipContent: usePercentTooltip ? `${Math.round(((value - from) / (to - from)) * 100)}%` : `${Math.round(value)}`
+    property string tooltipContent: usePercentTooltip ? `${Math.round((to === from ? 0 : (value - from) / (to - from)) * 100)}%` : `${Math.round(value)}`
     property bool wavy: configuration === StyledSlider.Configuration.Wavy // If true, the progress bar will have a wavy fill effect
     property bool animateWave: true
     property real waveAmplitudeMultiplier: wavy ? 0.5 : 0
@@ -58,31 +52,31 @@ Slider {
 
     leftPadding: handleMargins
     rightPadding: handleMargins
-    property real effectiveDraggingWidth: width - leftPadding - rightPadding
+    property real effectiveDraggingWidth: Math.max(0, width - leftPadding - rightPadding)
 
     Layout.fillWidth: true
     from: 0
     to: 1
 
-    Behavior on value { // This makes the adjusted value (like volume) shift smoothly
-        SmoothedAnimation {
-            velocity: Appearance.animation.elementMoveFast.velocity
-        }
+    // The bound value may write to an audio device or a config file.
+    // Animate only the displayed fraction, never those external writes.
+    property real drawPosition: visualPosition
+    Behavior on drawPosition {
+        enabled: !root.pressed && root.visible && Impulse.motion
+        ImpulseMove { time: 145 }
     }
-
-    Behavior on handleMargins {
-        animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-    }
+    Behavior on handleMargins { ImpulseMove { time: 140 } }
+    Behavior on handleWidth { ImpulseMove { time: 110 } }
 
     component TrackDot: Rectangle {
         required property real value
-        property real normalizedValue: (value - root.from) / (root.to - root.from)
+        property real normalizedValue: root.to === root.from ? 0 : (value - root.from) / (root.to - root.from)
         anchors.verticalCenter: parent.verticalCenter
         x: root.handleMargins + (normalizedValue * root.effectiveDraggingWidth) - (root.trackDotSize / 2)
         width: root.trackDotSize
         height: root.trackDotSize
         radius: Appearance.rounding.full
-        color: normalizedValue > root.visualPosition ? root.dotColor : root.dotColorHighlighted
+        color: normalizedValue > root.drawPosition ? root.dotColor : root.dotColorHighlighted
 
         Behavior on color {
             animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
@@ -101,10 +95,10 @@ Slider {
         anchors.horizontalCenter: parent.horizontalCenter
         width: root.width
         implicitHeight: trackWidth
-        property var normalized: root.dividerValues.map(v => (v - root.from) / (root.to - root.from))
-        property var filtered: normalized.filter(v => Math.abs(v - root.visualPosition) * effectiveDraggingWidth > handleMargins + handleWidth / 2 - dividerMargins)
-        property var leftValues: [0, ...filtered.filter(v => v < root.visualPosition), root.visualPosition]
-        property var rightValues: [root.visualPosition, ...filtered.filter(v => v > root.visualPosition), 1]
+        property var normalized: root.to === root.from ? [] : root.dividerValues.map(v => (v - root.from) / (root.to - root.from)).filter(v => v > 0 && v < 1).sort((a,b) => a - b)
+        property var filtered: normalized.filter(v => Math.abs(v - root.drawPosition) * effectiveDraggingWidth > handleMargins + handleWidth / 2 - dividerMargins)
+        property var leftValues: [0, ...filtered.filter(v => v < root.drawPosition), root.drawPosition]
+        property var rightValues: [root.drawPosition, ...filtered.filter(v => v > root.drawPosition), 1]
         property var leftWidths: leftValues.map((v, i, a) => a[i + 1] - v).slice(0, -1)
         property var rightWidths: rightValues.map((v, i, a) => a[i + 1] - v).slice(0, -1)
 
@@ -118,7 +112,7 @@ Slider {
                 property real leftMargin: index > 0 ? root.dividerMargins : 0
                 property real rightMargin: index < background.leftWidths.length - 1 ? root.dividerMargins : root.handleMargins
                 x: background.leftValues[index] * root.effectiveDraggingWidth + leftMargin + (index > 0 ? leftPadding : 0)
-                width: background.leftWidths[index] * root.effectiveDraggingWidth - leftMargin - rightMargin - (index === background.leftWidths.length - 1 ? handleWidth / 2 : 0) + (index === 0 ? leftPadding : 0)
+                width: Math.max(0, background.leftWidths[index] * root.effectiveDraggingWidth - leftMargin - rightMargin - (index === background.leftWidths.length - 1 ? handleWidth / 2 : 0) + (index === 0 ? leftPadding : 0))
                 height: root.trackWidth
                 active: !root.wavy
                 sourceComponent: Rectangle {
@@ -140,7 +134,7 @@ Slider {
                 property real leftMargin: index > 0 ? root.dividerMargins : 0
                 property real rightMargin: index < background.leftWidths.length - 1 ? root.dividerMargins : root.handleMargins
                 x: background.leftValues[index] * root.effectiveDraggingWidth + leftMargin + (index > 0 ? leftPadding : 0)
-                width: background.leftWidths[index] * root.effectiveDraggingWidth - leftMargin - rightMargin - (index === background.leftWidths.length - 1 ? handleWidth / 2 : 0) + (index === 0 ? leftPadding : 0)
+                width: Math.max(0, background.leftWidths[index] * root.effectiveDraggingWidth - leftMargin - rightMargin - (index === background.leftWidths.length - 1 ? handleWidth / 2 : 0) + (index === 0 ? leftPadding : 0))
                 height: root.height
                 active: root.wavy
                 sourceComponent: WavyLine {
@@ -157,7 +151,7 @@ Slider {
                         function onHighlightColorChanged() { wavyFill.requestPaint(); }
                     }
                     FrameAnimation {
-                        running: root.animateWave
+                        running: root.animateWave && root.visible && Impulse.continuous
                         onTriggered: {
                             wavyFill.requestPaint()
                         }
@@ -176,7 +170,7 @@ Slider {
                 property real leftMargin: index > 0 ? root.dividerMargins : root.handleMargins
                 property real rightMargin: index < background.rightWidths.length - 1 ? root.dividerMargins : 0
                 x: background.rightValues[index] * root.effectiveDraggingWidth + leftMargin + (index === 0 ? handleWidth / 2 : 0) + leftPadding
-                width: background.rightWidths[index] * root.effectiveDraggingWidth - leftMargin - rightMargin - (index === 0 ? handleWidth / 2 : 0) + (index === background.rightWidths.length - 1 ? rightPadding : 0)
+                width: Math.max(0, background.rightWidths[index] * root.effectiveDraggingWidth - leftMargin - rightMargin - (index === 0 ? handleWidth / 2 : 0) + (index === background.rightWidths.length - 1 ? rightPadding : 0))
                 height: trackWidth
                 color: root.trackColor
                 topRightRadius: index === background.rightWidths.length - 1 ? root.trackRadius : root.unsharpenRadius
@@ -197,21 +191,22 @@ Slider {
         }
     }
 
-    handle: Rectangle {
-        id: handle
-
-        implicitWidth: root.handleWidth
+    // Qt converts pointer position to value using the handle width.
+    // A fixed hit geometry keeps the value stationary during press feedback.
+    handle: Item {
+        implicitWidth: 0
         implicitHeight: root.handleHeight
-        x: root.leftPadding + (root.visualPosition * root.effectiveDraggingWidth) - (root.handleWidth / 2)
+        x: root.leftPadding + root.drawPosition * root.effectiveDraggingWidth
         anchors.verticalCenter: parent.verticalCenter
-        radius: Appearance.rounding.full
-        color: root.handleColor
-
-        Behavior on implicitWidth {
-            animation: Appearance?.animation.elementMoveFast.numberAnimation.createObject(this)
+        Rectangle {
+            anchors.centerIn: parent
+            width: root.handleWidth
+            height: root.handleHeight
+            radius: width / 2
+            color: root.visualFocus ? Impulse.accent : root.handleColor
         }
-
         StyledToolTip {
+            delay: 0
             extraVisibleCondition: root.pressed
             text: root.tooltipContent
             font {

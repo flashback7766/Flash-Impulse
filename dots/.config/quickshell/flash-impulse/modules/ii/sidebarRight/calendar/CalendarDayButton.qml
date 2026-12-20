@@ -15,11 +15,22 @@ RippleButton {
     implicitHeight: 38;
 
     toggled: (isToday == 1)
-    buttonRadius: Appearance.rounding.small
+    buttonRadius: 7
+    opacity: button.bold ? 0.72 : 1
+    Rectangle {
+        anchors.fill: parent
+        radius: button.buttonRadius
+        color: "transparent"
+        border.width: 1
+        border.color: button.isToday === 1 ? Impulse.warmInk : Impulse.accent
+        opacity: button.highlighted ? 1 : 0
+        Behavior on opacity { ImpulseMove { time: 155 } }
+    }
     
     contentItem: StyledText {
         anchors.fill: parent
         text: day
+        font.features: ({ "tnum": 1 })
         horizontalAlignment: Text.AlignHCenter
         font.weight: bold ? Font.DemiBold : Font.Normal
         color: (isToday == 1) ? Appearance.colors.colOnPrimary :

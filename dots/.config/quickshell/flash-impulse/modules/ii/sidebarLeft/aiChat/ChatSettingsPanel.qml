@@ -426,7 +426,7 @@ Item {
                                                 : "error"
 
                                             SequentialAnimation on opacity {
-                                                running: checkIndicator.checkState === "checking"
+                                                running: checkIndicator.checkState === "checking" && Impulse.continuous && root.visible && !!root.Window.window?.visible
                                                 loops: Animation.Infinite
                                                 alwaysRunToEnd: true
                                                 NumberAnimation { from: 1; to: 0.4; duration: 600 }
@@ -675,7 +675,7 @@ Item {
                                                 : serverRow.state_ === "starting" ? "hourglass_top"
                                                 : "radio_button_unchecked"
                                             SequentialAnimation on opacity {
-                                                running: serverRow.state_ === "starting"
+                                                running: serverRow.state_ === "starting" && Impulse.continuous && root.visible && !!root.Window.window?.visible
                                                 loops: Animation.Infinite
                                                 alwaysRunToEnd: true
                                                 NumberAnimation { from: 1; to: 0.4; duration: 600 }

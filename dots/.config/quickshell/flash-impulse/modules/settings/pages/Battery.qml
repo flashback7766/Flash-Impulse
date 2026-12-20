@@ -6,6 +6,8 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
 import qs.services
+import qs.modules.common.models.quickToggles
+import Quickshell.Services.UPower
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
@@ -15,7 +17,13 @@ ContentPage {
     forceWidth: true
 
     property string powerConfigPath: FileUtils.trimFileProtocol(`${Directories.config}/flash-impulse/power-config.json`)
-    property string activeProfile: "performance"
+    PowerProfilesToggle { id: power }
+    readonly property var profileChoices: power.profiles.map(profile => ({
+        displayName: Translation.tr(power.labelFor(profile)),
+        icon: power.symbolFor(profile),
+        value: profile === PowerProfile.PowerSaver ? "power-saver"
+            : profile === PowerProfile.Performance ? "performance" : "balanced"
+    }))
     property string defaultBatteryProfile: "power-saver"
     property string defaultAcProfile: "performance"
     property bool autoSwitchProfiles: true
@@ -31,26 +39,18 @@ ContentPage {
     function setAdaptive(on: bool) {
         adaptiveGuard = true;
         adaptiveCharging = on;
-        if (on && chargeThreshold > 80)
-            setChargeLimit(80);
-        else if (!on)
-            setChargeLimit(100);
+        const limit = on ? 80 : 100
+        if (chargeThreshold !== limit) setChargeLimit(limit)
         savePowerConfig();
         adaptiveGuard = false;
     }
 
     function loadPowerConfig() {
-        queryProfileProc.running = true;
         queryThresholdProc.running = true;
     }
 
     Component.onCompleted: {
         page.loadPowerConfig();
-    }
-
-    function setPpdProfile(profileName) {
-        page.activeProfile = profileName;
-        Quickshell.execDetached(["powerprofilesctl", "set", profileName]);
     }
 
     function setChargeLimit(limit) {
@@ -70,23 +70,7 @@ ContentPage {
                 adaptive: page.adaptiveCharging
             }
         };
-        saveConfigProc.command = ["bash", "-c", `echo '${JSON.stringify(data, null, 2)}' > '${page.powerConfigPath}'`];
-        saveConfigProc.running = true;
-    }
-
-    Process {
-        id: saveConfigProc
-    }
-
-    Process {
-        id: queryProfileProc
-        command: ["powerprofilesctl", "get"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const out = text.trim();
-                if (out.length > 0) page.activeProfile = out;
-            }
-        }
+        powerConfigFile.setText(JSON.stringify(data, null, 2) + "\n")
     }
 
     Process {
@@ -134,36 +118,17 @@ ContentPage {
             Layout.fillWidth: true
             spacing: 12
 
-            StyledText {
-                text: Translation.tr("Active profile:") + " " + (page.activeProfile === "power-saver" ? Translation.tr("Power Saver (Quiet fan)") : (page.activeProfile === "performance" ? Translation.tr("Performance (Turbo fan)") : Translation.tr("Balanced (Standard fan)")))
-                font.pixelSize: Appearance.font.pixelSize.normal
-                color: Appearance.colors.colPrimary
-            }
-
-            RowLayout {
+            ImpulseText {
                 Layout.fillWidth: true
-                spacing: 8
-
-                SecondaryTabButton {
-                    Layout.fillWidth: true
-                    buttonIcon: "energy_savings_leaf"
-                    text: Translation.tr("Power saver")
-                    checked: page.activeProfile === "power-saver"
-                    onClicked: page.setPpdProfile("power-saver")
-                }
-                SecondaryTabButton {
-                    Layout.fillWidth: true
-                    buttonIcon: "balance"
-                    text: Translation.tr("Balanced")
-                    checked: page.activeProfile === "balanced"
-                    onClicked: page.setPpdProfile("balanced")
-                }
-                SecondaryTabButton {
-                    Layout.fillWidth: true
-                    buttonIcon: "speed"
-                    text: Translation.tr("Performance")
-                    checked: page.activeProfile === "performance"
-                    onClicked: page.setPpdProfile("performance")
+                text: Translation.tr("Active profile") + "  ·  " + Translation.tr(power.statusText)
+                color: Impulse.accent
+            }
+            ConfigSelectionArray {
+                options: page.profileChoices
+                currentValue: page.profileChoices[power.profiles.indexOf(power.current)]?.value
+                onSelected: value => {
+                    const index = page.profileChoices.findIndex(choice => choice.value === value)
+                    if (index >= 0) power.selectProfile(power.profiles[index])
                 }
             }
 
@@ -180,40 +145,34 @@ ContentPage {
                 text: Translation.tr("Auto-switch profile when on Battery / AC")
                 checked: page.autoSwitchProfiles
                 onCheckedChanged: {
+                    if (page.autoSwitchProfiles === checked || page.adaptiveGuard) return
                     page.autoSwitchProfiles = checked;
                     page.savePowerConfig();
                 }
             }
 
-            ConfigRow {
-                uniform: true
-                visible: page.autoSwitchProfiles
-                // ConfigSelectionArray reads displayName and fires `selected`;
-                // the options used `name` and the handler listened for a signal
-                // that does not exist, so both selectors rendered blank and no
-                // click ever saved a default profile.
-                ConfigSelectionArray {
-                    options: [
-                        { displayName: Translation.tr("Power saver"), value: "power-saver" },
-                        { displayName: Translation.tr("Balanced"), value: "balanced" },
-                        { displayName: Translation.tr("Performance"), value: "performance" }
-                    ]
-                    currentValue: page.defaultBatteryProfile
-                    onSelected: (value) => {
-                        page.defaultBatteryProfile = value;
-                        page.savePowerConfig();
+            ImpulseReveal {
+                shown: page.autoSwitchProfiles
+                ColumnLayout {
+                    width: parent.width
+                    spacing: 8
+                    ImpulseText { text: Translation.tr("On battery"); color: Impulse.muted }
+                    ConfigSelectionArray {
+                        options: page.profileChoices
+                        currentValue: page.defaultBatteryProfile
+                        onSelected: value => {
+                            page.defaultBatteryProfile = value
+                            page.savePowerConfig()
+                        }
                     }
-                }
-                ConfigSelectionArray {
-                    options: [
-                        { displayName: Translation.tr("Power saver"), value: "power-saver" },
-                        { displayName: Translation.tr("Balanced"), value: "balanced" },
-                        { displayName: Translation.tr("Performance"), value: "performance" }
-                    ]
-                    currentValue: page.defaultAcProfile
-                    onSelected: (value) => {
-                        page.defaultAcProfile = value;
-                        page.savePowerConfig();
+                    ImpulseText { Layout.topMargin: 6; text: Translation.tr("Plugged in"); color: Impulse.muted }
+                    ConfigSelectionArray {
+                        options: page.profileChoices
+                        currentValue: page.defaultAcProfile
+                        onSelected: value => {
+                            page.defaultAcProfile = value
+                            page.savePowerConfig()
+                        }
                     }
                 }
             }
@@ -234,33 +193,21 @@ ContentPage {
                 text: Translation.tr("Adaptive battery health protection")
                 checked: page.adaptiveCharging
                 onCheckedChanged: {
-                    if (page.adaptiveGuard) return;
+                    if (page.adaptiveGuard || checked === page.adaptiveCharging) return;
                     page.setAdaptive(checked);
                 }
                 StyledToolTip {
-                    text: Translation.tr("Limits charging to 80% to maximize ThinkPad battery lifespan. On reaching 80%, charger powers internal hardware directly (AC passthrough).")
+                    text: Translation.tr("Use an 80% charge limit. Turn off to restore 100%.")
                 }
             }
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-
-                SecondaryTabButton {
-                    Layout.fillWidth: true
-                    buttonIcon: "shield"
-                    text: Translation.tr("80% (Preserve Lifespan)")
-                    checked: page.chargeThreshold === 80
-                    onClicked: page.setAdaptive(true)
-                }
-
-                SecondaryTabButton {
-                    Layout.fillWidth: true
-                    buttonIcon: "battery_full"
-                    text: Translation.tr("100% (Full Capacity)")
-                    checked: page.chargeThreshold === 100
-                    onClicked: page.setAdaptive(false)
-                }
+            ConfigSelectionArray {
+                options: [
+                    { displayName: Translation.tr("80% (Preserve Lifespan)"), value: 80, icon: "shield" },
+                    { displayName: Translation.tr("100% (Full Capacity)"), value: 100, icon: "battery_full" }
+                ]
+                currentValue: page.chargeThreshold
+                onSelected: limit => page.setAdaptive(limit === 80)
             }
 
             ConfigSlider {
@@ -269,25 +216,20 @@ ContentPage {
                 textWidth: 120
                 showValue: true
                 valueDecimals: 0
-                from: 50
+                valueSuffix: "%"
+                usePercentTooltip: false
+                live: false
+                from: 40
                 to: 100
                 stepSize: 5
                 value: page.chargeThreshold
-                onValueChanged: {
-                    const rounded = Math.round(value);
-                    if (rounded !== page.chargeThreshold) {
-                        page.setChargeLimit(rounded);
-                        page.savePowerConfig();
-                    }
+                onMoved: {
+                    const rounded = Math.round(value)
+                    if (rounded === page.chargeThreshold) return
+                    page.adaptiveCharging = rounded === 80
+                    page.setChargeLimit(rounded)
+                    page.savePowerConfig()
                 }
-            }
-
-            StyledText {
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                color: Appearance.colors.colSubtext
-                text: Translation.tr("Hardware bypass: When charge limit is reached, ThinkPad Embedded Controller stops battery charging and routes all AC power directly to CPU, display, and components.")
             }
         }
     }

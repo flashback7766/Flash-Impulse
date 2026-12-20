@@ -65,7 +65,7 @@ RippleButton {
 
                 RotationAnimator {
                     target: chipIcon
-                    running: root.busy
+                    running: root.busy && Impulse.continuous && root.visible && !!root.Window.window?.visible
                     from: 0
                     to: 360
                     duration: 900

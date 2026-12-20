@@ -14,6 +14,8 @@ import Quickshell
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+// Register the power profile model used by the lazily loaded Battery page.
+import qs.modules.common.models.quickToggles
 import qs.modules.settings
 
 ApplicationWindow {
@@ -393,22 +395,33 @@ ApplicationWindow {
 
     property string currentPageId: "home"
     readonly property var currentPage: pages.find(p => p.id === currentPageId) ?? pages[0]
-    property var history: ["home"]
+    property var history: [{ id: "home", offset: 0 }]
     property int cursor: 0
     readonly property bool compact: width < 976
     property bool drawer: false
     readonly property int rail: 256
     readonly property int gutter: pane.width < 740 ? 22 : 32
 
+    // Keep only the reading position for each visit. A page can be visited
+    // twice, with different offsets, without keeping its services alive.
+    function rememberPosition() {
+        const view = pageLoader.item
+        if (view && pageLoader.restored)
+            history[cursor].offset = Math.max(0, view.contentY - view.originY)
+    }
+    function closeDrawer() {
+        drawer = false
+        pane.forceActiveFocus()
+    }
     function goToPage(id) {
         if (!pages.some(p => p.id === id)) return
         if (id !== currentPageId) {
-            history = history.slice(0, cursor + 1).concat(id).slice(-80)
+            rememberPosition()
+            history = history.slice(0, cursor + 1).concat({ id, offset: 0 }).slice(-80)
             cursor = history.length - 1
             currentPageId = id
         }
-        drawer = false
-        pane.forceActiveFocus()
+        closeDrawer()
     }
     function stepPage(delta) {
         const list = nav.results
@@ -418,11 +431,11 @@ ApplicationWindow {
     }
     function jump(delta) {
         if (cursor + delta < 0 || cursor + delta >= history.length) return
+        rememberPosition()
         cursor += delta
         nav.clearFilter()
-        currentPageId = history[cursor]
-        drawer = false
-        pane.forceActiveFocus()
+        currentPageId = history[cursor].id
+        closeDrawer()
     }
     function searchSettings() {
         if (compact) drawer = true
@@ -445,7 +458,7 @@ ApplicationWindow {
     Shortcut { sequences: ["Ctrl+Shift+Tab", "Ctrl+PgUp"]; onActivated: root.stepPage(-1) }
     Shortcut { sequence: "Alt+Left"; onActivated: root.jump(-1) }
     Shortcut { sequence: "Alt+Right"; onActivated: root.jump(1) }
-    Shortcut { sequence: "Escape"; enabled: root.drawer && !nav.searchFocused; onActivated: root.drawer = false }
+    Shortcut { sequence: "Escape"; enabled: root.drawer && !nav.searchFocused; onActivated: root.closeDrawer() }
 
     component Tool: ImpulseButton {
         id: tool
@@ -486,8 +499,8 @@ ApplicationWindow {
                     visible: root.compact
                     onClicked: root.drawer = true
                 }
-                Tool { symbol: "arrow_back"; hint: Translation.tr("Back"); enabled: root.cursor > 0; onClicked: root.jump(-1) }
-                Tool { symbol: "arrow_forward"; hint: Translation.tr("Forward"); enabled: root.cursor + 1 < root.history.length; onClicked: root.jump(1) }
+                Tool { symbol: "arrow_back"; hint: Translation.tr("Back") + "  ·  Alt ←"; enabled: root.cursor > 0; onClicked: root.jump(-1) }
+                Tool { symbol: "arrow_forward"; hint: Translation.tr("Forward") + "  ·  Alt →"; enabled: root.cursor + 1 < root.history.length; onClicked: root.jump(1) }
                 Item { visible: Config.options.windows.centerTitle; Layout.fillWidth: true }
                 ImpulseText {
                     Layout.leftMargin: 10
@@ -499,7 +512,7 @@ ApplicationWindow {
                 MaterialSymbol { text: "chevron_right"; iconSize: 16; color: Impulse.muted }
                 ImpulseText { text: root.currentPage.name; weight: 620; font.pixelSize: 13 }
                 Item { Layout.fillWidth: true }
-                Tool { visible: root.compact; symbol: "search"; hint: Translation.tr("Search settings"); onClicked: root.searchSettings() }
+                Tool { visible: root.compact; symbol: "search"; hint: Translation.tr("Search settings") + "  ·  Ctrl F"; onClicked: root.searchSettings() }
                 Tool {
                     visible: Config.options.windows.showTitlebar
                     symbol: "close"
@@ -535,15 +548,30 @@ ApplicationWindow {
                 Layout.fillHeight: true
                 active: Config.ready
                 source: root.currentPage.component
+                property bool restored: false
+                function restorePosition() {
+                    // One deferred callback for the most recently loaded
+                    // page. Let its layout settle before clamping the offset.
+                    if (!item || status !== Loader.Ready) return
+                    const saved = root.history[root.cursor].offset
+                    if (saved > 0) {
+                        item.contentY = item.originY + Math.min(saved, Math.max(0, item.contentHeight - item.height))
+                    }
+                    restored = true
+                }
                 onLoaded: {
                     if (item.navigate) item.navigate.connect(root.goToPage)
-                    if (Impulse.motion) arrive.restart()
+                    restored = false
+                    Qt.callLater(restorePosition)
+                    // Repeated keyboard navigation must not flash each
+                    // intermediate page or rewind an unfinished transition.
+                    if (Impulse.motion && !arrive.running) arrive.start()
                 }
                 transform: Translate { id: offset }
                 ParallelAnimation {
                     id: arrive
-                    ImpulseMove { target: offset; property: "y"; from: 10; to: 0; time: 280 }
-                    ImpulseMove { target: pageLoader; property: "opacity"; from: 0.35; to: 1; time: 230 }
+                    ImpulseMove { target: offset; property: "y"; from: 7; to: 0; time: 235 }
+                    ImpulseMove { target: pageLoader; property: "opacity"; from: 0.56; to: 1; time: 180 }
                 }
             }
         }
@@ -554,7 +582,7 @@ ApplicationWindow {
         opacity: root.compact && root.drawer ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { ImpulseMove { time: 160 } }
-        MouseArea { anchors.fill: parent; onClicked: root.drawer = false }
+        MouseArea { anchors.fill: parent; onClicked: root.closeDrawer() }
     }
     SettingsNavigation {
         id: nav
@@ -566,6 +594,6 @@ ApplicationWindow {
         pages: root.pages
         currentId: root.currentPageId
         onNavigate: destination => root.goToPage(destination)
-        onDismiss: { root.drawer = false; pane.forceActiveFocus() }
+        onDismiss: root.closeDrawer()
     }
 }

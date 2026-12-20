@@ -123,7 +123,7 @@ Rectangle {
                     // Slow breathing pulse marks "still thinking" without a spinner
                     // competing with the message's own loading indicator.
                     SequentialAnimation on opacity {
-                        running: root.active
+                        running: root.active && Impulse.continuous && root.visible && !!root.Window.window?.visible
                         loops: Animation.Infinite
                         alwaysRunToEnd: true
                         NumberAnimation { to: 0.4; duration: 700; easing.type: Easing.InOutQuad }

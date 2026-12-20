@@ -39,7 +39,7 @@ Item {
 
                 SequentialAnimation on opacity {
                     loops: Animation.Infinite
-                    running: root.visible
+                    running: root.visible && Impulse.continuous && !!root.Window.window?.visible
 
                     PauseAnimation { duration: dot.index * (root.cycle / 6) }
                     NumberAnimation { to: 1; duration: root.cycle / 3; easing.type: Easing.OutQuad }

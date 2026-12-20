@@ -9,7 +9,7 @@ ToolTip {
     property bool extraVisibleCondition: true
     property bool alternativeVisibleCondition: false
 
-    readonly property bool internalVisibleCondition: (extraVisibleCondition && (parent.hovered === undefined || parent?.hovered)) || alternativeVisibleCondition
+    readonly property bool internalVisibleCondition: (extraVisibleCondition && (parent?.hovered ?? parent?.containsMouse ?? true)) || alternativeVisibleCondition
     verticalPadding: 5
     horizontalPadding: 10
     background: null
@@ -20,14 +20,14 @@ ToolTip {
         hintingPreference: Font.PreferNoHinting // Prevent shaky text
     }
 
-    delay: 0
-    visible: internalVisibleCondition
+    delay: 360
+    visible: !!parent?.visible && text.length > 0 && internalVisibleCondition
     
     contentItem: StyledToolTipContent {
         id: contentItem
         font: root.font
         text: root.text
-        shown: root.internalVisibleCondition
+        shown: root.visible
         horizontalPadding: root.horizontalPadding
         verticalPadding: root.verticalPadding
     }
