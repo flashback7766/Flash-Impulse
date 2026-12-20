@@ -113,7 +113,7 @@ ContentPage {
                 materialIcon: "group"
                 mainText: Translation.tr("Manage users")
                 enabled: Config.options.apps.manageUser.trim().length > 0
-                onClicked: Quickshell.execDetached(["bash", "-c", Config.options.apps.manageUser])
+                onClicked: Session.manageUser()
             }
         }
     }

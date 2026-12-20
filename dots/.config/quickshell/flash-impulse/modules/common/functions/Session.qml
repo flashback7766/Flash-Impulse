@@ -12,6 +12,10 @@ Singleton {
         });
     }
 
+    function manageUser() {
+        Quickshell.execDetached(["bash", "-c", Config.options.apps.manageUser]);
+    }
+
     function changePassword() {
         Quickshell.execDetached(["bash", "-c", `${Config.options.apps.changePassword}`]);
     }
