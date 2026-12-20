@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import qs.services
+import qs.modules.settings
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
@@ -25,21 +26,7 @@ ContentPage {
         title: Translation.tr("Light or dark")
         description: Translation.tr("Auto follows sunrise and sunset for your timezone — no network call, no API key")
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 8
-            uniformCellSizes: true
-
-            ThemeModeButton {
-                mode: "light"
-            }
-            ThemeModeButton {
-                mode: "dark"
-            }
-            ThemeModeButton {
-                mode: "auto"
-            }
-        }
+        ThemeChoices {}
 
         // Only worth showing once Auto is picked; collapses out of the way again.
         // Not the Revealer widget: it sizes itself from childrenRect, and a child

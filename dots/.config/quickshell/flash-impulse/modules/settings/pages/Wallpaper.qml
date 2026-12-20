@@ -6,12 +6,15 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
 import qs.services
+import qs.modules.settings
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
 
 ContentPage {
     forceWidth: true
+
+    Backdrop { implicitHeight: 222 }
 
     ContentSection {
         icon: "wallpaper"

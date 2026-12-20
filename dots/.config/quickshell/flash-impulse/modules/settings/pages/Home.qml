@@ -1,262 +1,157 @@
+pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
 import Quickshell
 import qs.services
 import qs.modules.common
-import qs.modules.common.functions
 import qs.modules.common.widgets
+import qs.modules.settings
 
-/**
- * The landing page: the things people actually change, and nothing else.
- *
- * Everything here is duplicated from a dedicated page — deliberately. A first
- * screen that only points elsewhere makes you navigate before you can do
- * anything, and these four are what nearly every session is about.
- */
 ContentPage {
+    id: home
+    signal navigate(string destination)
     forceWidth: true
 
-    ContentSection {
-        icon: "format_paint"
-        title: Translation.tr("Look")
-        description: Translation.tr("Wallpaper and theme. Everything else in the shell takes its colors from here.")
-
+    component Destination: ImpulseButton {
+        id: link
+        required property string label
+        required property string symbol
+        required property string destination
+        Layout.fillWidth: true
+        implicitHeight: 42
+        Accessible.name: label
+        onClicked: home.navigate(destination)
         RowLayout {
-            Layout.fillWidth: true
-            spacing: 16
-
-            Item {
-                implicitWidth: 300
-                implicitHeight: 170
-
-                StyledImage {
-                    id: wallpaperPreview
-                    anchors.fill: parent
-                    fillMode: Image.PreserveAspectCrop
-                    source: Config.options.background.wallpaperPath
-                    cache: false
-                    layer.enabled: true
-                    layer.effect: OpacityMask {
-                        maskSource: Rectangle {
-                            width: wallpaperPreview.width
-                            height: wallpaperPreview.height
-                            radius: Appearance.rounding.normal
-                        }
-                    }
-                }
+            anchors.fill: parent
+            anchors.leftMargin: 10
+            anchors.rightMargin: 7
+            spacing: 10
+            MaterialSymbol { iconSize: 19; text: link.symbol; color: link.hovered ? Impulse.accent : Impulse.muted }
+            ImpulseText { Layout.fillWidth: true; text: link.label; weight: 580 }
+            MaterialSymbol {
+                iconSize: 17
+                text: "chevron_right"
+                color: Impulse.muted
+                transform: Translate { x: link.hovered ? 2 : 0; Behavior on x { ImpulseMove { time: 175 } } }
             }
-
+        }
+    }
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 22
+        Backdrop { Layout.preferredWidth: 5; Layout.minimumWidth: 295; Layout.fillHeight: true }
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.preferredWidth: 4
+            Layout.minimumWidth: 282
+            spacing: 4
+            ThemeChoices {}
+            Rectangle { Layout.fillWidth: true; Layout.topMargin: 7; Layout.bottomMargin: 7; implicitHeight: 1; color: Impulse.line }
+            Destination { destination: "style"; label: Translation.tr("Theme & color"); symbol: "palette" }
+            Destination { destination: "wallpaper"; label: Translation.tr("Wallpaper"); symbol: "wallpaper" }
+            Destination { destination: "sidebars"; label: Translation.tr("Sidebars"); symbol: "view_sidebar" }
+        }
+    }
+    ContentSection {
+        icon: "dashboard"
+        title: Translation.tr("Desktop layout")
+        GridLayout {
+            Layout.fillWidth: true
+            columns: width < 710 ? 1 : 2
+            columnSpacing: 20
+            rowSpacing: 13
             ColumnLayout {
                 Layout.fillWidth: true
-                Layout.fillHeight: true
+                Layout.preferredWidth: 1
                 spacing: 8
-
-                RippleButtonWithIcon {
-                    Layout.fillWidth: true
-                    implicitHeight: 48
-                    buttonRadius: Appearance.rounding.normal
-                    materialIcon: "wallpaper"
-                    onClicked: Quickshell.execDetached(`${Directories.wallpaperSwitchScriptPath}`)
-
-                    StyledToolTip {
-                        text: Translation.tr("Pick wallpaper image on your system")
-                    }
-
-                    mainContentComponent: Component {
-                        RowLayout {
-                            spacing: 10
-                            StyledText {
-                                font.pixelSize: Appearance.font.pixelSize.small
-                                text: Translation.tr("Choose file")
-                                color: Appearance.colors.colOnSecondaryContainer
-                            }
-                            RowLayout {
-                                spacing: 3
-                                KeyboardKey {
-                                    key: "Ctrl"
-                                }
-                                KeyboardKey {
-                                    key: Config.options.cheatsheet.superKey ?? "󰖳"
-                                }
-                                StyledText {
-                                    Layout.alignment: Qt.AlignVCenter
-                                    text: "+"
-                                }
-                                KeyboardKey {
-                                    key: "T"
-                                }
-                            }
-                        }
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    spacing: 8
-                    uniformCellSizes: true
-
-                    ThemeModeButton {
-                        Layout.fillHeight: true
-                        mode: "light"
-                    }
-                    ThemeModeButton {
-                        Layout.fillHeight: true
-                        mode: "dark"
-                    }
-                    ThemeModeButton {
-                        Layout.fillHeight: true
-                        mode: "auto"
-                    }
-                }
-            }
-        }
-    }
-
-    ContentSection {
-        icon: "toast"
-        title: Translation.tr("Bar")
-        description: Translation.tr("Where the bar sits, and what shape it takes")
-
-        ConfigRow {
-            ContentSubsection {
-                title: Translation.tr("Position")
-
+                ImpulseText { text: Translation.tr("Position"); color: Impulse.muted; font.pixelSize: 13 }
                 ConfigSelectionArray {
                     currentValue: (Config.options.bar.bottom ? 1 : 0) | (Config.options.bar.vertical ? 2 : 0)
-                    onSelected: newValue => {
-                        Config.options.bar.bottom = (newValue & 1) !== 0;
-                        Config.options.bar.vertical = (newValue & 2) !== 0;
+                    onSelected: value => {
+                        Config.options.bar.bottom = (value & 1) !== 0
+                        Config.options.bar.vertical = (value & 2) !== 0
                     }
                     options: [
-                        {
-                            displayName: Translation.tr("Top"),
-                            icon: "arrow_upward",
-                            value: 0 // bottom: false, vertical: false
-                        },
-                        {
-                            displayName: Translation.tr("Left"),
-                            icon: "arrow_back",
-                            value: 2 // bottom: false, vertical: true
-                        },
-                        {
-                            displayName: Translation.tr("Bottom"),
-                            icon: "arrow_downward",
-                            value: 1 // bottom: true, vertical: false
-                        },
-                        {
-                            displayName: Translation.tr("Right"),
-                            icon: "arrow_forward",
-                            value: 3 // bottom: true, vertical: true
-                        }
+                        {displayName: Translation.tr("Top"), icon: "arrow_upward", value: 0},
+                        {displayName: Translation.tr("Left"), icon: "arrow_back", value: 2},
+                        {displayName: Translation.tr("Bottom"), icon: "arrow_downward", value: 1},
+                        {displayName: Translation.tr("Right"), icon: "arrow_forward", value: 3}
                     ]
                 }
             }
-            ContentSubsection {
-                title: Translation.tr("Style")
-
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                spacing: 8
+                ImpulseText { text: Config.options.bar.vertical ? Translation.tr("Corner style") : Translation.tr("Horizontal bar"); color: Impulse.muted; font.pixelSize: 13 }
                 ConfigSelectionArray {
+                    visible: Config.options.bar.vertical
                     currentValue: Config.options.bar.cornerStyle
-                    onSelected: newValue => {
-                        Config.options.bar.cornerStyle = newValue;
-                    }
+                    onSelected: value => Config.options.bar.cornerStyle = value
                     options: [
-                        {
-                            displayName: Translation.tr("Hug"),
-                            icon: "line_curve",
-                            value: 0
-                        },
-                        {
-                            displayName: Translation.tr("Float"),
-                            icon: "page_header",
-                            value: 1
-                        },
-                        {
-                            displayName: Translation.tr("Rect"),
-                            icon: "toolbar",
-                            value: 2
-                        }
+                        {displayName: Translation.tr("Hug"), value: 0},
+                        {displayName: Translation.tr("Float"), value: 1},
+                        {displayName: Translation.tr("Rect"), value: 2}
+                    ]
+                }
+                ConfigSelectionArray {
+                    visible: !Config.options.bar.vertical
+                    currentValue: Config.options.bar.layout
+                    onSelected: value => Config.options.bar.layout = value
+                    options: [
+                        {displayName: Translation.tr("Floating islands"), value: "floating"},
+                        {displayName: Translation.tr("Continuous"), value: "unified"},
+                        {displayName: Translation.tr("Classic"), value: "classic"}
                     ]
                 }
             }
         }
+        Destination { destination: "bar"; label: Translation.tr("Bar"); symbol: "tune" }
     }
-
     ContentSection {
         icon: "speed"
         title: Translation.tr("Performance")
-
         ConfigSwitch {
             buttonIcon: "speed"
             text: Translation.tr("Performance mode")
-            // Same layout and colours, cheaper effects — for GPUs that struggle
-            // with full-strength blur.
             enabled: !PerformanceMode.busy
             checked: PerformanceMode.enabled
-            onCheckedChanged: PerformanceMode.setEnabled(checked)
+            onCheckedChanged: if (checked !== PerformanceMode.enabled) PerformanceMode.setEnabled(checked)
+            StyledToolTip { text: Translation.tr("Keeps the layout, shapes and colors, but uses cheaper blur, drops window shadows and shortens animations.") }
         }
-
-        StyledText {
-            Layout.fillWidth: true
-            Layout.leftMargin: 4
-            wrapMode: Text.Wrap
-            font.pixelSize: Appearance.font.pixelSize.smaller
-            color: Appearance.colors.colSubtext
-            text: Translation.tr("Keeps the layout, shapes and colors, but uses cheaper blur, drops window shadows and shortens animations.")
-        }
-
         ConfigSwitch {
-            Layout.topMargin: 8
             buttonIcon: "gamepad"
             text: Translation.tr("Game mode")
             checked: GameMode.active
-            onCheckedChanged: {
-                // Only the manual half is settable. While a game is running the
-                // service stays on regardless, so writing `active` back would be
-                // a switch that flips itself the moment you let go.
-                if (checked !== GameMode.active)
-                    GameMode.requestManual(checked);
-            }
-        }
-
-        StyledText {
-            Layout.fillWidth: true
-            Layout.leftMargin: 4
-            wrapMode: Text.Wrap
-            font.pixelSize: Appearance.font.pixelSize.smaller
-            color: Appearance.colors.colSubtext
-            text: GameMode.gameRunning ? Translation.tr("On automatically — a game is running. Strips animations, blur, shadows and rounding, and switches performance mode on for as long as the game lasts.") : Translation.tr("Strips animations, blur, shadows and rounding, and switches performance mode on with it. Turns on by itself when a game starts, and puts everything back when it exits.")
+            enabled: !GameMode.gameRunning
+            onCheckedChanged: if (checked !== GameMode.active) GameMode.requestManual(checked)
         }
     }
-
-    ContentSection {
-        icon: "help"
-        title: Translation.tr("Getting around")
-        card: false
-
-        Flow {
-            Layout.fillWidth: true
-            spacing: 8
-
-            RippleButtonWithIcon {
-                materialIcon: "keyboard_alt"
-                mainText: Translation.tr("Keybinds")
-                onClicked: Quickshell.execDetached(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "cheatsheet", "toggle"])
-            }
-            RippleButtonWithIcon {
-                materialIcon: "auto_stories"
-                mainText: Translation.tr("Documentation")
-                onClicked: Qt.openUrlExternally("https://github.com/flashback7766/Flash-Impulse#readme")
-            }
-            RippleButtonWithIcon {
-                materialIcon: "adjust"
-                materialIconFill: false
-                mainText: Translation.tr("Report an issue")
-                onClicked: Qt.openUrlExternally("https://github.com/flashback7766/Flash-Impulse/issues")
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 8
+        Repeater {
+            model: [
+                {text: Translation.tr("Keybinds"), icon: "keyboard", url: ""},
+                {text: Translation.tr("Documentation"), icon: "auto_stories", url: "https://github.com/flashback7766/Flash-Impulse#readme"},
+                {text: Translation.tr("Report an issue"), icon: "north_east", url: "https://github.com/flashback7766/Flash-Impulse/issues"}
+            ]
+            delegate: ImpulseButton {
+                id: help
+                required property var modelData
+                implicitHeight: 36
+                implicitWidth: contents.implicitWidth + 20
+                Accessible.name: modelData.text
+                onClicked: modelData.url ? Qt.openUrlExternally(modelData.url)
+                    : Quickshell.execDetached(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "cheatsheet", "toggle"])
+                RowLayout {
+                    id: contents
+                    anchors.centerIn: parent
+                    MaterialSymbol { iconSize: 17; text: help.modelData.icon; color: Impulse.muted }
+                    ImpulseText { text: help.modelData.text; color: Impulse.muted; font.pixelSize: 13 }
+                }
             }
         }
-
+        Item { Layout.fillWidth: true }
     }
 }

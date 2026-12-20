@@ -60,6 +60,12 @@ RowLayout {
         enabled: root.enabled
         opacity: root.enabled ? 1 : 0.4
         configuration: StyledSlider.Configuration.XS
+        readonly property bool settingsWindow: Window.window?.objectName === "flashImpulseSettings"
+        highlightColor: settingsWindow ? Impulse.accent : Appearance.colors.colPrimary
+        handleColor: highlightColor
+        trackColor: settingsWindow ? Impulse.field : Appearance.colors.colSecondaryContainer
+        trackWidth: settingsWindow ? 5 : configuration
+        handleHeight: settingsWindow ? (pressed ? 23 : 18) : Math.max(33, trackWidth + 9)
         usePercentTooltip: root.usePercentTooltip
         value: root.value
         from: root.from

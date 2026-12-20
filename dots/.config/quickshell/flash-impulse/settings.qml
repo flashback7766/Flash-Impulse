@@ -14,34 +14,21 @@ import Quickshell
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
-import qs.modules.common.functions as CF
+import qs.modules.settings
 
-/**
- * Settings.
- *
- * Material 3 navigation-drawer layout: one destination per topic, grouped into
- * categories, with a search field that flattens the whole tree into a single
- * result list. The old build had eight pages, three of which were grab-bags —
- * "Interface" alone held the lock screen, notifications, overlays, sidebars and
- * the overview — so finding anything meant scrolling a page you had to already
- * know the contents of. Splitting by topic makes the drawer the index.
- */
 ApplicationWindow {
     id: root
-    property real contentPadding: 8
-    property string search: ""
-    readonly property bool searching: root.search.trim().length > 0
-
-    // Every destination. `keywords` exists so a search for a word that appears
-    // only inside the page (not in its title) still finds it.
+    objectName: "flashImpulseSettings"
+    // Only the selected page is created. Keep the searchable metadata
+    // independent of its services and controls.
     readonly property var pages: [
         {
             id: "home",
             name: Translation.tr("Home"),
             icon: "home",
             category: "",
-            description: Translation.tr("The handful of settings worth changing on day one"),
-            keywords: "quick start overview dashboard",
+            description: Translation.tr("Wallpaper, layout and performance"),
+            keywords: "quick start overview dashboard game mode performance режим игры производительность",
             component: "modules/settings/pages/Home.qml"
         },
 
@@ -60,7 +47,7 @@ ApplicationWindow {
             icon: "wallpaper",
             category: Translation.tr("Appearance"),
             description: Translation.tr("The image behind everything, and how it reacts to the workspace"),
-            keywords: "background image parallax selector picker",
+            keywords: "background image parallax selector picker фон обои заставка",
             component: "modules/settings/pages/Wallpaper.qml"
         },
         {
@@ -404,471 +391,178 @@ ApplicationWindow {
         }
     ]
 
-    // Search matches title, description, category and keywords, so "shazam"
-    // reaches Music recognition and "nsfw" reaches Privacy.
-    readonly property var visiblePages: {
-        if (!root.searching)
-            return root.pages;
-        const q = root.search.trim().toLowerCase();
-        return root.pages.filter(p => `${p.name} ${p.description} ${p.category} ${p.keywords}`.toLowerCase().includes(q));
-    }
-
     property string currentPageId: "home"
-    readonly property var currentPage: root.pages.find(p => p.id === root.currentPageId) ?? root.pages[0]
+    readonly property var currentPage: pages.find(p => p.id === currentPageId) ?? pages[0]
+    property var history: ["home"]
+    property int cursor: 0
+    readonly property bool compact: width < 976
+    property bool drawer: false
+    readonly property int rail: 256
+    readonly property int gutter: pane.width < 740 ? 22 : 32
 
-    function goToPage(id: string): void {
-        if (id === root.currentPageId)
-            return;
-        root.currentPageId = id;
+    function goToPage(id) {
+        if (!pages.some(p => p.id === id)) return
+        if (id !== currentPageId) {
+            history = history.slice(0, cursor + 1).concat(id).slice(-80)
+            cursor = history.length - 1
+            currentPageId = id
+        }
+        drawer = false
+        pane.forceActiveFocus()
     }
-
-    function stepPage(delta: int): void {
-        // Step through what the list is showing: with a search filter active,
-        // cycling every page in declaration order jumped to places the
-        // filtered list was not displaying.
-        const list = root.visiblePages;
-        const i = list.findIndex(p => p.id === root.currentPageId);
-        const next = (i + delta + list.length) % list.length;
-        root.goToPage(list[next].id);
+    function stepPage(delta) {
+        const list = nav.results
+        if (!list.length) return
+        const index = list.findIndex(p => p.id === currentPageId)
+        goToPage(list[index < 0 ? (delta > 0 ? 0 : list.length - 1) : (index + delta + list.length) % list.length].id)
+    }
+    function jump(delta) {
+        if (cursor + delta < 0 || cursor + delta >= history.length) return
+        cursor += delta
+        nav.clearFilter()
+        currentPageId = history[cursor]
+        drawer = false
+        pane.forceActiveFocus()
+    }
+    function searchSettings() {
+        if (compact) drawer = true
+        Qt.callLater(() => nav.focusSearch())
     }
 
     visible: true
-    onClosing: Qt.quit()
     title: "Flash-Impulse Settings"
-
-    Component.onCompleted: {
-        MaterialThemeLoader.reapplyTheme();
-        // Keep Config's own debounce. Setting it to 0 here made every slider
-        // tick serialize and write config.json to disk — and the shell process
-        // reloads the file per change, restarting hypridle for every distinct
-        // value while a drag is still in progress.
-    }
-
-    minimumWidth: 750
+    minimumWidth: 700
     minimumHeight: 500
-    width: 1180
-    height: 780
-    color: Appearance.m3colors.m3background
+    width: 1160
+    height: 806
+    color: Impulse.base
+    onClosing: Qt.quit()
+    onCompactChanged: drawer = false
+    Component.onCompleted: MaterialThemeLoader.reapplyTheme()
 
-    // Below this the labels have to go or the content pane gets squeezed into
-    // a column too narrow for a two-up ConfigRow.
-    readonly property bool navCollapsed: root.width < 1000
+    Shortcut { sequences: ["Ctrl+F", "Ctrl+K"]; onActivated: root.searchSettings() }
+    Shortcut { sequences: ["Ctrl+Tab", "Ctrl+PgDown"]; onActivated: root.stepPage(1) }
+    Shortcut { sequences: ["Ctrl+Shift+Tab", "Ctrl+PgUp"]; onActivated: root.stepPage(-1) }
+    Shortcut { sequence: "Alt+Left"; onActivated: root.jump(-1) }
+    Shortcut { sequence: "Alt+Right"; onActivated: root.jump(1) }
+    Shortcut { sequence: "Escape"; enabled: root.drawer; onActivated: root.drawer = false }
 
-    Shortcut {
-        sequences: ["Ctrl+F"]
-        onActivated: {
-            searchField.forceActiveFocus();
-            // Select what's there, so a second Ctrl+F starts a new search
-            // instead of appending to the last one — which is what every other
-            // search field does, and what makes the shortcut usable twice.
-            searchField.selectAll();
+    component Tool: ImpulseButton {
+        id: tool
+        required property string symbol
+        required property string hint
+        Accessible.name: hint
+        implicitWidth: 32
+        implicitHeight: 32
+        MaterialSymbol {
+            anchors.centerIn: parent
+            text: tool.symbol
+            iconSize: 19
+            color: tool.hovered ? Impulse.ink : Impulse.muted
         }
-    }
-    Shortcut {
-        sequences: ["Ctrl+Tab", "Ctrl+PgDown"]
-        onActivated: root.stepPage(1)
-    }
-    Shortcut {
-        sequences: ["Ctrl+Shift+Tab", "Ctrl+PgUp"]
-        onActivated: root.stepPage(-1)
+        StyledToolTip { text: tool.hint }
     }
 
-    ColumnLayout {
-        anchors {
-            fill: parent
-            margins: root.contentPadding
-        }
-        spacing: root.contentPadding
+    FocusScope {
+        id: pane
+        anchors.fill: parent
+        anchors.leftMargin: root.compact ? 0 : root.rail
+        focus: true
 
-        Item { // Titlebar
-            visible: Config.options?.windows.showTitlebar
-            Layout.fillWidth: true
-            Layout.fillHeight: false
-            implicitHeight: Math.max(titleText.implicitHeight, windowControlsRow.implicitHeight)
-
-            StyledText {
-                id: titleText
-                anchors {
-                    left: Config.options.windows.centerTitle ? undefined : parent.left
-                    horizontalCenter: Config.options.windows.centerTitle ? parent.horizontalCenter : undefined
-                    verticalCenter: parent.verticalCenter
-                    leftMargin: 12
+        ColumnLayout {
+            anchors.fill: parent
+            spacing: 0
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.leftMargin: root.gutter - 6
+                Layout.rightMargin: root.gutter - 6
+                Layout.preferredHeight: 60
+                spacing: 3
+                Tool {
+                    symbol: "menu"
+                    hint: Translation.tr("Settings")
+                    visible: root.compact
+                    onClicked: root.drawer = true
                 }
-                color: Appearance.colors.colOnLayer0
-                text: Translation.tr("Settings")
-                font {
-                    family: Appearance.font.family.title
-                    pixelSize: Appearance.font.pixelSize.title
-                    variableAxes: Appearance.font.variableAxes.title
+                Tool { symbol: "arrow_back"; hint: Translation.tr("Back"); enabled: root.cursor > 0; onClicked: root.jump(-1) }
+                Tool { symbol: "arrow_forward"; hint: Translation.tr("Forward"); enabled: root.cursor + 1 < root.history.length; onClicked: root.jump(1) }
+                Item { visible: Config.options.windows.centerTitle; Layout.fillWidth: true }
+                ImpulseText {
+                    Layout.leftMargin: 10
+                    text: root.currentPage.category || Translation.tr("Settings")
+                    font.pixelSize: 13
+                    color: Impulse.muted
                 }
-            }
-            RowLayout { // Window controls row
-                id: windowControlsRow
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.right: parent.right
-
-                RippleButton {
-                    buttonRadius: Appearance.rounding.full
-                    implicitWidth: 35
-                    implicitHeight: 35
+                MaterialSymbol { text: "chevron_right"; iconSize: 16; color: Impulse.muted }
+                ImpulseText { text: root.currentPage.name; weight: 620; font.pixelSize: 13 }
+                Item { Layout.fillWidth: true }
+                Tool { visible: root.compact; symbol: "search"; hint: Translation.tr("Search settings"); onClicked: root.searchSettings() }
+                Tool {
+                    visible: Config.options.windows.showTitlebar
+                    symbol: "close"
+                    hint: Translation.tr("Close")
                     onClicked: root.close()
-                    contentItem: MaterialSymbol {
-                        anchors.centerIn: parent
-                        horizontalAlignment: Text.AlignHCenter
-                        text: "close"
-                        iconSize: 20
-                    }
                 }
             }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            spacing: root.contentPadding
-
-            Item { // Navigation drawer
-                Layout.fillHeight: true
-                implicitWidth: root.navCollapsed ? 68 : 272
-
-                Behavior on implicitWidth {
-                    animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
+            Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Impulse.line }
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.leftMargin: root.gutter
+                Layout.rightMargin: root.gutter
+                Layout.topMargin: 22
+                spacing: 4
+                ImpulseText {
+                    Layout.fillWidth: true
+                    text: root.currentPageId === "home" ? Translation.tr("Your desktop") : root.currentPage.name
+                    weight: 695
+                    font.pixelSize: 29
+                    font.letterSpacing: -0.7
                 }
-
-                ColumnLayout {
-                    anchors.fill: parent
-                    spacing: 8
-
-                    // Search. Hidden in the rail: a text field 68px wide is a
-                    // worse affordance than no text field at all.
-                    Item {
-                        Layout.fillWidth: true
-                        implicitHeight: root.navCollapsed ? 48 : searchField.implicitHeight
-                        clip: true
-
-                        MaterialTextField {
-                            id: searchField
-                            anchors.fill: parent
-                            visible: !root.navCollapsed
-                            // A full pill with room for a leading glyph — this
-                            // is a search bar, and it should not look like the
-                            // value fields on the pages beside it.
-                            fieldRadius: Appearance.rounding.full
-                            leftPadding: 44
-                            rightPadding: root.searching ? 40 : 14
-                            placeholderText: Translation.tr("Search settings")
-                            text: root.search
-                            onTextChanged: root.search = text
-                            Keys.onEscapePressed: {
-                                searchField.text = "";
-                                searchField.focus = false;
-                            }
-                            // Enter on a filtered list is unambiguous when only
-                            // one thing survived the filter.
-                            Keys.onReturnPressed: {
-                                if (root.visiblePages.length > 0) {
-                                    root.goToPage(root.visiblePages[0].id);
-                                    root.search = "";
-                                    searchField.text = "";
-                                }
-                            }
-                        }
-
-                        MaterialSymbol {
-                            anchors {
-                                left: parent.left
-                                leftMargin: 15
-                                verticalCenter: parent.verticalCenter
-                            }
-                            visible: !root.navCollapsed
-                            text: "search"
-                            iconSize: 20
-                            color: Appearance.colors.colSubtext
-                        }
-
-                        RippleButton {
-                            anchors {
-                                right: parent.right
-                                rightMargin: 6
-                                verticalCenter: parent.verticalCenter
-                            }
-                            visible: !root.navCollapsed && root.searching
-                            implicitWidth: 28
-                            implicitHeight: 28
-                            buttonRadius: Appearance.rounding.full
-                            onClicked: {
-                                searchField.text = "";
-                                searchField.forceActiveFocus();
-                            }
-                            contentItem: MaterialSymbol {
-                                anchors.centerIn: parent
-                                text: "close"
-                                iconSize: 16
-                                color: Appearance.colors.colSubtext
-                            }
-                        }
-
-                        RippleButton {
-                            anchors.centerIn: parent
-                            visible: root.navCollapsed
-                            implicitWidth: 48
-                            implicitHeight: 48
-                            buttonRadius: Appearance.rounding.full
-                            colBackground: Appearance.colors.colSurfaceContainerHigh
-                            // Widening the window is the only way to reach the
-                            // field, so say so rather than doing nothing.
-                            onClicked: root.width = 1180
-                            contentItem: MaterialSymbol {
-                                anchors.centerIn: parent
-                                text: "search"
-                                iconSize: 22
-                                color: Appearance.colors.colOnLayer1
-                            }
-                            StyledToolTip {
-                                text: Translation.tr("Widen the window to search")
-                            }
-                        }
-                    }
-
-                    StyledFlickable {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        clip: true
-                        // Slack at the end so the last destination can scroll
-                        // clear of the pinned button below it.
-                        contentHeight: navColumn.implicitHeight + 12
-
-                        ColumnLayout {
-                            id: navColumn
-                            width: parent.width
-                            spacing: 2
-
-                            Repeater {
-                                model: root.visiblePages
-
-                                delegate: ColumnLayout {
-                                    id: navEntry
-                                    required property int index
-                                    required property var modelData
-
-                                    // A category header, drawn once above the
-                                    // first destination that belongs to it.
-                                    // Suppressed while searching: results are a
-                                    // flat relevance list, not a tree.
-                                    readonly property bool startsCategory: !root.searching && modelData.category.length > 0 && (index === 0 || root.visiblePages[index - 1].category !== modelData.category)
-
-                                    Layout.fillWidth: true
-                                    spacing: 2
-
-                                    StyledText {
-                                        Layout.fillWidth: true
-                                        Layout.topMargin: 14
-                                        Layout.bottomMargin: 2
-                                        Layout.leftMargin: 20
-                                        visible: navEntry.startsCategory && !root.navCollapsed
-                                        text: navEntry.modelData.category
-                                        font.pixelSize: Appearance.font.pixelSize.smaller
-                                        font.weight: Font.DemiBold
-                                        color: Appearance.colors.colSubtext
-                                    }
-
-                                    // In the rail the header has no room, so a
-                                    // divider carries the same grouping.
-                                    Rectangle {
-                                        Layout.fillWidth: true
-                                        Layout.topMargin: 8
-                                        Layout.bottomMargin: 8
-                                        Layout.leftMargin: 16
-                                        Layout.rightMargin: 16
-                                        visible: navEntry.startsCategory && root.navCollapsed
-                                        implicitHeight: 1
-                                        color: Appearance.colors.colOutlineVariant
-                                    }
-
-                                    SettingsNavItem {
-                                        itemIcon: navEntry.modelData.icon
-                                        itemLabel: navEntry.modelData.name
-                                        collapsed: root.navCollapsed
-                                        toggled: root.currentPageId === navEntry.modelData.id
-                                        onClicked: root.goToPage(navEntry.modelData.id)
-                                    }
-                                }
-                            }
-
-                            StyledText {
-                                Layout.fillWidth: true
-                                Layout.topMargin: 20
-                                visible: root.visiblePages.length === 0
-                                horizontalAlignment: Text.AlignHCenter
-                                wrapMode: Text.Wrap
-                                text: Translation.tr("Nothing matches “%1”").arg(root.search.trim())
-                                color: Appearance.colors.colSubtext
-                                font.pixelSize: Appearance.font.pixelSize.smaller
-                            }
-                        }
-                    }
-
-                    // Escape hatch for everything this app does not expose.
-                    RippleButtonWithIcon {
-                        id: configFileButton
-                        property bool justCopied: false
-
-                        Layout.fillWidth: true
-                        Layout.topMargin: 8
-                        Layout.bottomMargin: 4
-                        implicitHeight: 48
-                        buttonRadius: Appearance.rounding.full
-                        materialIcon: justCopied ? "check" : "edit_document"
-                        mainText: root.navCollapsed ? "" : (justCopied ? Translation.tr("Path copied") : Translation.tr("Config file"))
-                        colBackground: Appearance.colors.colSecondaryContainer
-                        colBackgroundHover: Appearance.colors.colSecondaryContainerHover
-                        colRipple: Appearance.colors.colSecondaryContainerActive
-
-                        onClicked: Qt.openUrlExternally(`${Directories.config}/flash-impulse/config.json`)
-                        altAction: () => {
-                            Quickshell.clipboardText = CF.FileUtils.trimFileProtocol(`${Directories.config}/flash-impulse/config.json`);
-                            configFileButton.justCopied = true;
-                            revertTextTimer.restart();
-                        }
-
-                        Timer {
-                            id: revertTextTimer
-                            interval: 1500
-                            onTriggered: configFileButton.justCopied = false
-                        }
-
-                        StyledToolTip {
-                            text: Translation.tr("Open the shell config file\nRight-click to copy its path")
-                        }
-                    }
+                ImpulseText {
+                    Layout.fillWidth: true
+                    visible: root.currentPageId !== "home"
+                    text: root.currentPage.description
+                    wrapMode: Text.Wrap
+                    color: Impulse.muted
                 }
             }
-
-            Rectangle { // Content pane
+            Loader {
+                id: pageLoader
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                color: Appearance.m3colors.m3surfaceContainerLow
-                radius: Appearance.rounding.windowRounding - root.contentPadding
-                clip: true
-
-                ColumnLayout {
-                    anchors.fill: parent
-                    spacing: 0
-
-                    // Page header. Stays put while the page scrolls, so you can
-                    // always see which of thirty destinations you are on.
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        Layout.leftMargin: 28
-                        Layout.rightMargin: 28
-                        Layout.topMargin: 22
-                        Layout.bottomMargin: 14
-                        spacing: 2
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 12
-
-                            MaterialSymbol {
-                                text: root.currentPage.icon
-                                rotation: root.currentPage.iconRotation ?? 0
-                                iconSize: 30
-                                fill: 1
-                                color: Appearance.colors.colPrimary
-                            }
-                            StyledText {
-                                Layout.fillWidth: true
-                                text: root.currentPage.name
-                                color: Appearance.colors.colOnLayer1
-                                font {
-                                    family: Appearance.font.family.title
-                                    pixelSize: Appearance.font.pixelSize.title
-                                    variableAxes: Appearance.font.variableAxes.title
-                                }
-                            }
-                        }
-                        StyledText {
-                            Layout.fillWidth: true
-                            Layout.leftMargin: 42
-                            text: root.currentPage.description
-                            wrapMode: Text.Wrap
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            color: Appearance.colors.colSubtext
-                        }
-                    }
-
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.leftMargin: 20
-                        Layout.rightMargin: 20
-                        implicitHeight: 1
-                        color: Appearance.colors.colOutlineVariant
-                    }
-
-                    Loader {
-                        id: pageLoader
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        opacity: 1.0
-                        active: Config.ready
-
-                        Component.onCompleted: source = root.currentPage.component
-
-                        Connections {
-                            target: root
-                            function onCurrentPageIdChanged(): void {
-                                switchAnim.complete();
-                                switchAnim.start();
-                            }
-                        }
-
-                        SequentialAnimation {
-                            id: switchAnim
-
-                            NumberAnimation {
-                                target: pageLoader
-                                properties: "opacity"
-                                from: 1
-                                to: 0
-                                duration: 100
-                                easing.type: Appearance.animation.elementMoveExit.type
-                                easing.bezierCurve: Appearance.animationCurves.emphasizedFirstHalf
-                            }
-                            ParallelAnimation {
-                                PropertyAction {
-                                    target: pageLoader
-                                    property: "source"
-                                    value: root.currentPage.component
-                                }
-                                PropertyAction {
-                                    target: pageLoader
-                                    property: "Layout.topMargin"
-                                    value: 16
-                                }
-                            }
-                            ParallelAnimation {
-                                NumberAnimation {
-                                    target: pageLoader
-                                    properties: "opacity"
-                                    from: 0
-                                    to: 1
-                                    duration: 200
-                                    easing.type: Appearance.animation.elementMoveEnter.type
-                                    easing.bezierCurve: Appearance.animationCurves.emphasizedLastHalf
-                                }
-                                NumberAnimation {
-                                    target: pageLoader
-                                    properties: "Layout.topMargin"
-                                    to: 0
-                                    duration: 200
-                                    easing.type: Appearance.animation.elementMoveEnter.type
-                                    easing.bezierCurve: Appearance.animationCurves.emphasizedLastHalf
-                                }
-                            }
-                        }
-                    }
+                active: Config.ready
+                source: root.currentPage.component
+                onLoaded: {
+                    if (item.navigate) item.navigate.connect(root.goToPage)
+                    if (Impulse.motion) arrive.restart()
+                }
+                transform: Translate { id: offset }
+                ParallelAnimation {
+                    id: arrive
+                    ImpulseMove { target: offset; property: "y"; from: 10; to: 0; time: 280 }
+                    ImpulseMove { target: pageLoader; property: "opacity"; from: 0.35; to: 1; time: 230 }
                 }
             }
         }
+    }
+    Rectangle {
+        anchors.fill: parent
+        color: "#86000000"
+        opacity: root.compact && root.drawer ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity { ImpulseMove { time: 160 } }
+        MouseArea { anchors.fill: parent; onClicked: root.drawer = false }
+    }
+    SettingsNavigation {
+        id: nav
+        width: root.rail
+        height: parent.height
+        x: root.compact && !root.drawer ? -width : 0
+        enabled: !root.compact || root.drawer
+        Behavior on x { enabled: root.compact; ImpulseMove { time: 255 } }
+        pages: root.pages
+        currentId: root.currentPageId
+        onNavigate: destination => root.goToPage(destination)
+        onDismiss: root.drawer = false
     }
 }

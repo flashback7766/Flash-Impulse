@@ -14,11 +14,12 @@ import qs.modules.common.widgets
  */
 StyledFlickable {
     id: root
-    property real baseWidth: 600
-    property real maxWidth: 880
-    property real horizontalPadding: 28
+    readonly property bool settingsWindow: Window.window?.objectName === "flashImpulseSettings"
+    property real baseWidth: settingsWindow ? 0 : 600
+    property real maxWidth: settingsWindow ? 1060 : 880
+    property real horizontalPadding: settingsWindow ? (width < 740 ? 22 : 32) : 28
     property bool forceWidth: false
-    property real bottomContentPadding: 100
+    property real bottomContentPadding: settingsWindow ? 56 : 100
 
     default property alias contentData: contentColumn.data
 
@@ -35,6 +36,6 @@ StyledFlickable {
             leftMargin: root.horizontalPadding
             topMargin: 20
         }
-        spacing: 26
+        spacing: root.settingsWindow ? 22 : 26
     }
 }

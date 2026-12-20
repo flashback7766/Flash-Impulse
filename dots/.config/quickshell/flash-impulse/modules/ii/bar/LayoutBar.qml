@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import QtQuick.Shapes
 import qs
 import qs.modules.common
 import qs.modules.common.widgets
@@ -87,18 +86,9 @@ Rectangle {
                 GlobalStates.layoutPickerOpen = !GlobalStates.layoutPickerOpen
                 GlobalStates.sidebarRightOpen = true
             }
-            // Small-size mark, drawn directly at the bar's pixel grid.
-            Shape {
+            ImpulseMark {
                 anchors.centerIn: parent
-                width: 22
-                height: 22
-                preferredRendererType: Shape.CurveRenderer
-                ShapePath {
-                    strokeWidth: -1
-                    fillColor: launcher.hovered ? Impulse.ink : Impulse.accent
-                    Behavior on fillColor { ColorAnimation { duration: Impulse.ms(140) } }
-                    PathSvg { path: "M6 1 H22 L19 5 H10 L8 9 H17 L4 22 L7 13 H1 Z" }
-                }
+                ink: launcher.hovered ? Impulse.ink : Impulse.accent
             }
             StyledToolTip { text: Translation.tr("Desktop layout") }
         }

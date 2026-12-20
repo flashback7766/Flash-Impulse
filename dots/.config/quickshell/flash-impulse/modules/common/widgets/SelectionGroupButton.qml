@@ -10,16 +10,19 @@ import qs.modules.common.widgets
 
 GroupButton {
     id: root
-    horizontalPadding: 12
+    readonly property bool settingsWindow: Window.window?.objectName === "flashImpulseSettings"
+    horizontalPadding: settingsWindow ? 10 : 12
     verticalPadding: 8
     bounce: false
     property string buttonIcon
     property bool leftmost: false
     property bool rightmost: false
-    leftRadius: (toggled || leftmost) ? (height / 2) : Appearance.rounding.unsharpenmore
-    rightRadius: (toggled || rightmost) ? (height / 2) : Appearance.rounding.unsharpenmore
-    colBackground: Appearance.colors.colSecondaryContainer
-    colBackgroundHover: Appearance.colors.colSecondaryContainerHover
+    leftRadius: settingsWindow ? 6 : (toggled || leftmost) ? (height / 2) : Appearance.rounding.unsharpenmore
+    rightRadius: settingsWindow ? 6 : (toggled || rightmost) ? (height / 2) : Appearance.rounding.unsharpenmore
+    colBackgroundToggled: settingsWindow ? Impulse.warmTint : Appearance.colors.colPrimary
+    colBackgroundToggledHover: settingsWindow ? Qt.alpha(Impulse.accent, 0.2) : Appearance.colors.colPrimaryHover
+    colBackground: settingsWindow ? Impulse.surface : Appearance.colors.colSecondaryContainer
+    colBackgroundHover: settingsWindow ? Impulse.field : Appearance.colors.colSecondaryContainerHover
     colBackgroundActive: Appearance.colors.colSecondaryContainerActive
 
     contentItem: RowLayout {
@@ -35,8 +38,8 @@ GroupButton {
                     id: materialSymbol
                     anchors.centerIn: parent
                     text: root.buttonIcon
-                    iconSize: Appearance.font.pixelSize.larger
-                    color: root.toggled ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer
+                    iconSize: root.settingsWindow ? 16 : Appearance.font.pixelSize.larger
+                    color: root.settingsWindow ? (root.toggled ? Impulse.accent : Impulse.ink) : root.toggled ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer
                 }
             }
         }
@@ -53,8 +56,9 @@ GroupButton {
 
             StyledText {
                 id: textItem
+                font.pixelSize: root.settingsWindow ? 13 : Appearance.font.pixelSize.small
                 anchors.centerIn: parent
-                color: root.toggled ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer
+                color: root.settingsWindow ? (root.toggled ? Impulse.accent : Impulse.ink) : root.toggled ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer
                 text: root.buttonText
             }
         }

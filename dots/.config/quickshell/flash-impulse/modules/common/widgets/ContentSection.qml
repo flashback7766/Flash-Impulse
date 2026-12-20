@@ -4,19 +4,13 @@ import QtQuick.Layouts
 import qs.modules.common
 import qs.modules.common.widgets
 
-/**
- * A titled group of settings, drawn as a Material 3 card.
- *
- * The label sits outside the card rather than inside it: M3 treats a group
- * heading as page structure, not card content, and keeping it out means two
- * adjacent cards read as two groups even when the reader skips the words.
- */
 ColumnLayout {
     id: root
     property string title
     property string icon: ""
     property string description: ""
-    property real cardPadding: 16
+    readonly property bool settingsWindow: Window.window?.objectName === "flashImpulseSettings"
+    property real cardPadding: settingsWindow ? 12 : 16
     // Off for sections whose only child already draws its own surface (a
     // preview, an image grid) — nesting a card in a card just adds a rim.
     property bool card: true
@@ -46,28 +40,29 @@ ColumnLayout {
                 id: sectionIcon
                 anchors.centerIn: parent
                 text: root.icon
-                iconSize: Appearance.font.pixelSize.huge
-                fill: 1
-                color: Appearance.colors.colPrimary
+                iconSize: root.settingsWindow ? 19 : Appearance.font.pixelSize.huge
+                fill: root.settingsWindow ? 0 : 1
+                color: root.settingsWindow ? Impulse.accent : Appearance.colors.colPrimary
             }
         }
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 0
+            spacing: root.settingsWindow ? 4 : 0
             StyledText {
                 id: sectionTitle
                 Layout.fillWidth: true
                 text: root.title
-                font.pixelSize: Appearance.font.pixelSize.large
+                wrapMode: Text.Wrap
+                font.pixelSize: root.settingsWindow ? 17 : Appearance.font.pixelSize.large
                 font.weight: Font.DemiBold
-                color: Appearance.colors.colPrimary
+                color: root.settingsWindow ? Impulse.ink : Appearance.colors.colPrimary
             }
             StyledText {
                 Layout.fillWidth: true
                 visible: root.description.length > 0
                 text: root.description
                 font.pixelSize: Appearance.font.pixelSize.smaller
-                color: Appearance.colors.colSubtext
+                color: root.settingsWindow ? Impulse.muted : Appearance.colors.colSubtext
                 wrapMode: Text.Wrap
             }
         }
@@ -75,8 +70,10 @@ ColumnLayout {
 
     Rectangle {
         Layout.fillWidth: true
-        radius: Appearance.rounding.large
-        color: root.card ? Appearance.colors.colSurfaceContainerHigh : "transparent"
+        radius: root.settingsWindow ? 9 : Appearance.rounding.large
+        color: !root.card ? "transparent" : root.settingsWindow ? Qt.alpha(Impulse.ink, 0.032) : Appearance.colors.colSurfaceContainerHigh
+        border.width: root.settingsWindow && root.card ? 1 : 0
+        border.color: Impulse.line
         implicitHeight: sectionContent.implicitHeight + (root.card ? root.cardPadding * 2 : 0)
 
         ColumnLayout {

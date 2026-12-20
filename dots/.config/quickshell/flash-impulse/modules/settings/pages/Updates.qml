@@ -90,7 +90,7 @@ ContentPage {
             wrapMode: TextArea.WrapAnywhere
             color: Appearance.colors.colOnSurfaceVariant
             font.family: "monospace"
-            font.pixelSize: Appearance.font.pixelSize.tiny
+            font.pixelSize: Appearance.font.pixelSize.smaller
             background: Rectangle {
                 radius: Appearance.rounding.small
                 color: Appearance.colors.colLayer2
