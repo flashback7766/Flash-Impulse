@@ -11,8 +11,8 @@ Item {
     property string text: ""
     property bool extraVisibleCondition: true
     property bool alternativeVisibleCondition: false
-    property real horizontalPadding: 10
-    property real verticalPadding: 5
+    property real horizontalPadding: Impulse.controlInset
+    property real verticalPadding: Impulse.iconGap
     property real horizontalMargin: horizontalPadding
     property real verticalMargin: verticalPadding
     

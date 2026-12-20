@@ -14,7 +14,7 @@ import Quickshell.Widgets
 Item {
     id: root
     required property var scopeRoot
-    property int sidebarPadding: 6
+    property int sidebarPadding: Impulse.gap
     anchors.fill: parent
 
     // Forwarded for SidebarLeft's unload check — see its contentBusy.
@@ -29,7 +29,7 @@ Item {
             margins: root.sidebarPadding
         }
         radius: Appearance.rounding.normal
-        color: Appearance.colors.colLayer0Base
+        color: Impulse.base
 
         AiChat {
             id: aiChat

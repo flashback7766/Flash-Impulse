@@ -16,13 +16,13 @@ ContentPage {
         required property string url
         required property string glyph
         visible: /^https?:\/\//.test(url)
-        implicitWidth: row.implicitWidth + 20
-        implicitHeight: 34
+        implicitWidth: row.implicitWidth + Impulse.controlInset * 2
+        implicitHeight: Impulse.controlHeight
         Accessible.name: label
         onClicked: Qt.openUrlExternally(url)
         contentItem: Row {
             id: row
-            spacing: 7
+            spacing: Impulse.gap
             MaterialSymbol {
                 anchors.verticalCenter: parent.verticalCenter
                 text: link.glyph
@@ -43,12 +43,12 @@ ContentPage {
         required property string title
         required property string url
         Layout.fillWidth: true
-        spacing: 14
+        spacing: Impulse.sectionGap
         RowLayout {
             Layout.fillWidth: true
             Layout.leftMargin: 10
             Layout.topMargin: 6
-            spacing: 18
+            spacing: Impulse.sectionGap
             Item {
                 implicitWidth: 52
                 implicitHeight: 52
@@ -67,7 +67,7 @@ ContentPage {
             }
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 3
+                spacing: Impulse.tightGap
                 ImpulseText {
                     Layout.fillWidth: true
                     font.pixelSize: 22
@@ -101,7 +101,7 @@ ContentPage {
         Identity { project: true; title: "Flash-Impulse"; url: root.repo }
         Flow {
             Layout.fillWidth: true
-            spacing: 4
+            spacing: Impulse.tightGap
             LinkButton { glyph: "auto_stories"; label: Translation.tr("Documentation"); url: root.repo + "#readme" }
             LinkButton { glyph: "bug_report"; label: Translation.tr("Issues"); url: root.repo + "/issues" }
             LinkButton { glyph: "code"; label: Translation.tr("Source"); url: root.repo }
@@ -114,7 +114,7 @@ ContentPage {
         Identity { title: SystemInfo.distroName; url: SystemInfo.homeUrl }
         Flow {
             Layout.fillWidth: true
-            spacing: 4
+            spacing: Impulse.tightGap
             LinkButton { glyph: "auto_stories"; label: Translation.tr("Documentation"); url: SystemInfo.documentationUrl }
             LinkButton { glyph: "support"; label: Translation.tr("Help & Support"); url: SystemInfo.supportUrl }
             LinkButton { glyph: "bug_report"; label: Translation.tr("Report a Bug"); url: SystemInfo.bugReportUrl }

@@ -65,7 +65,7 @@ Item { // Bar content region
         ColumnLayout { // Content
             id: topSectionColumnLayout
             anchors.fill: parent
-            spacing: 10
+            spacing: Impulse.gap
 
             Bar.LeftSidebarButton { // Left sidebar button
                 Layout.alignment: Qt.AlignHCenter
@@ -83,11 +83,11 @@ Item { // Bar content region
     Column { // Middle section
         id: middleSection
         anchors.centerIn: parent
-        spacing: 4
+        spacing: Impulse.tightGap
 
         Bar.BarGroup {
             vertical: true
-            padding: 8
+            padding: Impulse.gap
             Resources {
                 Layout.fillWidth: true
                 Layout.fillHeight: false
@@ -108,7 +108,7 @@ Item { // Bar content region
         Bar.BarGroup {
             id: middleCenterGroup
             vertical: true
-            padding: 6
+            padding: Impulse.iconGap
 
             Bar.Workspaces {
                 id: workspacesWidget
@@ -133,7 +133,7 @@ Item { // Bar content region
 
         Bar.BarGroup {
             vertical: true
-            padding: 8
+            padding: Impulse.gap
             
             VerticalClockWidget {
                 Layout.fillWidth: true
@@ -176,7 +176,7 @@ Item { // Bar content region
         ColumnLayout {
             id: bottomSectionColumnLayout
             anchors.fill: parent
-            spacing: 4
+            spacing: Impulse.tightGap
 
             Item { 
                 Layout.fillWidth: true

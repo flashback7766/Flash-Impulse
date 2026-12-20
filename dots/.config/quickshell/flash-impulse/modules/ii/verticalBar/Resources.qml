@@ -14,7 +14,7 @@ MouseArea {
 
     ColumnLayout {
         id: columnLayout
-        spacing: 10
+        spacing: Impulse.gap
         anchors.fill: parent
 
         Column {

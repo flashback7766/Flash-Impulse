@@ -16,8 +16,8 @@ AbstractQuickPanel {
 
     ButtonGroup {
         id: buttonGroup
-        spacing: 5
-        padding: 5
+        spacing: Impulse.iconGap
+        padding: Impulse.iconGap
         color: Appearance.colors.colLayer1
 
         NetworkToggle {

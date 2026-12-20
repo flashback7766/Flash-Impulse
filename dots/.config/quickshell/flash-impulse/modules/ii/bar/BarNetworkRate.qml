@@ -9,7 +9,7 @@ Row {
     id: root
     property bool compact: false
     readonly property var sample: ResourceUsage.networkSample
-    spacing: 5
+    spacing: Impulse.iconGap
     height: 20
     Accessible.name: ResourceUsage.networkLabel + " " + Translation.tr("↓ Receive") + " "
         + ResourceUsage.rate(sample?.down) + " " + Translation.tr("↑ Send") + " " + ResourceUsage.rate(sample?.up)

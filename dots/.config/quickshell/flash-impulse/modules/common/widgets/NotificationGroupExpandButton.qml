@@ -26,7 +26,7 @@ RippleButton { // Expand button
         RowLayout {
             id: contentRow
             anchors.centerIn: parent
-            spacing: 3
+            spacing: Impulse.tightGap
             StyledText {
                 Layout.leftMargin: 4
                 visible: root.count > 1

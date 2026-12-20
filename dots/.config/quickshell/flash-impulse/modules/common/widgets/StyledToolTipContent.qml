@@ -8,8 +8,8 @@ Item {
     id: root
     required property string text
     property bool shown: false
-    property real horizontalPadding: 10
-    property real verticalPadding: 5
+    property real horizontalPadding: Impulse.controlInset
+    property real verticalPadding: Impulse.iconGap
     property alias font: tooltipTextObject.font
     implicitWidth: Math.min(360, tooltipTextObject.implicitWidth) + 2 * root.horizontalPadding
     implicitHeight: tooltipTextObject.implicitHeight + 2 * root.verticalPadding
@@ -23,7 +23,7 @@ Item {
             horizontalCenter: root.horizontalCenter
         }
         color: Appearance?.colors.colTooltip ?? "#3C4043"
-        radius: Appearance?.rounding.verysmall ?? 7
+        radius: Impulse.controlRadius
         opacity: shown ? 1 : 0
         width: root.implicitWidth
         height: root.implicitHeight

@@ -62,7 +62,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.preferredWidth: 1
         implicitHeight: 62
-        radius: 8
+        radius: Impulse.cardRadius
         color: root.expanded === kind ? Qt.tint(Impulse.surface, Qt.alpha(Impulse.accent, 0.055)) : Impulse.surface
         Behavior on color { ColorAnimation { duration: Impulse.ms(190) } }
         border.width: 1
@@ -93,7 +93,7 @@ ColumnLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 12
                     anchors.rightMargin: 4
-                    spacing: 10
+                    spacing: Impulse.gap
                     MaterialSymbol {
                         text: tile.model.icon
                         scale: toggle.down ? 0.9 : 1
@@ -104,7 +104,7 @@ ColumnLayout {
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 2
+                        spacing: Impulse.textGap
                         ImpulseText {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
@@ -141,7 +141,7 @@ ColumnLayout {
     }
     RowLayout {
         Layout.fillWidth: true
-        spacing: 10
+        spacing: Impulse.gap
         Tile { kind: "wifi"; model: NetworkToggle {} }
         Tile { kind: "bt"; model: BluetoothToggle {} }
     }
@@ -154,7 +154,7 @@ ColumnLayout {
             implicitHeight: Math.min(233, Math.max(50, list.item?.contentHeight ?? 0)) + 16
             Behavior on implicitHeight { enabled: drawer.shown && drawer.progress === 1; ImpulseMove {} }
             color: Impulse.surface
-            radius: 8
+            radius: Impulse.cardRadius
             // Move the edge accent with the chosen network list.
             Rectangle {
                 property real center: parent.width * (root.lastKind === "wifi" ? 0.25 : 0.75)
@@ -168,7 +168,7 @@ ColumnLayout {
             Loader {
                 id: list
                 anchors.fill: parent
-                anchors.margins: 8
+                anchors.margins: Impulse.gap
                 active: drawer.shown || drawer.progress > 0
                 sourceComponent: root.lastKind === "wifi" ? networks : devices
                 onLoaded: if (drawer.progress > 0) changeList.restart()
@@ -200,8 +200,8 @@ ColumnLayout {
                     inlineList: true
                     colBackgroundHover: Impulse.field
                     width: ListView.view.width
-                    buttonRadius: 6
-                    horizontalPadding: 12
+                    buttonRadius: Impulse.controlRadius
+                    horizontalPadding: Impulse.cardInset
                 }
             }
         }
@@ -220,8 +220,8 @@ ColumnLayout {
                     inlineList: true
                     colBackgroundHover: Impulse.field
                     width: ListView.view.width
-                    buttonRadius: 6
-                    horizontalPadding: 12
+                    buttonRadius: Impulse.controlRadius
+                    horizontalPadding: Impulse.cardInset
                 }
             }
         }

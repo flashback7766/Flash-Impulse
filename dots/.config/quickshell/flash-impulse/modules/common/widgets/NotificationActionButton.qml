@@ -8,9 +8,9 @@ RippleButton {
     property string buttonText
     property string urgency
 
-    implicitHeight: 34
-    leftPadding: 15
-    rightPadding: 15
+    implicitHeight: Impulse.controlHeight
+    leftPadding: Impulse.cardInset
+    rightPadding: Impulse.cardInset
     buttonRadius: Appearance.rounding.small
     colBackground: (urgency == NotificationUrgency.Critical) ? Appearance.colors.colSecondaryContainer : Appearance.colors.colLayer4
     colBackgroundHover: (urgency == NotificationUrgency.Critical) ? Appearance.colors.colSecondaryContainerHover : Appearance.colors.colLayer4Hover

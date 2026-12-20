@@ -69,8 +69,8 @@ Rectangle {
     }
 
     // Styles/widgets
-    property real horizontalPadding: 10
-    property real verticalPadding: 10
+    property real horizontalPadding: Impulse.controlInset
+    property real verticalPadding: Impulse.controlInset
     radius: Appearance.rounding.small - anchors.margins
     color: Appearance.colors.colLayer2
     implicitHeight: shown ? (contentItem.implicitHeight + verticalPadding * 2) : 0

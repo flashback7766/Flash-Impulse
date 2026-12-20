@@ -66,12 +66,12 @@ Item {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.margins: 20
+            anchors.margins: Impulse.pageInset
             anchors.topMargin: 40
             active: root.everShown
             sourceComponent: ColumnLayout {
                 property alias keyText: keyField.text
-                spacing: 10
+                spacing: Impulse.gap
 
                 MaterialSymbol {
                     Layout.alignment: Qt.AlignHCenter
@@ -130,14 +130,14 @@ Item {
 
                         RowLayout {
                             anchors.fill: parent
-                            anchors.margins: 10
+                            anchors.margins: Impulse.controlInset
                             anchors.leftMargin: 14
-                            spacing: 10
+                            spacing: Impulse.gap
 
                             ColumnLayout {
                                 id: providerColumn
                                 Layout.fillWidth: true
-                                spacing: 2
+                                spacing: Impulse.textGap
 
                                 StyledText {
                                     Layout.fillWidth: true
@@ -179,17 +179,17 @@ Item {
                 RowLayout {
                     Layout.fillWidth: true
                     visible: root.provider !== null
-                    spacing: 8
+                    spacing: Impulse.gap
 
                     RippleButton {
-                        implicitHeight: 32
+                        implicitHeight: Impulse.compactHeight
                         buttonRadius: Appearance.rounding.small
                         colBackground: Appearance.colors.colLayer2
                         colBackgroundHover: Appearance.colors.colLayer2Hover
                         visible: (root.provider?.keyGetLink ?? "").length > 0
                         onClicked: Qt.openUrlExternally(root.provider.keyGetLink)
                         contentItem: RowLayout {
-                            spacing: 5
+                            spacing: Impulse.iconGap
                             MaterialSymbol {
                                 iconSize: Appearance.font.pixelSize.normal
                                 color: Appearance.colors.colOnLayer2
@@ -206,13 +206,13 @@ Item {
                     Item { Layout.fillWidth: true }
 
                     RippleButton {
-                        implicitHeight: 32
+                        implicitHeight: Impulse.compactHeight
                         buttonRadius: Appearance.rounding.small
                         toggled: true
                         enabled: keyField.text.trim().length > 0 && root.checkState !== "checking"
                         onClicked: root.saveAndCheck()
                         contentItem: RowLayout {
-                            spacing: 5
+                            spacing: Impulse.iconGap
                             MaterialSymbol {
                                 iconSize: Appearance.font.pixelSize.normal
                                 color: Appearance.colors.colOnPrimary
@@ -240,9 +240,9 @@ Item {
                     RowLayout {
                         id: verdictRow
                         anchors.fill: parent
-                        anchors.margins: 8
+                        anchors.margins: Impulse.gap
                         anchors.leftMargin: 12
-                        spacing: 8
+                        spacing: Impulse.gap
 
                         MaterialSymbol {
                             Layout.alignment: Qt.AlignTop
@@ -270,7 +270,7 @@ Item {
                 RowLayout {
                     Layout.fillWidth: true
                     Layout.topMargin: 6
-                    spacing: 8
+                    spacing: Impulse.gap
 
                     RippleButton {
                         implicitHeight: 30

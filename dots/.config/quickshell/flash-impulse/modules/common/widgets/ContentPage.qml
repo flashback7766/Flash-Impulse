@@ -15,10 +15,10 @@ import qs.modules.common.widgets
 StyledFlickable {
     id: root
     readonly property ScrollEdgeFade edgeFade: ScrollEdgeFade { target: root; color: root.settingsWindow ? Impulse.base : Appearance.colors.colLayer0Base }
-    readonly property bool settingsWindow: Window.window?.objectName === "flashImpulseSettings"
+    readonly property bool settingsWindow: ["flashImpulseSettings", "flashImpulseWelcome"].includes(Window.window?.objectName)
     property real baseWidth: settingsWindow ? 0 : 600
     property real maxWidth: settingsWindow ? 1060 : 880
-    property real horizontalPadding: settingsWindow ? (width < 740 ? 22 : 32) : 28
+    property real horizontalPadding: Impulse.pageMargin(width)
     property bool forceWidth: false
     property real bottomContentPadding: settingsWindow ? 56 : 100
 
@@ -35,8 +35,8 @@ StyledFlickable {
             top: parent.top
             left: parent.left
             leftMargin: root.horizontalPadding
-            topMargin: 20
+            topMargin: Impulse.pageInset
         }
-        spacing: root.settingsWindow ? 22 : 26
+        spacing: Impulse.pageInset
     }
 }

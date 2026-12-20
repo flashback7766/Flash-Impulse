@@ -82,7 +82,7 @@ Item {
                 topMargin: 16
                 bottomMargin: 16
             }
-            spacing: 4
+            spacing: Impulse.tightGap
             clip: true
             popin: true
 
@@ -157,7 +157,7 @@ Item {
                 bottom: parent.bottom
                 bottomMargin: 6
             }
-            spacing: 4
+            spacing: Impulse.tightGap
 
             RippleButton {
                 Layout.preferredHeight: 35

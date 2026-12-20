@@ -194,7 +194,7 @@ Item {
             Layout.fillWidth: true
             // Flush with the body beneath it: inset by two, the name sat a
             // couple of pixels right of the text it belongs to.
-            spacing: 6
+            spacing: Impulse.iconGap
 
             // Explicit spacers rather than layoutDirection: the timestamp is hidden
             // until hover, and a RowLayout with no visible filler packs left either
@@ -468,7 +468,7 @@ Item {
             Layout.maximumWidth: root.textColumnWidth
             Layout.topMargin: 4
             visible: root.toolsFoldable
-            implicitHeight: 32
+            implicitHeight: Impulse.compactHeight
             buttonRadius: Appearance.rounding.small
             colBackground: Appearance.colors.colLayer2
             colBackgroundHover: Appearance.colors.colLayer2Hover
@@ -477,7 +477,7 @@ Item {
                 anchors.fill: parent
                 anchors.leftMargin: 8
                 anchors.rightMargin: 8
-                spacing: 6
+                spacing: Impulse.iconGap
                 MaterialSymbol {
                     iconSize: Appearance.font.pixelSize.normal
                     color: Appearance.colors.colSubtext
@@ -526,7 +526,7 @@ Item {
 
         Flow { // Annotations
             visible: root.messageData?.annotationSources?.length > 0
-            spacing: 5
+            spacing: Impulse.iconGap
             Layout.fillWidth: true
             Layout.maximumWidth: root.textColumnWidth
             Layout.alignment: Qt.AlignLeft
@@ -545,7 +545,7 @@ Item {
 
         Flow { // Search queries
             visible: root.messageData?.searchQueries?.length > 0
-            spacing: 5
+            spacing: Impulse.iconGap
             Layout.fillWidth: true
             Layout.maximumWidth: root.textColumnWidth
             Layout.alignment: Qt.AlignLeft
@@ -587,7 +587,7 @@ Item {
                 enabled: root.hovered || root.editing
                 // 2px between 28px icons is a target you can miss by aiming at the
                 // icon you can see and landing on the edge of its neighbour instead.
-                spacing: 8
+                spacing: Impulse.gap
 
                 Behavior on opacity {
                     animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)

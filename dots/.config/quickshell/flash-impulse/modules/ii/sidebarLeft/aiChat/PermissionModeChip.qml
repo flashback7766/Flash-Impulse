@@ -41,7 +41,7 @@ RippleButton {
 
     contentItem: RowLayout {
         id: chipRow
-        spacing: 5
+        spacing: Impulse.iconGap
 
         MaterialSymbol {
             Layout.alignment: Qt.AlignVCenter

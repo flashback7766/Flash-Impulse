@@ -500,8 +500,8 @@ ContentPage {
 
             Rectangle {
                 anchors.fill: parent
-                radius: Appearance.rounding.large
-                color: Appearance.colors.colSurfaceContainerHighest
+                radius: Impulse.cardRadius
+                color: Impulse.field
             }
 
             RowLayout {
@@ -510,21 +510,21 @@ ContentPage {
                     right: parent.right
                     margins: 10
                 }
-                spacing: 6
+                spacing: Impulse.iconGap
 
                 // Only worth offering with something to arrange.
                 RippleButtonWithIcon {
                     visible: page.drafts.filter(d => !d.disabled).length > 1
                     materialIcon: "view_column"
                     mainText: Translation.tr("Row")
-                    buttonRadius: Appearance.rounding.small
+                    buttonRadius: Impulse.controlRadius
                     onClicked: page.autoArrange("row")
                 }
                 RippleButtonWithIcon {
                     visible: page.drafts.filter(d => !d.disabled).length > 1
                     materialIcon: "table_rows"
                     mainText: Translation.tr("Column")
-                    buttonRadius: Appearance.rounding.small
+                    buttonRadius: Impulse.controlRadius
                     onClicked: page.autoArrange("column")
                 }
                 // Throws away the draft and re-reads what Hyprland is actually
@@ -533,13 +533,13 @@ ContentPage {
                     visible: page.hasChanges
                     materialIcon: "undo"
                     mainText: Translation.tr("Reset")
-                    buttonRadius: Appearance.rounding.small
+                    buttonRadius: Impulse.controlRadius
                     onClicked: page.seedDrafts()
                 }
                 RippleButtonWithIcon {
                     materialIcon: "tag"
                     mainText: Translation.tr("Identify")
-                    buttonRadius: Appearance.rounding.small
+                    buttonRadius: Impulse.controlRadius
                     onClicked: page.identify()
                 }
             }
@@ -561,10 +561,10 @@ ContentPage {
                     y: page.dragPreview ? (page.dragPreview.y - arrangementArea.minY) * arrangementArea.fitScale : 0
                     width: page.dragPreview ? Math.max(28, page.dragPreview.w * arrangementArea.fitScale) : 0
                     height: page.dragPreview ? Math.max(28, page.dragPreview.h * arrangementArea.fitScale) : 0
-                    radius: Appearance.rounding.normal
-                    color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.85)
+                    radius: Impulse.controlRadius
+                    color: ColorUtils.transparentize(Impulse.warm, 0.85)
                     border.width: 2
-                    border.color: Appearance.colors.colPrimary
+                    border.color: Impulse.warm
                 }
 
                 Repeater {
@@ -582,11 +582,11 @@ ContentPage {
                         y: (modelData.y - arrangementArea.minY) * arrangementArea.fitScale
                         width: Math.max(28, modelData.dispW * arrangementArea.fitScale)
                         height: Math.max(28, modelData.dispH * arrangementArea.fitScale)
-                        radius: Appearance.rounding.normal
+                        radius: Impulse.controlRadius
                         opacity: modelData.disabled ? 0.4 : 1
-                        color: isSelected ? Appearance.colors.colPrimaryContainer : Appearance.colors.colLayer2
+                        color: isSelected ? Impulse.warmTint : Impulse.field
                         border.width: isSelected ? 2 : 1
-                        border.color: isSelected ? Appearance.colors.colPrimary : Appearance.colors.colOutlineVariant
+                        border.color: isSelected ? Impulse.warm : Impulse.line
 
                         Behavior on opacity {
                             animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
@@ -595,18 +595,18 @@ ContentPage {
                         ColumnLayout {
                             anchors.centerIn: parent
                             spacing: 0
-                            StyledText {
+                            ImpulseText {
                                 Layout.alignment: Qt.AlignHCenter
                                 text: monitorRect.modelData.output
                                 font.pixelSize: Appearance.font.pixelSize.small
-                                color: monitorRect.isSelected ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnLayer2
+                                color: monitorRect.isSelected ? Impulse.accent : Impulse.ink
                             }
-                            StyledText {
+                            ImpulseText {
                                 Layout.alignment: Qt.AlignHCenter
                                 visible: monitorRect.width > 70
                                 text: `${monitorRect.modelData.width}×${monitorRect.modelData.height}`
                                 font.pixelSize: Appearance.font.pixelSize.smallest
-                                color: Appearance.colors.colSubtext
+                                color: Impulse.muted
                             }
                         }
 
@@ -701,7 +701,7 @@ ContentPage {
                 id: customModeRow
                 Layout.fillWidth: true
                 Layout.topMargin: 4
-                spacing: 8
+                spacing: Impulse.gap
                 visible: page.selected && page.selected.customMode
                 enabled: page.selected && !page.selected.disabled
 
@@ -735,9 +735,9 @@ ContentPage {
                     }
                     onEditingFinished: customModeRow.commit()
                 }
-                StyledText {
+                ImpulseText {
                     text: "×"
-                    color: Appearance.colors.colSubtext
+                    color: Impulse.muted
                 }
                 MaterialTextField {
                     id: customH
@@ -762,11 +762,11 @@ ContentPage {
                 Item {
                     Layout.fillWidth: true
                 }
-                StyledText {
+                ImpulseText {
                     Layout.alignment: Qt.AlignVCenter
                     text: Translation.tr("Applied on Apply — reverts if the screen goes dark")
                     font.pixelSize: Appearance.font.pixelSize.smallest
-                    color: Appearance.colors.colSubtext
+                    color: Impulse.muted
                 }
             }
         }
@@ -842,13 +842,13 @@ ContentPage {
                 }
             }
 
-            StyledText {
+            ImpulseText {
                 Layout.fillWidth: true
                 Layout.leftMargin: 8
                 visible: page.selected && !page.selected.scaleAuto
                 wrapMode: Text.Wrap
                 font.pixelSize: Appearance.font.pixelSize.smallest
-                color: Appearance.colors.colSubtext
+                color: Impulse.muted
                 text: page.selected
                     ? Translation.tr("Snaps to scales this screen can take — %1 logical pixels wide at %2%.")
                         .arg(Math.round(page.selected.width / page.selected.effectiveScale))
@@ -862,13 +862,13 @@ ContentPage {
             // may set it, that is the compositor, and neither Hyprland nor
             // aquamarine touches it. So there is nothing honest to put in this
             // spot except where the working answer actually lives.
-            StyledText {
+            ImpulseText {
                 Layout.fillWidth: true
                 Layout.leftMargin: 8
                 Layout.topMargin: 4
                 wrapMode: Text.Wrap
                 font.pixelSize: Appearance.font.pixelSize.smallest
-                color: Appearance.colors.colSubtext
+                color: Impulse.muted
                 text: Translation.tr("Scaling here changes how large things are drawn, not how the panel presents them — Hyprland has no centred/stretched mode to set. For a stretched resolution in a single app (a 1080×1080 game filling a 16:10 screen, say), launch it through gamescope:")
             }
             Rectangle {
@@ -876,11 +876,11 @@ ContentPage {
                 Layout.leftMargin: 8
                 Layout.rightMargin: 8
                 Layout.topMargin: 4
-                radius: Appearance.rounding.small
-                color: Appearance.colors.colSurfaceContainerHighest
+                radius: Impulse.controlRadius
+                color: Impulse.field
                 implicitHeight: gamescopeHint.implicitHeight + 16
 
-                StyledText {
+                ImpulseText {
                     id: gamescopeHint
                     anchors {
                         left: parent.left
@@ -892,16 +892,16 @@ ContentPage {
                     wrapMode: Text.Wrap
                     font.family: Appearance.font.family.monospace
                     font.pixelSize: Appearance.font.pixelSize.smallest
-                    color: Appearance.colors.colOnLayer1
+                    color: Impulse.ink
                     text: "gamescope -W 1920 -H 1200 -w 1080 -h 1080 -S stretch -- <app>"
                 }
             }
-            StyledText {
+            ImpulseText {
                 Layout.fillWidth: true
                 Layout.leftMargin: 8
                 wrapMode: Text.Wrap
                 font.pixelSize: Appearance.font.pixelSize.smallest
-                color: Appearance.colors.colSubtext
+                color: Impulse.muted
                 text: Translation.tr("-W/-H is the real screen, -w/-h what the app renders at. -S takes stretch, fit, fill or integer — the same set a monitor OSD calls stretched, aspect, full and 1:1.")
             }
         }
@@ -1023,11 +1023,11 @@ ContentPage {
                 ]
             }
 
-            StyledText {
+            ImpulseText {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 font.pixelSize: Appearance.font.pixelSize.smallest
-                color: Appearance.colors.colSubtext
+                color: Impulse.muted
                 text: {
                     if (!page.selected)
                         return "";
@@ -1062,11 +1062,11 @@ ContentPage {
                 ]
             }
 
-            StyledText {
+            ImpulseText {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 font.pixelSize: Appearance.font.pixelSize.smallest
-                color: Appearance.colors.colSubtext
+                color: Impulse.muted
                 text: {
                     if (!page.selected)
                         return "";
@@ -1117,11 +1117,11 @@ ContentPage {
                 ]
             }
 
-            StyledText {
+            ImpulseText {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 font.pixelSize: Appearance.font.pixelSize.smallest
-                color: Appearance.colors.colSubtext
+                color: Impulse.muted
                 text: {
                     if (!page.selected)
                         return "";
@@ -1191,29 +1191,29 @@ ContentPage {
                 right: parent.right
                 top: parent.top
             }
-            spacing: 10
+            spacing: Impulse.gap
 
-            StyledText {
+            ImpulseText {
                 Layout.fillWidth: true
                 Layout.leftMargin: 4
                 text: Translation.tr("Unapplied changes")
                 font.pixelSize: Appearance.font.pixelSize.smaller
-                color: Appearance.colors.colSubtext
+                color: Impulse.muted
             }
             RippleButtonWithIcon {
                 materialIcon: "undo"
                 mainText: Translation.tr("Discard")
-                buttonRadius: Appearance.rounding.small
+                buttonRadius: Impulse.controlRadius
                 onClicked: page.seedDrafts()
             }
             RippleButtonWithIcon {
                 materialIcon: "check"
                 mainText: Translation.tr("Apply")
-                buttonRadius: Appearance.rounding.small
-                colBackground: Appearance.colors.colPrimary
-                colBackgroundHover: Appearance.colors.colPrimaryHover
-                colRipple: Appearance.colors.colPrimaryActive
-                contentColor: Appearance.colors.colOnPrimary
+                buttonRadius: Impulse.controlRadius
+                colBackground: Impulse.warm
+                colBackgroundHover: Qt.lighter(Impulse.warm, 1.07)
+                colRipple: Impulse.accent
+                contentColor: Impulse.warmInk
                 onClicked: page.apply()
             }
         }
@@ -1242,17 +1242,17 @@ ContentPage {
 
                 Rectangle {
                     anchors.centerIn: parent
-                    radius: Appearance.rounding.large
-                    color: Appearance.colors.colLayer0
+                    radius: Impulse.cardRadius
+                    color: Impulse.base
                     implicitWidth: label.implicitWidth + 60
                     implicitHeight: label.implicitHeight + 40
-                    StyledText {
+                    ImpulseText {
                         id: label
                         anchors.centerIn: parent
                         text: Hyprland.monitorFor(modelData)?.name ?? ""
                         font.pixelSize: Appearance.font.pixelSize.title * 2
                         font.weight: Font.Bold
-                        color: Appearance.colors.colOnLayer0
+                        color: Impulse.ink
                     }
                 }
             }

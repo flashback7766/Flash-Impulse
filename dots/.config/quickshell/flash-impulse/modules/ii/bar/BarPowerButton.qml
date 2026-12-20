@@ -12,7 +12,7 @@ import qs.services
 ImpulseButton {
     id: root
     implicitWidth: 32
-    implicitHeight: 32
+    implicitHeight: Impulse.compactHeight
     property bool menuOpen: false
     Accessible.name: power.name + " · " + Translation.tr(power.statusText)
     onClicked: {
@@ -83,14 +83,14 @@ ImpulseButton {
         active: root.menuOpen
         ColumnLayout {
             anchors.centerIn: parent
-            spacing: 2
+            spacing: Impulse.textGap
             Repeater {
                 model: power.profiles
                 delegate: ImpulseButton {
                     id: option
                     required property int modelData
                     Layout.fillWidth: true
-                    implicitHeight: 42
+                    implicitHeight: Impulse.touchHeight
                     implicitWidth: Math.max(172, row.implicitWidth + 20)
                     toggled: power.current === modelData
                     Accessible.name: title.text
@@ -103,7 +103,7 @@ ImpulseButton {
                         anchors.fill: parent
                         anchors.leftMargin: 10
                         anchors.rightMargin: 10
-                        spacing: 9
+                        spacing: Impulse.gap
                         MaterialSymbol {
                             text: power.symbolFor(option.modelData)
                             iconSize: 18

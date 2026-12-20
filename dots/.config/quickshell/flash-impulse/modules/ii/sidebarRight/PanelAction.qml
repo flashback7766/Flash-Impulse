@@ -11,8 +11,8 @@ ImpulseButton {
     property int symbolSize: 20
     property bool filled: false
     property color ink: toggled ? Impulse.accent : Impulse.ink
-    implicitWidth: 36
-    implicitHeight: 36
+    implicitWidth: Impulse.controlHeight
+    implicitHeight: Impulse.controlHeight
     Accessible.name: hint
     MaterialSymbol {
         id: glyph

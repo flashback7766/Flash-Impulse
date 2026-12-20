@@ -34,7 +34,7 @@ RippleButton {
         RowLayout {
             id: rowLayout
             anchors.fill: parent
-            spacing: 5
+            spacing: Impulse.iconGap
             Favicon {
                 url: root.url
                 size: root.faviconSize

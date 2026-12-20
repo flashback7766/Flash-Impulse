@@ -6,7 +6,7 @@ import qs.services
 
 ColumnLayout {
     id: root
-    spacing: 8
+    spacing: Impulse.gap
     readonly property string bar: Config.options.bar.layout
     readonly property string panel: Config.options.sidebar.layout
 
@@ -21,7 +21,7 @@ ColumnLayout {
         required property string label
         Layout.fillWidth: true
         Layout.preferredWidth: 1
-        implicitHeight: 36
+        implicitHeight: Impulse.controlHeight
         buttonRadius: 6
         colBackground: Impulse.surface
         colBackgroundHover: Impulse.field
@@ -54,7 +54,7 @@ ColumnLayout {
                 Row {
                     x: card.floating ? 5 : 0
                     y: card.floating ? 5 : 0
-                    spacing: 7
+                    spacing: Impulse.gap
                     Repeater {
                         model: card.floating ? 3 : 1
                         delegate: Rectangle {

@@ -9,20 +9,20 @@ ColumnLayout {
     property string title
     property string icon: ""
     property string description: ""
-    readonly property bool settingsWindow: Window.window?.objectName === "flashImpulseSettings"
-    property real cardPadding: settingsWindow ? 12 : 16
+    readonly property bool settingsWindow: ["flashImpulseSettings", "flashImpulseWelcome"].includes(Window.window?.objectName)
+    property real cardPadding: Impulse.cardInset
     // Off for sections whose only child already draws its own surface (a
     // preview, an image grid) — nesting a card in a card just adds a rim.
     property bool card: true
     default property alias contentData: sectionContent.data
 
     Layout.fillWidth: true
-    spacing: 8
+    spacing: Impulse.gap
 
     RowLayout {
         Layout.fillWidth: true
-        Layout.leftMargin: 4
-        spacing: 8
+        Layout.leftMargin: Impulse.tightGap
+        spacing: Impulse.gap
 
         // Aligned to the centre of the *title line*, not to the top of the row
         // and not to the centre of the whole block. Top-aligning puts a 22px
@@ -40,29 +40,29 @@ ColumnLayout {
                 id: sectionIcon
                 anchors.centerIn: parent
                 text: root.icon
-                iconSize: root.settingsWindow ? 19 : Appearance.font.pixelSize.huge
-                fill: root.settingsWindow ? 0 : 1
-                color: root.settingsWindow ? Impulse.accent : Appearance.colors.colPrimary
+                iconSize: 19
+                fill: 0
+                color: Impulse.accent
             }
         }
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: root.settingsWindow ? 4 : 0
+            spacing: Impulse.tightGap
             StyledText {
                 id: sectionTitle
                 Layout.fillWidth: true
                 text: root.title
                 wrapMode: Text.Wrap
-                font.pixelSize: root.settingsWindow ? 17 : Appearance.font.pixelSize.large
+                font.pixelSize: Appearance.font.pixelSize.large
                 font.weight: Font.DemiBold
-                color: root.settingsWindow ? Impulse.ink : Appearance.colors.colPrimary
+                color: Impulse.ink
             }
             StyledText {
                 Layout.fillWidth: true
                 visible: root.description.length > 0
                 text: root.description
                 font.pixelSize: Appearance.font.pixelSize.smaller
-                color: root.settingsWindow ? Impulse.muted : Appearance.colors.colSubtext
+                color: Impulse.muted
                 wrapMode: Text.Wrap
             }
         }
@@ -70,8 +70,8 @@ ColumnLayout {
 
     Rectangle {
         Layout.fillWidth: true
-        radius: root.settingsWindow ? 9 : Appearance.rounding.large
-        color: !root.card ? "transparent" : root.settingsWindow ? Qt.alpha(Impulse.ink, 0.032) : Appearance.colors.colSurfaceContainerHigh
+        radius: Impulse.cardRadius
+        color: !root.card ? "transparent" : Impulse.card
         border.width: root.settingsWindow && root.card ? 1 : 0
         border.color: Impulse.line
         implicitHeight: sectionContent.implicitHeight + (root.card ? root.cardPadding * 2 : 0)
@@ -82,7 +82,7 @@ ColumnLayout {
                 fill: parent
                 margins: root.card ? root.cardPadding : 0
             }
-            spacing: 6
+            spacing: Impulse.iconGap
         }
     }
 }

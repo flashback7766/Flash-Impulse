@@ -36,7 +36,7 @@ AbstractOverlayWidget {
     property real minimumWidth: contentItem.implicitWidth
     property real minimumHeight: contentItem.implicitHeight
     property real resizeMargin: 8
-    property real padding: 6
+    property real padding: Impulse.iconGap
     property real contentRadius: radius - padding
 
     readonly property bool open: Persistent.states.overlay.open.includes(identifier)
@@ -193,7 +193,7 @@ AbstractOverlayWidget {
                         fill: parent
                         margins: root.padding
                     }
-                    spacing: 2
+                    spacing: Impulse.textGap
 
                     MaterialSymbol {
                         text: root.materialSymbol
@@ -269,7 +269,7 @@ AbstractOverlayWidget {
         contentItem: Item {
             anchors.centerIn: parent
             implicitWidth: 38
-            implicitHeight: 38
+            implicitHeight: Impulse.rowHeight
 
             MaterialSymbol {
                 id: iconWidget

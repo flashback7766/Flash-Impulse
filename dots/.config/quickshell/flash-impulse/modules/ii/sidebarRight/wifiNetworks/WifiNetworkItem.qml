@@ -30,7 +30,7 @@ DialogListItem {
 
         RowLayout {
             // Name
-            spacing: 10
+            spacing: Impulse.gap
             MaterialSymbol {
                 iconSize: Appearance.font.pixelSize.larger
                 property int strength: root.wifiNetwork?.strength ?? 0
@@ -39,7 +39,7 @@ DialogListItem {
             }
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 2
+                spacing: Impulse.textGap
                 ImpulseText {
                     Layout.fillWidth: true
                     color: root.rowInk

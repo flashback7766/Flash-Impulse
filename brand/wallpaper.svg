@@ -1,76 +1,82 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0"    stop-color="#e0e3d6"/>
-      <stop offset="0.5"  stop-color="#e9e7d9"/>
-      <stop offset="1"    stop-color="#ece7d5"/>
-    </linearGradient>
-    <linearGradient id="band" x1="0" y1="1" x2="1" y2="0">
-      <stop offset="0"   stop-color="#e7cd9c" stop-opacity="0.5"/>
-      <stop offset="0.5" stop-color="#ead9bd" stop-opacity="0.2"/>
-      <stop offset="1"   stop-color="#e8e6d8" stop-opacity="0"/>
-    </linearGradient>
-
-    <!-- Softer, matte blue sphere -->
-    <radialGradient id="blue" cx="0.37" cy="0.32" r="0.85">
-      <stop offset="0"    stop-color="#bfd6e1"/>
-      <stop offset="0.5"  stop-color="#8fb6cf"/>
-      <stop offset="0.85" stop-color="#72a0bf"/>
-      <stop offset="1"    stop-color="#6b98b8"/>
-    </radialGradient>
-
-    <radialGradient id="cream" cx="0.4" cy="0.34" r="0.9">
-      <stop offset="0"    stop-color="#f5f0e5"/>
-      <stop offset="0.6"  stop-color="#eae2d3"/>
-      <stop offset="1"    stop-color="#ded4c3"/>
-    </radialGradient>
-    <radialGradient id="creamWarm" cx="0.42" cy="0.36" r="0.9">
-      <stop offset="0"    stop-color="#f3ecdd"/>
-      <stop offset="0.55" stop-color="#eddec7"/>
-      <stop offset="1"    stop-color="#e6d2b4"/>
-    </radialGradient>
-
-    <!-- Hot orange seam: intense red-orange core, quick falloff to transparent -->
-    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0"    stop-color="#ff4d14"/>
-      <stop offset="0.22" stop-color="#ff6f18"/>
-      <stop offset="0.5"  stop-color="#ff9d2e" stop-opacity="0.75"/>
-      <stop offset="1"    stop-color="#ffb347" stop-opacity="0"/>
-    </radialGradient>
-
-    <filter id="soft" x="-15%" y="-15%" width="130%" height="130%">
-      <feGaussianBlur stdDeviation="3"/>
-    </filter>
-
-    <!-- Front sphere used to clip the orange into crescents along its rim -->
-    <clipPath id="clipCentre"><circle cx="1760" cy="1060" r="720"/></clipPath>
-    <clipPath id="clipLower"><circle cx="820" cy="1660" r="640"/></clipPath>
-  </defs>
-
-  <rect width="3840" height="2160" fill="url(#bg)"/>
-  <path d="M 3840 0 L 3840 2160 L 2380 2160 Z" fill="url(#band)"/>
-
-  <g filter="url(#soft)">
-    <!-- Big blue sphere, right of centre -->
-    <circle cx="2740" cy="1000" r="920" fill="url(#blue)"/>
-    <!-- Cream spheres: top-left, lower-left, and the central bridging one -->
-    <circle cx="760"  cy="520"  r="780" fill="url(#cream)"/>
-    <circle cx="820"  cy="1660" r="640" fill="url(#creamWarm)"/>
-    <circle cx="1760" cy="1060" r="720" fill="url(#cream)"/>
-  </g>
-
-  <!-- Orange lives only at the seams: each glow is clipped to the front sphere,
-       so it reads as a hot crescent where two forms meet, not a floating blob. -->
-  <g filter="url(#soft)">
-    <g clip-path="url(#clipCentre)">
-      <!-- seam with the top-left cream sphere (upper-left rim of the centre sphere) -->
-      <circle cx="1150" cy="640"  r="620" fill="url(#glow)"/>
-      <!-- seam with the lower-left sphere (lower-left rim) -->
-      <circle cx="1120" cy="1560" r="560" fill="url(#glow)"/>
-    </g>
-    <g clip-path="url(#clipLower)">
-      <!-- reciprocal glow on the lower-left sphere facing the centre -->
-      <circle cx="1360" cy="1360" r="520" fill="url(#glow)"/>
-    </g>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" width="5120" height="3200" viewBox="0 0 1600 1000">
+  <title>Orbit · Flash-Impulse</title>
+  <radialGradient id="g0" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(290 214) rotate(15) scale(1410 950)">
+    <stop offset="0" stop-color="#efeada" stop-opacity="1.00000"/>
+    <stop offset="0.55" stop-color="#e1dfca" stop-opacity="1.00000"/>
+    <stop offset="1" stop-color="#c4c6ae" stop-opacity="1.00000"/>
+  </radialGradient>
+  <path fill-rule="evenodd" fill="url(#g0)" d="M0 0H1600V1000H0Z"/>
+  <radialGradient id="g1" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(1320 630) rotate(-34) scale(760 500)">
+    <stop offset="0" stop-color="#efe5cc" stop-opacity="1.00000"/>
+    <stop offset="1" stop-color="#cfc8ac" stop-opacity="0.00000"/>
+  </radialGradient>
+  <path fill-rule="evenodd" fill="url(#g1)" d="M0 0H1600V1000H0Z"/>
+  <radialGradient id="g2" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(733 706) rotate(0) scale(491 420)">
+    <stop offset="0" stop-color="#ffae59" stop-opacity="0.85882"/>
+    <stop offset="0.6" stop-color="#ffa759" stop-opacity="0.27843"/>
+    <stop offset="1" stop-color="#ffa759" stop-opacity="0.00000"/>
+  </radialGradient>
+  <path fill-rule="evenodd" fill="url(#g2)" d="M0 0H1600V1000H0Z"/>
+  <radialGradient id="g3" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(790 544) rotate(0) scale(340 339)">
+    <stop offset="0" stop-color="#ff3707" stop-opacity="1.00000"/>
+    <stop offset="0.26" stop-color="#ff500b" stop-opacity="1.00000"/>
+    <stop offset="0.58" stop-color="#ff9614" stop-opacity="1.00000"/>
+    <stop offset="0.82" stop-color="#ffd266" stop-opacity="1.00000"/>
+    <stop offset="1" stop-color="#ffbb64" stop-opacity="1.00000"/>
+  </radialGradient>
+  <path fill-rule="evenodd" fill="url(#g3)" d="M955.00000 706.00000 A222 222 0 1 1 511.00000 706.00000 A222 222 0 1 1 955.00000 706.00000Z"/>
+  <radialGradient id="g4" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(733 706) rotate(0) scale(222 222)">
+    <stop offset="0" stop-color="#fff1b9" stop-opacity="0.00000"/>
+    <stop offset="0.87" stop-color="#ffeed0" stop-opacity="0.00000"/>
+    <stop offset="0.98" stop-color="#ffe4b5" stop-opacity="0.31765"/>
+    <stop offset="1" stop-color="#fff7e2" stop-opacity="0.69020"/>
+  </radialGradient>
+  <path fill-rule="evenodd" fill="url(#g4)" d="M955.00000 706.00000 A222 222 0 1 1 511.00000 706.00000 A222 222 0 1 1 955.00000 706.00000Z"/>
+  <radialGradient id="g5" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(1508 421) rotate(-34) scale(805 564)">
+    <stop offset="0" stop-color="#c5b292" stop-opacity="1.00000"/>
+    <stop offset="0.49" stop-color="#ffedda" stop-opacity="1.00000"/>
+    <stop offset="0.68" stop-color="#e6d4bc" stop-opacity="1.00000"/>
+    <stop offset="0.88" stop-color="#f6ecda" stop-opacity="1.00000"/>
+    <stop offset="0.98" stop-color="#fff9ed" stop-opacity="1.00000"/>
+    <stop offset="1" stop-color="#fffdf6" stop-opacity="1.00000"/>
+  </radialGradient>
+  <path fill-rule="evenodd" fill="url(#g5)" d="M2175.37525 -29.15029 A805 564 -34 1 1 840.62475 871.15029 A805 564 -34 1 1 2175.37525 -29.15029Z M1833.19578 215.13898 A420 227 -34 1 1 1136.80422 684.86102 A420 227 -34 1 1 1833.19578 215.13898Z"/>
+  <radialGradient id="g6" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(1435 865) rotate(-21) scale(600 326)">
+    <stop offset="0" stop-color="#fff9ef" stop-opacity="0.80000"/>
+    <stop offset="1" stop-color="#fff5dd" stop-opacity="0.00000"/>
+  </radialGradient>
+  <path fill-rule="evenodd" fill="url(#g6)" d="M2175.37525 -29.15029 A805 564 -34 1 1 840.62475 871.15029 A805 564 -34 1 1 2175.37525 -29.15029Z M1833.19578 215.13898 A420 227 -34 1 1 1136.80422 684.86102 A420 227 -34 1 1 1833.19578 215.13898Z"/>
+  <radialGradient id="g7" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(749 748) rotate(-22) scale(415 524)">
+    <stop offset="0" stop-color="#ff8310" stop-opacity="1.00000"/>
+    <stop offset="0.28" stop-color="#ffb44f" stop-opacity="0.78431"/>
+    <stop offset="0.63" stop-color="#ffc45b" stop-opacity="0.25098"/>
+    <stop offset="1" stop-color="#ffd97e" stop-opacity="0.00000"/>
+  </radialGradient>
+  <path fill-rule="evenodd" fill="url(#g7)" d="M2175.37525 -29.15029 A805 564 -34 1 1 840.62475 871.15029 A805 564 -34 1 1 2175.37525 -29.15029Z M1833.19578 215.13898 A420 227 -34 1 1 1136.80422 684.86102 A420 227 -34 1 1 1833.19578 215.13898Z"/>
+  <radialGradient id="g8" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(978 991) rotate(44) scale(310 96)">
+    <stop offset="0" stop-color="#653419" stop-opacity="0.54902"/>
+    <stop offset="1" stop-color="#61321e" stop-opacity="0.00000"/>
+  </radialGradient>
+  <path fill-rule="evenodd" fill="url(#g8)" d="M2175.37525 -29.15029 A805 564 -34 1 1 840.62475 871.15029 A805 564 -34 1 1 2175.37525 -29.15029Z M1833.19578 215.13898 A420 227 -34 1 1 1136.80422 684.86102 A420 227 -34 1 1 1833.19578 215.13898Z"/>
+  <radialGradient id="g9" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(-75 2078) rotate(0) scale(1565 1565)">
+    <stop offset="0" stop-color="#28445a" stop-opacity="1.00000"/>
+    <stop offset="0.52" stop-color="#507999" stop-opacity="1.00000"/>
+    <stop offset="0.82" stop-color="#7faaca" stop-opacity="1.00000"/>
+    <stop offset="0.95" stop-color="#9fbed2" stop-opacity="1.00000"/>
+    <stop offset="0.993" stop-color="#b8d4e3" stop-opacity="1.00000"/>
+    <stop offset="1" stop-color="#d8e6ea" stop-opacity="1.00000"/>
+  </radialGradient>
+  <path fill-rule="evenodd" fill="url(#g9)" d="M1490.00000 2078.00000 A1565 1565 0 1 1 -1640.00000 2078.00000 A1565 1565 0 1 1 1490.00000 2078.00000Z"/>
+  <radialGradient id="g10" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(724 718) rotate(27) scale(412 132)">
+    <stop offset="0" stop-color="#ffa138" stop-opacity="1.00000"/>
+    <stop offset="0.32" stop-color="#ffb579" stop-opacity="0.76471"/>
+    <stop offset="0.73" stop-color="#ffceb4" stop-opacity="0.28235"/>
+    <stop offset="1" stop-color="#ffe4d9" stop-opacity="0.00000"/>
+  </radialGradient>
+  <path fill-rule="evenodd" fill="url(#g10)" d="M1490.00000 2078.00000 A1565 1565 0 1 1 -1640.00000 2078.00000 A1565 1565 0 1 1 1490.00000 2078.00000Z"/>
+  <radialGradient id="g11" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(418 671) rotate(18) scale(524 185)">
+    <stop offset="0" stop-color="#fff8ef" stop-opacity="0.29804"/>
+    <stop offset="1" stop-color="#fff7ed" stop-opacity="0.00000"/>
+  </radialGradient>
+  <path fill-rule="evenodd" fill="url(#g11)" d="M1490.00000 2078.00000 A1565 1565 0 1 1 -1640.00000 2078.00000 A1565 1565 0 1 1 1490.00000 2078.00000Z"/>
 </svg>

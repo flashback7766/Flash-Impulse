@@ -73,7 +73,7 @@ Scope {
 
 				ColumnLayout {
 					id: layout
-					spacing: 10
+					spacing: Impulse.gap
 					anchors {
 						top: parent.top
 						topMargin: 10
@@ -107,7 +107,7 @@ Scope {
 					color: failed ? Appearance.colors.colError : Impulse.ink
 					anchors.bottom: parent.bottom
 					anchors.left: parent.left
-					anchors.margins: 10
+					anchors.margins: Impulse.controlInset
 					height: 5
 					radius: Impulse.controlRadius
 
@@ -133,7 +133,7 @@ Scope {
 					color: Impulse.field
 					anchors.bottom: parent.bottom
 					anchors.left: parent.left
-					anchors.margins: 10
+					anchors.margins: Impulse.controlInset
 					height: 5
 					radius: Impulse.controlRadius
 					width: rect.width - bar.anchors.margins * 2

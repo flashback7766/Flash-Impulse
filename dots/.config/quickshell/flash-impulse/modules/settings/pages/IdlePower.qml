@@ -21,7 +21,7 @@ ContentPage {
         required property var profile
 
         Layout.fillWidth: true
-        spacing: 4
+        spacing: Impulse.tightGap
 
         ConfigSwitch {
             buttonIcon: "lock"
@@ -50,7 +50,7 @@ ContentPage {
             Layout.topMargin: 8
             Layout.bottomMargin: 8
             implicitHeight: 1
-            color: Appearance.colors.colOutlineVariant
+            color: Impulse.line
         }
 
         ConfigSwitch {
@@ -80,7 +80,7 @@ ContentPage {
             Layout.topMargin: 8
             Layout.bottomMargin: 8
             implicitHeight: 1
-            color: Appearance.colors.colOutlineVariant
+            color: Impulse.line
         }
 
         ConfigSwitch {
@@ -132,12 +132,12 @@ ContentPage {
         title: Translation.tr("What locking always does")
         card: false
 
-        StyledText {
+        ImpulseText {
             Layout.fillWidth: true
             Layout.leftMargin: 4
             wrapMode: Text.Wrap
             font.pixelSize: Appearance.font.pixelSize.smaller
-            color: Appearance.colors.colSubtext
+            color: Impulse.muted
             text: Translation.tr("The screen locks before every sleep regardless of the timers above, whether idle time triggered it or the lid did — so turning off \"Lock\" here only means the screen stays unlocked while it's merely sitting idle, not while it's actually asleep.")
         }
     }

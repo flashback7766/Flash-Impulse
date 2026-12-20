@@ -12,7 +12,7 @@ GroupButton {
     id: root
     readonly property bool settingsWindow: Window.window?.objectName === "flashImpulseSettings"
     horizontalPadding: settingsWindow ? 10 : 12
-    verticalPadding: 8
+    verticalPadding: Impulse.gap
     bounce: false
     property string buttonIcon
     property bool leftmost: false

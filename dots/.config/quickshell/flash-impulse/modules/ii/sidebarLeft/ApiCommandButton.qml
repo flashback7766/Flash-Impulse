@@ -6,8 +6,8 @@ GroupButton {
     id: button
     property string buttonText
 
-    horizontalPadding: 8
-    verticalPadding: 6
+    horizontalPadding: Impulse.gap
+    verticalPadding: Impulse.iconGap
 
     baseWidth: contentItem.implicitWidth + horizontalPadding * 2
     clickedWidth: baseWidth + 14

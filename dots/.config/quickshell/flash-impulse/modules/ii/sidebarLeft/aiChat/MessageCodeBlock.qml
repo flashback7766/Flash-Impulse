@@ -67,7 +67,7 @@ ColumnLayout {
             anchors.right: parent.right
             anchors.leftMargin: codeBlockHeaderPadding
             anchors.rightMargin: codeBlockHeaderPadding
-            spacing: 5
+            spacing: Impulse.iconGap
 
             MaterialSymbol {
                 Layout.leftMargin: 10
@@ -274,7 +274,7 @@ ColumnLayout {
                                 anchors.bottom: parent.bottom
                                 anchors.left: parent.left
                                 anchors.right: parent.right
-                                padding: 5
+                                padding: Impulse.iconGap
                                 policy: root.wrapCode ? ScrollBar.AlwaysOff : ScrollBar.AsNeeded
                                 opacity: visualSize == 1 ? 0 : 1
                                 visible: opacity > 0

@@ -12,8 +12,8 @@ Scope {
     readonly property bool compact: Config.options.sidebar.layout === "compact"
     readonly property bool fromBottom: Config.options.bar.bottom && !Config.options.bar.vertical
     readonly property bool modern: compact || Config.options.sidebar.layout === "full"
-    readonly property int edge: modern ? (compact ? 16 : 12) : Appearance.sizes.hyprlandGapsOut
-    readonly property int gap: modern ? 12 : Appearance.sizes.hyprlandGapsOut
+    readonly property int edge: Appearance.sizes.hyprlandGapsOut
+    readonly property int gap: edge
     readonly property int sidebarWidth: modern ? (compact ? 456 : 426) + edge + Appearance.sizes.elevationMargin : Appearance.sizes.sidebarWidth
 
     PanelWindow {

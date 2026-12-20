@@ -10,8 +10,8 @@ RippleButton {
     id: root
 
     property string buttonText
-    padding: 14
-    implicitHeight: 36
+    padding: Impulse.cardInset
+    implicitHeight: Impulse.controlHeight
     implicitWidth: buttonTextWidget.implicitWidth + padding * 2
     buttonRadius: Appearance.rounding.small
 

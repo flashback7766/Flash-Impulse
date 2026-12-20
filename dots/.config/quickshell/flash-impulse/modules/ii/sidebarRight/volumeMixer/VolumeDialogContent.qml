@@ -13,7 +13,7 @@ ColumnLayout {
     readonly property list<var> appPwNodes: isSink ? Audio.outputAppNodes : Audio.inputAppNodes
     readonly property list<var> devices: isSink ? Audio.outputDevices : Audio.inputDevices
     readonly property bool hasApps: appPwNodes.length > 0
-    spacing: 16
+    spacing: Impulse.sectionGap
 
     DialogSectionListView {
         Layout.fillHeight: true
@@ -75,7 +75,7 @@ ColumnLayout {
         rightMargin: 20
 
         clip: true
-        spacing: 4
+        spacing: Impulse.tightGap
         animateAppearance: false
     }
 }

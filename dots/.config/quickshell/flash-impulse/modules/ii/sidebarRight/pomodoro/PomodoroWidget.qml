@@ -63,7 +63,7 @@ Item {
             Layout.topMargin: 10
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: 10
+            spacing: Impulse.gap
             clip: true
             currentIndex: tabBar.currentIndex
 

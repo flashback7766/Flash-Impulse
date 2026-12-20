@@ -23,8 +23,31 @@ Singleton {
     readonly property color surface: dark ? "#222427" : "#e8e7e3"
     readonly property color card: dark ? "#1d1e20" : "#efeeea"
     readonly property color raised: dark ? "#2a2c2f" : "#e2e1dc"
+    // Spacing follows the content hierarchy, independent of corner rounding.
+    readonly property int textGap: 2
+    readonly property int tightGap: 4
+    readonly property int iconGap: 6
+    readonly property int gap: 8
+    readonly property int groupGap: 12
+    readonly property int sectionGap: 16
+    readonly property int controlInset: 10
+    readonly property int cardInset: 12
+    readonly property int panelInset: 16
+    readonly property int pageInset: 20
+    readonly property int wideInset: 32
+    function pageMargin(width: real): int {
+        return width < 740 ? pageInset : wideInset
+    }
+
+    readonly property int smallRadius: 5
     readonly property int controlRadius: 7
+    readonly property int cardRadius: 10
     readonly property int panelRadius: 12
+
+    readonly property int compactHeight: 32
+    readonly property int controlHeight: 36
+    readonly property int rowHeight: 40
+    readonly property int touchHeight: 44
     readonly property color field: dark ? "#36383b" : "#dfdfdd"
     readonly property color line: dark ? "#24ffffff" : "#24242529"
     readonly property color ink: dark ? "#f5f4f1" : "#22252b"

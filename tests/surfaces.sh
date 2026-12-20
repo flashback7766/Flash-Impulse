@@ -65,4 +65,4 @@ if ! wait "$shell_pid" || ! grep -q SURFACES_PASS "$tmp/log" ||
     cat "$tmp/log"
     exit 1
 fi
-echo "Lock, OSD, overlay and session tests passed"
+echo "Bar motion, lock, OSD, overlay and session tests passed"

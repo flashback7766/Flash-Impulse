@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 
+import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
 import QtQuick
@@ -10,7 +11,7 @@ StyledListView { // Scrollable window
     property bool popup: false
     fadeEdges: !popup
 
-    spacing: 3
+    spacing: Impulse.tightGap
 
     model: ScriptModel {
         values: root.popup ? Notifications.popupAppNameList : Notifications.appNameList

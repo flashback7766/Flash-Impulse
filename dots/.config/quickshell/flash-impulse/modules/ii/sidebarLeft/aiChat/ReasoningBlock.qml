@@ -112,7 +112,7 @@ Rectangle {
                 anchors.fill: parent
                 anchors.leftMargin: 8
                 anchors.rightMargin: 6
-                spacing: 8
+                spacing: Impulse.gap
 
                 MaterialSymbol {
                     id: brainIcon
@@ -182,7 +182,7 @@ Rectangle {
 
             ColumnLayout {
                 width: contentColumn.width
-                spacing: 6
+                spacing: Impulse.iconGap
 
                 Repeater {
                     model: ScriptModel {
@@ -198,7 +198,7 @@ Rectangle {
                         Layout.leftMargin: 8
                         Layout.rightMargin: 8
                         Layout.bottomMargin: stepRow.index === root.steps.length - 1 ? 8 : 0
-                        spacing: 8
+                        spacing: Impulse.gap
 
                         StyledText { // Step number
                             Layout.alignment: Qt.AlignTop

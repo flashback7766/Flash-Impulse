@@ -102,7 +102,7 @@ ContentPage {
         }
         Flow {
             Layout.fillWidth: true
-            spacing: 8
+            spacing: Impulse.gap
             RippleButtonWithIcon {
                 materialIcon: "password"
                 mainText: Translation.tr("Change password")

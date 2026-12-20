@@ -38,7 +38,7 @@ Rectangle {
     }
     signal navigate(string destination)
     signal dismiss()
-    color: Impulse.dark ? "#1c1d20" : "#eeede9"
+    color: Impulse.surface
 
     function focusSearch() {
         search.forceActiveFocus()
@@ -70,27 +70,27 @@ Rectangle {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 14
-        spacing: 12
+        anchors.margins: Impulse.cardInset
+        spacing: Impulse.groupGap
         ImpulseButton {
             Layout.fillWidth: true
-            implicitHeight: 40
+            implicitHeight: Impulse.rowHeight
             Accessible.name: Translation.tr("Home")
             onClicked: { nav.clearFilter(); nav.navigate("home") }
             RowLayout {
                 anchors.left: parent.left
                 anchors.leftMargin: 9
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 11
+                spacing: Impulse.controlInset
                 ImpulseMark {}
                 ImpulseText { text: "Flash-Impulse"; weight: 710; font.pixelSize: 18; font.letterSpacing: -0.45 }
             }
         }
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: 39
-            radius: 8
-            color: Impulse.base
+            implicitHeight: Impulse.controlHeight
+            radius: Impulse.controlRadius
+            color: Impulse.field
             border.width: 1
             border.color: search.activeFocus ? Impulse.accent : Impulse.line
             Behavior on border.color { ColorAnimation { duration: Impulse.ms(145) } }
@@ -98,7 +98,7 @@ Rectangle {
                 anchors.fill: parent
                 anchors.leftMargin: 11
                 anchors.rightMargin: 6
-                spacing: 7
+                spacing: Impulse.gap
                 MaterialSymbol { text: "search"; color: Impulse.muted; iconSize: 18 }
                 TextField {
                     id: search
@@ -135,8 +135,8 @@ Rectangle {
                 }
                 ImpulseButton {
                     visible: !!search.text
-                    implicitWidth: 26
-                    implicitHeight: 26
+                    implicitWidth: Impulse.compactHeight
+                    implicitHeight: Impulse.compactHeight
                     Accessible.name: Translation.tr("Clear")
                     onClicked: { search.clear(); search.forceActiveFocus() }
                     MaterialSymbol { anchors.centerIn: parent; text: "close"; color: Impulse.muted; iconSize: 16 }
@@ -150,7 +150,7 @@ Rectangle {
             Layout.fillHeight: true
             boundsBehavior: Flickable.StopAtBounds
             clip: true
-            spacing: 2
+            spacing: Impulse.textGap
             model: nav.results
             ScrollBar.vertical: StyledScrollBar { implicitWidth: 8 }
             highlightMoveDuration: Impulse.ms(145)
@@ -174,7 +174,7 @@ Rectangle {
                     && nav.results[index - 1]?.category !== modelData.category
                 Item {
                     width: parent.width
-                    height: entry.starts ? 37 : 0
+                    height: entry.starts ? Impulse.rowHeight : 0
                     visible: entry.starts
                     ImpulseText {
                         x: 11
@@ -189,7 +189,7 @@ Rectangle {
                 ImpulseButton {
                     id: link
                     width: entry.width
-                    height: nav.filtering ? 57 : 37
+                    height: nav.filtering ? Impulse.rowHeight + 17 : Impulse.rowHeight
                     toggled: search.activeFocus || links.activeFocus
                         ? links.currentIndex === entry.index : entry.modelData.id === nav.currentId
                     colBackgroundHover: Qt.alpha(Impulse.ink, 0.055)
@@ -208,7 +208,7 @@ Rectangle {
                         anchors.fill: parent
                         anchors.leftMargin: 11
                         anchors.rightMargin: 6
-                        spacing: 11
+                        spacing: Impulse.controlInset
                         MaterialSymbol {
                             text: entry.modelData.icon
                             rotation: entry.modelData.iconRotation ?? 0
@@ -250,7 +250,7 @@ Rectangle {
         ImpulseButton {
             id: file
             Layout.fillWidth: true
-            implicitHeight: 36
+            implicitHeight: Impulse.controlHeight
             property bool copied: false
             Accessible.name: Translation.tr("Config file")
             onClicked: Qt.openUrlExternally("file://" + Directories.shellConfigPath)
@@ -264,7 +264,7 @@ Rectangle {
                 anchors.fill: parent
                 anchors.leftMargin: 11
                 anchors.rightMargin: 10
-                spacing: 10
+                spacing: Impulse.gap
                 MaterialSymbol { text: file.copied ? "check" : "data_object"; iconSize: 19; color: Impulse.muted }
                 ImpulseText { Layout.fillWidth: true; text: file.copied ? Translation.tr("Path copied") : Translation.tr("Config file"); color: Impulse.muted }
                 MaterialSymbol { iconSize: 16; text: "north_east"; color: Impulse.muted }

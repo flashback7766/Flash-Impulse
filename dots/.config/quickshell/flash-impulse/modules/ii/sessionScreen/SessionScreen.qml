@@ -213,11 +213,11 @@ Scope {
 
                 ColumnLayout {
                     id: column
-                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
-                    spacing: 12
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: Impulse.panelInset }
+                    spacing: Impulse.groupGap
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 10
+                        spacing: Impulse.gap
                         MaterialSymbol { text: "power_settings_new"; color: Impulse.accent; iconSize: 23 }
                         ImpulseText {
                             Layout.fillWidth: true
@@ -254,8 +254,8 @@ Scope {
                             height: parent.gridHeight
                             columns: panel.width < 570 && sessionRoot.height > 480 ? 2 : 4
                             rows: 8 / columns
-                            columnSpacing: 8
-                            rowSpacing: 8
+                            columnSpacing: Impulse.gap
+                            rowSpacing: Impulse.gap
                             readonly property int cellHeight: Math.min(110, Math.max(62, Math.floor((sessionRoot.height - 148 - warnings.implicitHeight) / rows)))
                             enabled: !sessionRoot.confirming
                             opacity: enabled ? 1 : 0
@@ -290,7 +290,7 @@ Scope {
                             opacity: enabled ? 1 : 0
                             visible: enabled || opacity > 0
                             Behavior on opacity { ImpulseMove { time: 160 } }
-                            spacing: 12
+                            spacing: Impulse.groupGap
                             ImpulseText {
                                 Layout.fillWidth: true
                                 horizontalAlignment: Text.AlignHCenter
@@ -299,7 +299,7 @@ Scope {
                                 wrapMode: Text.Wrap
                             }
                             RowLayout {
-                                spacing: 8
+                                spacing: Impulse.gap
                                 HoverHandler { id: onConfirmation; acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad }
                                 SessionActionButton {
                                     id: cancel

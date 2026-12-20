@@ -148,7 +148,7 @@ Column {
     }
 
     Column {
-        spacing: 4
+        spacing: Impulse.tightGap
         Repeater {
             id: repeater
             model: {
@@ -171,12 +171,12 @@ Column {
         property string categoryName: ""
 
         Row {
-            spacing: 16
+            spacing: Impulse.sectionGap
             Row {
                 id: modRow
                 Component.onCompleted: root.maxBindWidth = Math.max(root.maxBindWidth, implicitWidth)
                 width: root.maxBindWidth
-                spacing: 4
+                spacing: Impulse.tightGap
                 Repeater {
                     model: {
                         const modList = root.modMaskToStringList(bindLine.keyData.modmask).map(mod => root.keySubstitutions[mod] || mod)

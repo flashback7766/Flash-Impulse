@@ -40,7 +40,7 @@ Item {
             rightMargin: root.vertical ? 4 : 0
         }
         color: Config.options?.bar.borderless ? "transparent" : (root.standalone ? Appearance.colors.colLayer0 : Appearance.colors.colLayer1)
-        radius: root.standalone ? Appearance.rounding.full : Appearance.rounding.small
+        radius: root.standalone ? Impulse.cardRadius : Impulse.controlRadius
         border.width: root.standalone ? 1 : 0
         border.color: Appearance.colors.colLayer0Border
     }

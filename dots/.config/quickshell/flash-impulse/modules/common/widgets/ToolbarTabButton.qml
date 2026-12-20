@@ -10,9 +10,9 @@ RippleButton {
     id: root
     required property string materialSymbol
     required property bool current
-    horizontalPadding: 10
+    horizontalPadding: Impulse.controlInset
 
-    implicitHeight: 40
+    implicitHeight: Impulse.rowHeight
     implicitWidth: implicitContentWidth + horizontalPadding * 2
     buttonRadius: Appearance.rounding.small
 
@@ -23,7 +23,7 @@ RippleButton {
     contentItem: Row {
         id: contentRow
         anchors.centerIn: parent
-        spacing: 6
+        spacing: Impulse.iconGap
 
         MaterialSymbol {
             id: icon

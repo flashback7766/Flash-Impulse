@@ -48,12 +48,12 @@ Item {
     ColumnLayout {
         id: calendarColumn
         anchors.centerIn: parent
-        spacing: 5
+        spacing: Impulse.iconGap
 
         // Calendar header
         RowLayout {
             Layout.fillWidth: true
-            spacing: 5
+            spacing: Impulse.iconGap
             CalendarHeaderButton {
                 clip: true
                 readonly property string monthName: {
@@ -101,7 +101,7 @@ Item {
             id: weekDaysRow
             Layout.alignment: Qt.AlignHCenter
             Layout.fillHeight: false
-            spacing: 5
+            spacing: Impulse.iconGap
             Repeater {
                 model: 7
                 delegate: CalendarDayButton {
@@ -120,7 +120,7 @@ Item {
             delegate: RowLayout {
                 Layout.alignment: Qt.AlignHCenter
                 Layout.fillHeight: false
-                spacing: 5
+                spacing: Impulse.iconGap
                 Repeater {
                     model: Array(7).fill(modelData)
                     delegate: CalendarDayButton {

@@ -8,11 +8,11 @@ GroupButton {
     property string buttonIcon: ""
     property string buttonText: ""
 
-    baseHeight: 36
+    baseHeight: Impulse.controlHeight
     baseWidth: content.implicitWidth + 46
     clickedWidth: baseWidth + 6
 
-    buttonRadius: baseHeight / 2
+    buttonRadius: Impulse.controlRadius
     buttonRadiusPressed: Appearance.rounding.small
     colBackground: Appearance.colors.colLayer2
     colBackgroundHover: Appearance.colors.colLayer2Hover
@@ -27,7 +27,7 @@ GroupButton {
         RowLayout {
             id: contentRowLayout
             anchors.centerIn: parent
-            spacing: 5
+            spacing: Impulse.iconGap
             MaterialSymbol {
                 visible: buttonIcon !== ""
                 text: buttonIcon

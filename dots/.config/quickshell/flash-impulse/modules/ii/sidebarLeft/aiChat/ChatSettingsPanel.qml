@@ -28,7 +28,7 @@ Item {
     // closing the sidebar for a while takes the whole thing with it anyway.
     property bool everShown: false
     // One side inset for the sheet, matching the history sheet next door.
-    readonly property real inset: 12
+    readonly property real inset: Impulse.cardInset
     signal requestClose
 
     function open() {
@@ -86,14 +86,14 @@ Item {
         Loader {
             id: contentLoader
             anchors.fill: parent
-            anchors.margins: 12
+            anchors.margins: Impulse.cardInset
             active: root.everShown
             sourceComponent: ColumnLayout {
-                spacing: 8
+                spacing: Impulse.gap
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 4
+                    spacing: Impulse.tightGap
 
                     StyledText {
                         Layout.fillWidth: true
@@ -140,7 +140,7 @@ Item {
                     ColumnLayout {
                         id: settingsColumn
                         width: parent.width
-                        spacing: 6
+                        spacing: Impulse.iconGap
 
                         // ---- What it may do without asking ------------------------
 
@@ -180,9 +180,9 @@ Item {
 
                                 RowLayout {
                                     anchors.fill: parent
-                                    anchors.margins: 8
+                                    anchors.margins: Impulse.gap
                                     anchors.leftMargin: 10
-                                    spacing: 10
+                                    spacing: Impulse.gap
 
                                     MaterialSymbol {
                                         Layout.alignment: Qt.AlignVCenter
@@ -233,7 +233,7 @@ Item {
                             Layout.fillWidth: true
                             Layout.leftMargin: root.inset
                             Layout.rightMargin: root.inset
-                            spacing: 6
+                            spacing: Impulse.iconGap
 
                             Repeater {
                                 model: Ai.promptProfiles
@@ -253,7 +253,7 @@ Item {
 
                                     contentItem: RowLayout {
                                         id: profileRow
-                                        spacing: 5
+                                        spacing: Impulse.iconGap
                                         MaterialSymbol {
                                             Layout.alignment: Qt.AlignVCenter
                                             iconSize: Appearance.font.pixelSize.normal
@@ -295,7 +295,7 @@ Item {
                             Layout.fillWidth: true
                             Layout.leftMargin: root.inset
                             Layout.rightMargin: root.inset
-                            spacing: 10
+                            spacing: Impulse.gap
 
                             StyledSlider {
                                 id: temperatureSlider
@@ -374,11 +374,11 @@ Item {
                                 Layout.leftMargin: root.inset
                                 Layout.rightMargin: root.inset
                                 Layout.bottomMargin: 6
-                                spacing: 4
+                                spacing: Impulse.tightGap
 
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    spacing: 8
+                                    spacing: Impulse.gap
 
                                     MaterialSymbol {
                                         iconSize: Appearance.font.pixelSize.normal
@@ -500,7 +500,7 @@ Item {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     visible: providerRow.editing
-                                    spacing: 6
+                                    spacing: Impulse.iconGap
 
                                     MaterialTextField {
                                         id: keyField
@@ -556,7 +556,7 @@ Item {
                                     anchors.fill: parent
                                     anchors.leftMargin: 10
                                     anchors.rightMargin: 4
-                                    spacing: 6
+                                    spacing: Impulse.iconGap
 
                                     MaterialSymbol {
                                         Layout.alignment: Qt.AlignVCenter
@@ -603,7 +603,7 @@ Item {
                             onClicked: Ai.memory.forgetAll()
                             contentItem: RowLayout {
                                 id: forgetAllRow
-                                spacing: 5
+                                spacing: Impulse.iconGap
                                 MaterialSymbol {
                                     iconSize: Appearance.font.pixelSize.normal
                                     color: Appearance.m3colors.m3error
@@ -659,12 +659,12 @@ Item {
                                     anchors.left: parent.left
                                     anchors.right: parent.right
                                     anchors.top: parent.top
-                                    anchors.margins: 8
-                                    spacing: 2
+                                    anchors.margins: Impulse.gap
+                                    spacing: Impulse.textGap
 
                                     RowLayout {
                                         Layout.fillWidth: true
-                                        spacing: 6
+                                        spacing: Impulse.iconGap
 
                                         MaterialSymbol {
                                             Layout.alignment: Qt.AlignVCenter
@@ -756,7 +756,7 @@ Item {
                             Layout.leftMargin: root.inset
                             Layout.rightMargin: root.inset
                             Layout.topMargin: 6
-                            spacing: 6
+                            spacing: Impulse.iconGap
 
                             MaterialTextField {
                                 id: mcpNameField
@@ -809,10 +809,10 @@ Item {
                             Layout.leftMargin: root.inset
                             Layout.rightMargin: root.inset
                             Layout.bottomMargin: 10
-                            spacing: 8
+                            spacing: Impulse.gap
 
                             RippleButton {
-                                implicitHeight: 32
+                                implicitHeight: Impulse.compactHeight
                                 buttonRadius: Appearance.rounding.small
                                 colBackground: Appearance.colors.colLayer2
                                 colBackgroundHover: Appearance.colors.colLayer2Hover
@@ -822,7 +822,7 @@ Item {
                                     root.close();
                                 }
                                 contentItem: RowLayout {
-                                    spacing: 5
+                                    spacing: Impulse.iconGap
                                     MaterialSymbol {
                                         iconSize: Appearance.font.pixelSize.normal
                                         color: Appearance.colors.colOnLayer2
@@ -879,9 +879,9 @@ Item {
 
         RowLayout {
             anchors.fill: parent
-            anchors.margins: 8
+            anchors.margins: Impulse.gap
             anchors.leftMargin: 10
-            spacing: 10
+            spacing: Impulse.gap
 
             ColumnLayout {
                 id: toggleColumn

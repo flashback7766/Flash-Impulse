@@ -10,7 +10,7 @@ import qs.modules.common.functions
 
 RowLayout {
     id: root
-    spacing: 6
+    spacing: Impulse.iconGap
     property bool animateWidth: false
     signal acceptFirst()
     signal focusResults()
@@ -57,7 +57,7 @@ RowLayout {
         id: searchInput
         Layout.topMargin: 4
         Layout.bottomMargin: 4
-        implicitHeight: 40
+        implicitHeight: Impulse.rowHeight
         focus: GlobalStates.overviewOpen
         font.pixelSize: Appearance.font.pixelSize.small
         placeholderText: Translation.tr("Search, calculate or run")

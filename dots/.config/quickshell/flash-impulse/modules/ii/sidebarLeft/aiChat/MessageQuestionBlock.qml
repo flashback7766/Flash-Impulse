@@ -60,8 +60,8 @@ Item {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.margins: 8
-            spacing: 10
+            anchors.margins: Impulse.gap
+            spacing: Impulse.gap
 
             Repeater {
                 model: root.questions
@@ -74,11 +74,11 @@ Item {
                     readonly property bool multi: questionEntry.modelData.multiSelect === true
 
                     Layout.fillWidth: true
-                    spacing: 6
+                    spacing: Impulse.iconGap
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 6
+                        spacing: Impulse.iconGap
 
                         MaterialSymbol {
                             Layout.alignment: Qt.AlignTop
@@ -127,7 +127,7 @@ Item {
                         Layout.fillWidth: true
                         Layout.leftMargin: 26
                         visible: root.pending
-                        spacing: 4
+                        spacing: Impulse.tightGap
 
                         Repeater {
                             model: questionEntry.options
@@ -151,7 +151,7 @@ Item {
 
                                 contentItem: RowLayout {
                                     id: optionRow
-                                    spacing: 8
+                                    spacing: Impulse.gap
 
                                     // A tick box when several answers are allowed,
                                     // a dot when only one is: the control says
@@ -208,7 +208,7 @@ Item {
                         Layout.fillWidth: true
                         Layout.leftMargin: 26
                         visible: !root.pending
-                        spacing: 6
+                        spacing: Impulse.iconGap
 
                         StyledText {
                             font.pixelSize: Appearance.font.pixelSize.smaller
@@ -233,7 +233,7 @@ Item {
                 visible: root.pending && root.needsConfirm
                 enabled: root.complete
                 opacity: enabled ? 1 : 0.5
-                implicitHeight: 32
+                implicitHeight: Impulse.compactHeight
                 buttonRadius: Appearance.rounding.small
                 colBackground: Appearance.colors.colTertiaryContainer
                 colBackgroundHover: Appearance.colors.colSecondaryContainerHover

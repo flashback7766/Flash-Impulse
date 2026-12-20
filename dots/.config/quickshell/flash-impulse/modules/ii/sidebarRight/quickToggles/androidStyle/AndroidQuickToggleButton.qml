@@ -55,7 +55,7 @@ GroupButton {
     }
 
     enabled: available || editMode
-    padding: 6
+    padding: Impulse.iconGap
     horizontalPadding: padding
     verticalPadding: padding
 
@@ -63,7 +63,7 @@ GroupButton {
     colBackgroundToggled: (altAction && expandedSize) ? Appearance.colors.colLayer2 : Appearance.colors.colPrimary
     colBackgroundToggledHover: (altAction && expandedSize) ? Appearance.colors.colLayer2Hover : Appearance.colors.colPrimaryHover
     colBackgroundToggledActive: (altAction && expandedSize) ? Appearance.colors.colLayer2Active : Appearance.colors.colPrimaryActive
-    buttonRadius: toggled ? Appearance.rounding.large : height / 2
+    buttonRadius: Impulse.cardRadius
     buttonRadiusPressed: Appearance.rounding.normal
     property color colText: (toggled && !(altAction && expandedSize) && enabled) ? Appearance.colors.colOnPrimary : ColorUtils.transparentize(Appearance.colors.colOnLayer2, enabled ? 0 : 0.7)
     property color colIcon: expandedSize ? ((root.toggled) ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer3) : colText
@@ -75,7 +75,7 @@ GroupButton {
 
     contentItem: RowLayout {
         id: contentItem
-        spacing: 4
+        spacing: Impulse.tightGap
         anchors {
             centerIn: root.expandedSize ? undefined : parent
             fill: root.expandedSize ? parent : undefined
@@ -102,7 +102,7 @@ GroupButton {
                 id: iconBackground
                 anchors.fill: parent
                 implicitWidth: height
-                radius: root.radius - root.verticalPadding
+                radius: Impulse.controlRadius
                 color: {
                     const baseColor = root.toggled ? Appearance.colors.colPrimary : Appearance.colors.colLayer3
                     const transparentizeAmount = (root.altAction && root.expandedSize) ? 0 : 1

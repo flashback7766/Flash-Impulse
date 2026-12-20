@@ -97,7 +97,7 @@ Scope {
                 width: parent.width
                 y: 6 + (panel.above ? -6 : 6) * (1 - root.reveal)
                 opacity: root.reveal
-                spacing: 5
+                spacing: Impulse.iconGap
                 Loader {
                     width: parent.width
                     source: root.currentIndicator === "brightness" ? "indicators/BrightnessIndicator.qml"

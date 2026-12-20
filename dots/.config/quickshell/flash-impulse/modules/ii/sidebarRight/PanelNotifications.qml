@@ -16,7 +16,7 @@ ColumnLayout {
     Behavior on feedHeight { enabled: root.entrance > 0; ImpulseMove { time: 315; easing.type: Easing.InOutCubic } }
     readonly property bool folded: compact && !expanded
     readonly property int extra: Math.max(0, Notifications.appNameList.length - 1)
-    spacing: 6
+    spacing: Impulse.iconGap
     Layout.minimumHeight: implicitHeight
 
     onEntranceChanged: if (entrance === 0) expanded = false
@@ -25,7 +25,7 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         Layout.leftMargin: 4
-        spacing: 8
+        spacing: Impulse.gap
         ImpulseText {
             text: Translation.tr("Notifications")
             font.pixelSize: 17
@@ -34,7 +34,7 @@ ColumnLayout {
         Rectangle {
             implicitWidth: Math.max(21, countLabel.implicitWidth + 10)
             implicitHeight: 21
-            radius: 5
+            radius: Impulse.smallRadius
             color: Impulse.surface
             ImpulseText {
                 id: countLabel
@@ -47,7 +47,7 @@ ColumnLayout {
         Item { Layout.fillWidth: true }
         PanelAction {
             implicitWidth: 32
-            implicitHeight: 32
+            implicitHeight: Impulse.compactHeight
             colBackground: "transparent"
             symbol: Notifications.silent ? "notifications_paused" : "notifications"
             hint: Translation.tr("Do not disturb")
@@ -56,8 +56,8 @@ ColumnLayout {
         }
         ImpulseButton {
             implicitWidth: clearText.implicitWidth + 10
-            implicitHeight: 32
-            buttonRadius: 6
+            implicitHeight: Impulse.compactHeight
+            buttonRadius: Impulse.controlRadius
             enabled: Notifications.list.length > 0
             onClicked: Notifications.discardAllNotifications()
             ImpulseText {
@@ -79,7 +79,7 @@ ColumnLayout {
         Layout.minimumHeight: Math.round(root.feedHeight)
         Layout.preferredHeight: Layout.minimumHeight
         clip: true
-        spacing: 7
+        spacing: Impulse.gap
         model: ScriptModel {
             values: root.folded && root.feedHeight <= 73 ? Notifications.appNameList.slice(0, 1) : Notifications.appNameList
         }
@@ -109,8 +109,8 @@ ColumnLayout {
         visible: root.compact && (root.extra > 0 || root.expanded)
         Layout.alignment: Qt.AlignHCenter
         implicitWidth: moreRow.implicitWidth + 20
-        implicitHeight: 30
-        buttonRadius: 6
+        implicitHeight: Impulse.compactHeight
+        buttonRadius: Impulse.controlRadius
         onClicked: {
             root.expanded = !root.expanded
             feed.positionViewAtBeginning()

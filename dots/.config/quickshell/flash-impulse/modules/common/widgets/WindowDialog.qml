@@ -10,7 +10,7 @@ Rectangle {
     default property alias contentData: contentColumn.data
     property real backgroundHeight: contentColumn.implicitHeight + inset * 2
     property real backgroundWidth: 350
-    readonly property real inset: Appearance.rounding.large
+    readonly property real inset: Impulse.cardInset
     property bool constrained: false
     implicitWidth: backgroundWidth
     implicitHeight: backgroundHeight
@@ -40,10 +40,10 @@ Rectangle {
     Rectangle {
         id: dialogBackground
         anchors.centerIn: parent
-        width: Math.min(root.backgroundWidth, Math.max(0, root.width - (root.constrained ? 24 : 0)))
-        height: Math.min(root.backgroundHeight, Math.max(0, root.height - (root.constrained ? 24 : 0)))
+        width: Math.min(root.backgroundWidth, Math.max(0, root.width - (root.constrained ? 2 * root.inset : 0)))
+        height: Math.min(root.backgroundHeight, Math.max(0, root.height - (root.constrained ? 2 * root.inset : 0)))
         transform: Translate { y: Math.round((1 - root.progress) * 12) }
-        radius: root.inset
+        radius: Impulse.panelRadius
         color: Appearance.colors.colLayer3Base
         border.color: Impulse.line
         border.width: 1
@@ -67,7 +67,7 @@ Rectangle {
                 id: contentColumn
                 width: viewport.width
                 height: viewport.contentHeight
-                spacing: 16
+                spacing: Impulse.sectionGap
             }
         }
     }

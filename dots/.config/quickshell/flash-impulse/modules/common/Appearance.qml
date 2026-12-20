@@ -201,9 +201,9 @@ Singleton {
     rounding: QtObject {
         property int unsharpen: 2
         property int unsharpenmore: 6
-        property int verysmall: 5
+        property int verysmall: Impulse.smallRadius
         property int small: Impulse.controlRadius
-        property int normal: 9
+        property int normal: Impulse.cardRadius
         property int large: Impulse.panelRadius
         property int verylarge: 16
         property int full: 9999

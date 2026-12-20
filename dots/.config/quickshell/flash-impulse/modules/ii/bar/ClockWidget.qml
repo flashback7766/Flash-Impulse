@@ -14,7 +14,7 @@ Item {
     RowLayout {
         id: rowLayout
         anchors.centerIn: parent
-        spacing: 4
+        spacing: Impulse.tightGap
 
         StyledText {
             font.pixelSize: Appearance.font.pixelSize.large

@@ -136,7 +136,7 @@ Item { // Bar content region
             bottom: parent.bottom
             horizontalCenter: parent.horizontalCenter
         }
-        spacing: 4
+        spacing: Impulse.tightGap
 
         BarGroup {
             id: leftCenterGroup
@@ -268,7 +268,7 @@ Item { // Bar content region
         RowLayout {
             id: rightSectionRowLayout
             anchors.fill: parent
-            spacing: 5
+            spacing: Impulse.iconGap
             layoutDirection: Qt.RightToLeft
 
             RippleButton { // Right sidebar button

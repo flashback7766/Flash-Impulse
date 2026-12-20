@@ -17,7 +17,7 @@ ContentPage {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 16
+            spacing: Impulse.sectionGap
 
             Item {
                 Layout.alignment: Qt.AlignTop
@@ -27,7 +27,7 @@ ContentPage {
             }
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 10
+                spacing: Impulse.gap
 
                 StyledText {
                     Layout.fillWidth: true
@@ -63,11 +63,11 @@ ContentPage {
 
                 Layout.fillWidth: true
                 Layout.leftMargin: 8
-                spacing: 12
+                spacing: Impulse.groupGap
 
                 RowLayout {
                     Layout.preferredWidth: 130
-                    spacing: 4
+                    spacing: Impulse.tightGap
 
                     KeyboardKey {
                         key: Config.options.cheatsheet.superKey ?? "󰖳"

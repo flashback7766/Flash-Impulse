@@ -41,7 +41,7 @@ DialogListItem {
 
         RowLayout {
             // Name
-            spacing: 10
+            spacing: Impulse.gap
 
             MaterialSymbol {
                 iconSize: Appearance.font.pixelSize.larger
@@ -50,7 +50,7 @@ DialogListItem {
             }
 
             ColumnLayout {
-                spacing: 2
+                spacing: Impulse.textGap
                 Layout.fillWidth: true
                 ImpulseText {
                     Layout.fillWidth: true

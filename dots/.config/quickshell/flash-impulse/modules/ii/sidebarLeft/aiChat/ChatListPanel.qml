@@ -180,17 +180,17 @@ print(json.dumps(hits))
         Loader {
             id: contentLoader
             anchors.fill: parent
-            anchors.margins: 12
+            anchors.margins: Impulse.cardInset
             active: root.everShown
             sourceComponent: ColumnLayout {
                 property alias searchText: searchField.text
                 function focusSearch() { searchField.forceActiveFocus(); }
                 function clearSearch() { searchField.text = ""; }
-                spacing: 10
+                spacing: Impulse.gap
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 4
+                    spacing: Impulse.tightGap
 
                     StyledText {
                         Layout.fillWidth: true
@@ -260,7 +260,7 @@ print(json.dumps(hits))
                     Layout.fillWidth: true
                     Layout.topMargin: 40
                     visible: root.rows.length === 0
-                    spacing: 6
+                    spacing: Impulse.iconGap
 
                     MaterialSymbol {
                         Layout.alignment: Qt.AlignHCenter
@@ -368,12 +368,12 @@ print(json.dumps(hits))
                                     anchors.rightMargin: 4
                                     anchors.topMargin: 9
                                     anchors.bottomMargin: 9
-                                    spacing: 4
+                                    spacing: Impulse.tightGap
 
                                     ColumnLayout {
                                         id: rowColumn
                                         Layout.fillWidth: true
-                                        spacing: 2
+                                        spacing: Impulse.textGap
 
                                         StyledText {
                                             Layout.fillWidth: true

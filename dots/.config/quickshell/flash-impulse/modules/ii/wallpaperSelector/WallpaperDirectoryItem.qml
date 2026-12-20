@@ -41,7 +41,7 @@ MouseArea {
         ColumnLayout {
             id: wallpaperItemColumnLayout
             anchors.fill: parent
-            spacing: 4
+            spacing: Impulse.tightGap
 
             Item {
                 id: wallpaperItemImageContainer

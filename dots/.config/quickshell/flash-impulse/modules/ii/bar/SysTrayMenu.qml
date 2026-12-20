@@ -62,7 +62,7 @@ PopupWindow {
 
         Rectangle {
             id: popupBackground
-            readonly property real padding: 4
+            readonly property real padding: Impulse.tightGap
             anchors {
                 left: parent.left
                 right: parent.right
@@ -150,9 +150,9 @@ PopupWindow {
             sourceComponent: RippleButton {
                 id: backButton
                 buttonRadius: popupBackground.radius - popupBackground.padding
-                horizontalPadding: 12
+                horizontalPadding: Impulse.cardInset
                 implicitWidth: contentItem.implicitWidth + horizontalPadding * 2
-                implicitHeight: 36
+                implicitHeight: Impulse.controlHeight
 
                 downAction: () => stackView.pop()
 
@@ -164,7 +164,7 @@ PopupWindow {
                         leftMargin: backButton.horizontalPadding
                         rightMargin: backButton.horizontalPadding
                     }
-                    spacing: 8
+                    spacing: Impulse.gap
                     MaterialSymbol {
                         iconSize: 20
                         text: "chevron_left"
@@ -179,9 +179,9 @@ PopupWindow {
         RippleButton {
             id: pinEntry
             buttonRadius: popupBackground.radius - popupBackground.padding
-            horizontalPadding: 12
+            horizontalPadding: Impulse.cardInset
             implicitWidth: contentItem.implicitWidth + horizontalPadding * 2
-            implicitHeight: 36
+            implicitHeight: Impulse.controlHeight
             Layout.topMargin: 0
             Layout.bottomMargin: 0
             Layout.fillWidth: true
@@ -197,7 +197,7 @@ PopupWindow {
                     leftMargin: pinEntry.horizontalPadding
                     rightMargin: pinEntry.horizontalPadding
                 }
-                spacing: 8
+                spacing: Impulse.gap
 
                 MaterialSymbol {
                     iconSize: 18

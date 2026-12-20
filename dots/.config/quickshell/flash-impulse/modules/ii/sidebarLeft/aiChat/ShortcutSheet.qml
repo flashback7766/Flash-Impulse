@@ -90,14 +90,14 @@ Item {
         Loader {
             id: contentLoader
             anchors.fill: parent
-            anchors.margins: 12
+            anchors.margins: Impulse.cardInset
             active: root.everShown
             sourceComponent: ColumnLayout {
-                spacing: 8
+                spacing: Impulse.gap
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 4
+                    spacing: Impulse.tightGap
 
                     StyledText {
                         Layout.fillWidth: true
@@ -134,7 +134,7 @@ Item {
                         id: shortcutColumn
                         Layout.fillWidth: true
                         Layout.alignment: Qt.AlignTop
-                        spacing: 2
+                        spacing: Impulse.textGap
 
                         Repeater {
                             model: root.groups
@@ -163,7 +163,7 @@ Item {
                                         required property var modelData
                                         Layout.fillWidth: true
                                         Layout.topMargin: 3
-                                        spacing: 10
+                                        spacing: Impulse.gap
 
                                         Rectangle {
                                             Layout.alignment: Qt.AlignTop

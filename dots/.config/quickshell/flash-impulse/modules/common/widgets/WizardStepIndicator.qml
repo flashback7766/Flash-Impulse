@@ -17,7 +17,7 @@ RowLayout {
     required property int currentIndex
     property real segmentHeight: 4
 
-    spacing: 6
+    spacing: Impulse.iconGap
 
     Repeater {
         model: root.count

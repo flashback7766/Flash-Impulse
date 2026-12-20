@@ -6,7 +6,7 @@ import qs.modules.common
 RippleButton {
     pressScale: 1
     rippleEnabled: false
-    buttonRadius: 7
+    buttonRadius: Impulse.controlRadius
     colBackground: "transparent"
     colBackgroundHover: Impulse.surface
     colBackgroundToggled: Impulse.warmTint

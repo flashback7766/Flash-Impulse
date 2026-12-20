@@ -27,7 +27,7 @@ Item {
         return Math.max(nightDialog.active ? 728 : dialog ? 628 : GlobalStates.layoutPickerOpen ? 510 : 450,
             (body.item?.implicitHeight ?? 0) + sidebarPadding * 2)
     }
-    property int sidebarPadding: modern ? 22 : 10
+    property int sidebarPadding: modern ? Impulse.panelInset : Impulse.controlInset
     property string settingsQmlPath: Quickshell.shellPath("settings.qml")
     property bool showAudioOutputDialog: false
     property bool showAudioInputDialog: false
@@ -68,8 +68,8 @@ Item {
         implicitWidth: sidebarWidth - Appearance.sizes.hyprlandGapsOut * 2
         color: root.modern ? Impulse.base : Appearance.colors.colLayer0
         border.width: 1
-        border.color: root.modern ? Qt.alpha(Impulse.ink, 0.065) : Appearance.colors.colLayer0Border
-        radius: root.modern ? 14 : Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
+        border.color: Impulse.line
+        radius: Impulse.panelRadius
 
         Loader {
             id: body
@@ -162,26 +162,26 @@ Item {
                 onClicked: GlobalStates.layoutPickerOpen = false
             }
             Rectangle {
-                anchors { top: parent.top; left: parent.left; right: parent.right; margins: 10 }
-                implicitHeight: picker.implicitHeight + 36
+                anchors { top: parent.top; left: parent.left; right: parent.right; margins: Impulse.controlInset }
+                implicitHeight: picker.implicitHeight + 2 * Impulse.panelInset
                 transform: Translate { y: (pickerLayer.progress - 1) * 14 }
                 color: Impulse.base
                 border.width: 1
                 border.color: Impulse.line
-                radius: 10
+                radius: Impulse.cardRadius
                 MouseArea { anchors.fill: parent }
                 ColumnLayout {
                     id: picker
-                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 18 }
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: Impulse.panelInset }
                     LayoutPicker { Layout.fillWidth: true }
                     ImpulseButton {
                         Layout.alignment: Qt.AlignRight
                         Layout.topMargin: 8
                         implicitWidth: done.implicitWidth + 38
-                        implicitHeight: 36
+                        implicitHeight: Impulse.controlHeight
                         colBackground: Impulse.warm
                         colBackgroundHover: Qt.lighter(Impulse.warm, 1.07)
-                        buttonRadius: 7
+                        buttonRadius: Impulse.controlRadius
                         ImpulseText {
                             id: done
                             anchors.centerIn: parent
@@ -323,14 +323,14 @@ Item {
                 left: parent.left
             }
             color: Appearance.colors.colLayer1
-            radius: height / 2
+            radius: Impulse.cardRadius
             implicitWidth: uptimeRow.implicitWidth + 24
             implicitHeight: uptimeRow.implicitHeight + 8
             
             Row {
                 id: uptimeRow
                 anchors.centerIn: parent
-                spacing: 8
+                spacing: Impulse.gap
                 CustomIcon {
                     id: distroIcon
                     anchors.verticalCenter: parent.verticalCenter
@@ -358,7 +358,7 @@ Item {
                 right: parent.right
             }
             color: Appearance.colors.colLayer1
-            padding: 4
+            padding: Impulse.tightGap
 
             QuickToggleButton {
                 toggled: root.editMode

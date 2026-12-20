@@ -50,13 +50,13 @@ TextArea {
 
     topInset: 0
     bottomInset: 0
-    leftPadding: 14
-    rightPadding: 14
-    topPadding: 9
-    bottomPadding: 9
+    leftPadding: Impulse.controlInset
+    rightPadding: Impulse.controlInset
+    topPadding: Impulse.gap
+    bottomPadding: Impulse.gap
 
     background: Rectangle {
-        implicitHeight: 40
+        implicitHeight: Impulse.rowHeight
         radius: root.fieldRadius
         color: root.enabled ? Appearance.colors.colSurfaceContainerHighest : Appearance.colors.colSurfaceContainer
         border.width: root.activeFocus ? 2 : 1

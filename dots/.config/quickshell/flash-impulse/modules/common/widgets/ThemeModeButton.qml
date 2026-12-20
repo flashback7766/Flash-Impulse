@@ -17,7 +17,7 @@ RippleButton {
     readonly property bool isAuto: mode === "auto"
     readonly property color colText: toggled ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnLayer2
 
-    padding: 5
+    padding: Impulse.iconGap
     Layout.fillWidth: true
     implicitHeight: 84
     buttonRadius: Appearance.rounding.large
@@ -45,7 +45,7 @@ RippleButton {
     contentItem: Item {
         ColumnLayout {
             anchors.centerIn: parent
-            spacing: 2
+            spacing: Impulse.textGap
 
             MaterialSymbol {
                 Layout.alignment: Qt.AlignHCenter

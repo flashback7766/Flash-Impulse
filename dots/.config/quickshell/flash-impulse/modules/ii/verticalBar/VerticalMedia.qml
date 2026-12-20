@@ -78,7 +78,7 @@ MouseArea {
 
         Column {
             anchors.centerIn: parent
-            spacing: 4
+            spacing: Impulse.tightGap
 
             Bar.StyledPopupHeaderRow {
                 icon: "music_note"

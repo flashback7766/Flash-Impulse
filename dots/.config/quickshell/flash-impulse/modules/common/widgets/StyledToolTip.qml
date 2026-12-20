@@ -10,8 +10,8 @@ ToolTip {
     property bool alternativeVisibleCondition: false
 
     readonly property bool internalVisibleCondition: (extraVisibleCondition && (parent?.hovered ?? parent?.containsMouse ?? true)) || alternativeVisibleCondition
-    verticalPadding: 5
-    horizontalPadding: 10
+    verticalPadding: Impulse.iconGap
+    horizontalPadding: Impulse.controlInset
     background: null
     font {
         family: Appearance.font.family.main

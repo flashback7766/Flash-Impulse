@@ -1,69 +1,50 @@
-# Flash-Impulse brand assets
+# Flash-Impulse artwork
 
-Original artwork, GPL-3.0 like the rest of the repo.
+Orbit pairs an ivory arc with a matte blue foreground and a warm horizon.
+The dark edition uses the same geometry, with charcoal and slate surfaces.
+The upper left stays quiet for the desktop clock and bar. Both editions
+cover a 16∶10 screen and keep the focal point inside a centered 16∶9 crop.
 
-> The look — overlapping matte spheres, orange↔blue gradient hotspots on a soft
-> sage/cream field — was worked out against a Samsung update-screen wallpaper as a
-> reference. It is **not** a copy of any Samsung asset: these SVGs are drawn from
-> scratch so they can ship under the repo's license. Do not commit Samsung (or other
-> third-party) wallpapers here.
+## Rebuilding the artwork
 
-## Files
-
-| File | Purpose |
-|------|---------|
-| `wallpaper.svg` | Source for the default desktop wallpaper |
-| `logo.svg` | Source for the app/shell logo (squircle badge) |
-
-Rendered outputs (regenerate with the commands below):
-
-- `dots/.config/quickshell/flash-impulse/assets/images/default_wallpaper.png` — 3840×2160
-- `dots/.config/quickshell/flash-impulse/assets/images/default_wallpaper_dark.png` — the same
-  composition with a dark ground, swapped in with the theme
-- `dots/.local/share/icons/flash-impulse.svg` — copy of `logo.svg`, resolved by
-  `Quickshell.iconPath("flash-impulse")` in the About panel
-
-## Regenerate
+Run these commands from the repository root with Python 3, NumPy and Pillow.
 
 ```bash
 python3 brand/render_wallpapers.py
 cp brand/logo.svg dots/.local/share/icons/flash-impulse.svg
 ```
 
-`render_wallpapers.py` re-implements the geometry of `wallpaper.svg` in float rather than
-shelling out to `rsvg-convert`, and writes both variants. The reason is banding: the
-artwork is almost entirely wide, shallow gradients, and every SVG renderer here writes
-8 bit, so a gradient that moves one code per ~100 px turns those steps into visible
-contour rings — mild on the light version, obvious on the dark one against a near-black
-ground. Rendering in float and quantising once with triangular dither scatters the step
-boundary into noise instead. Measured along a column through the top-left sphere, the gap
-between code changes went from 104 px to about 2.
+The renderer defines the geometry, gradients and palettes. It writes
+[wallpaper.svg](wallpaper.svg) as an editable light vector and the two
+5120 × 3200 desktop PNGs under `dots/.config/quickshell/flash-impulse/assets/images`.
 
-The palette for the dark variant lives at the top of that script, next to the light one.
+| Theme | File |
+| --- | --- |
+| Light | `default_wallpaper.png` |
+| Dark | `default_wallpaper_dark.png` |
 
-## Palette
+The PNG renderer evaluates the gradients in floating point and adds a small
+amount of deterministic dither before quantization to prevent contour rings.
+It processes strips of 128 rows to bound working memory. Both editions use
+the same sampling grid. The shell scales the images for each monitor.
 
-Sampled from the rendered wallpaper; use these as the seed for the Material 3
-Expressive theme (ROADMAP §7). The target is **soft pastel accents over a warm-neutral
-base**, so the saturated orange is the "expressive" pop, used sparingly.
+[logo.svg](logo.svg) is the app and shell badge. The installed copy is
+resolved by `Quickshell.iconPath("flash-impulse")`.
 
-| Role | Hex | Notes |
-|------|-----|-------|
-| Accent / primary | `#ff7a1a` | Expressive orange; hot core `#ff4d14`, warm `#ffab3a` |
-| Secondary | `#7fb0d0` | Matte blue sphere; deep rim `#6b98b8` |
-| Surface (light) | `#e9e7d9` | Sage-cream base; cooler `#e0e3d6`, warmer `#ece7d5` |
-| Warm surface | `#e6d2b4` | The lower-right diagonal band |
-| On-surface (light) | `#3a3d34` | Warm-neutral text |
+## Shell styling
 
-For **dark mode** (pastel accents on a dark, sage-tinted base):
+Use the shared metrics in [Impulse.qml](../dots/.config/quickshell/flash-impulse/modules/common/Impulse.qml)
+for new QML surfaces. The shell palette supports light and dark modes.
+Keep the warning, error and accessibility colors on their semantic roles.
 
-| Role | Hex |
-|------|-----|
-| Background | `#1a1c17` |
-| Surface | `#23261f` |
-| Primary (pastel orange) | `#f2955c` |
-| Secondary (pastel blue) | `#9cc2dc` |
-| On-surface | `#e5e4d7` |
+| Element | Corner radius | Typical spacing |
+| --- | --- | --- |
+| Small artwork and badges | `smallRadius` (5) | `tightGap` (4) |
+| Buttons and fields | `controlRadius` (7) | `iconGap` (6) and `controlInset` (10) |
+| Cards and floating bar groups | `cardRadius` (10) | `gap` (8) and `cardInset` (12) |
+| Panels and dialogs | `panelRadius` (12) | `groupGap` (12) and `panelInset` (16) |
 
-These are a starting point, not final tokens — §7 will wire them through
-`Appearance.qml` / matugen.
+Use `compactHeight` (32), `controlHeight` (36), `rowHeight` (40) or
+`touchHeight` (44) according to density. Allow extra height for wrapping.
+Use `pageMargin(width)` for the horizontal alignment of headings and content.
+Round indicators, switch tracks and avatars keep their intrinsic geometry.

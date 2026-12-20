@@ -15,67 +15,7 @@ ContentPage {
         title: Translation.tr("The bar")
         description: Translation.tr("Where it sits and what shape it takes")
 
-        ContentSubsection {
-            title: Translation.tr("Position")
-
-            ConfigSelectionArray {
-                currentValue: (Config.options.bar.bottom ? 1 : 0) | (Config.options.bar.vertical ? 2 : 0)
-                onSelected: newValue => {
-                    Config.options.bar.bottom = (newValue & 1) !== 0;
-                    Config.options.bar.vertical = (newValue & 2) !== 0;
-                }
-                options: [
-                    {
-                        displayName: Translation.tr("Top"),
-                        icon: "arrow_upward",
-                        value: 0
-                    },
-                    {
-                        displayName: Translation.tr("Left"),
-                        icon: "arrow_back",
-                        value: 2
-                    },
-                    {
-                        displayName: Translation.tr("Bottom"),
-                        icon: "arrow_downward",
-                        value: 1
-                    },
-                    {
-                        displayName: Translation.tr("Right"),
-                        icon: "arrow_forward",
-                        value: 3
-                    }
-                ]
-            }
-        }
-
-        ContentSubsection {
-            title: Translation.tr("Style")
-
-            ConfigSelectionArray {
-                currentValue: Config.options.bar.cornerStyle
-                onSelected: newValue => {
-                    Config.options.bar.cornerStyle = newValue;
-                }
-                options: [
-                    {
-                        displayName: Translation.tr("Hug"),
-                        icon: "line_curve",
-                        value: 0
-                    },
-                    {
-                        displayName: Translation.tr("Float"),
-                        icon: "page_header",
-                        value: 1
-                    },
-                    {
-                        displayName: Translation.tr("Rect"),
-                        icon: "toolbar",
-                        value: 2
-                    }
-                ]
-            }
-        }
+        BarLayoutChoices {}
     }
 
     ContentSection {

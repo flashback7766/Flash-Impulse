@@ -27,7 +27,7 @@ Rectangle {
     property real implicitSize: 38
     implicitWidth: implicitSize
     implicitHeight: implicitSize
-    radius: 9
+    radius: Impulse.controlRadius
     color: root.isUrgent ? Impulse.warmTint : Impulse.field
     border.width: 1
     border.color: root.isUrgent ? Impulse.accent : Impulse.line

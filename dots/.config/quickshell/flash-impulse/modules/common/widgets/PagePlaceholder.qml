@@ -27,12 +27,12 @@ Item {
 
     ColumnLayout {
         anchors.centerIn: parent
-        spacing: 5
+        spacing: Impulse.iconGap
 
         MaterialShapeWrappedMaterialSymbol {
             id: shapeWidget
             Layout.alignment: Qt.AlignHCenter
-            padding: 12
+            padding: Impulse.cardInset
             iconSize: 56
             rotation: -30 * (1 - root.opacity)
         }

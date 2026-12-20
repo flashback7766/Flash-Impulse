@@ -30,7 +30,7 @@ RowLayout {
     Layout.fillWidth: true
     Layout.leftMargin: 8
     Layout.rightMargin: 8
-    spacing: 10
+    spacing: Impulse.gap
 
     OptionalMaterialSymbol {
         icon: root.buttonIcon

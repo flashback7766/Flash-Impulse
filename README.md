@@ -21,9 +21,9 @@ credited at the bottom.
 
 ## Look
 
-The wallpaper, the icon and the palette are original artwork ([`brand/`](brand)), drawn as
-vectors and rendered in float so the gradients do not band. Light and dark are the same
-composition — only the ground changes — and the shell swaps between them with the theme.
+[Orbit](brand/) ships in light and dark editions at 5120 × 3200. Both use the
+same geometry so the composition stays in place when the theme changes.
+The renderer draws each edition at native resolution with dithered gradients.
 
 | Light | Dark |
 |---|---|

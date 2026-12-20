@@ -11,7 +11,7 @@ Item {
     id: root
 
     property bool enableShadow: true
-    property real padding: 8
+    property real padding: Impulse.gap
     property alias colBackground: background.color
     property alias spacing: toolbarLayout.spacing
     default property alias toolbarData: toolbarLayout.data
@@ -38,7 +38,7 @@ Item {
 
         RowLayout {
             id: toolbarLayout
-            spacing: 4
+            spacing: Impulse.tightGap
             anchors {
                 fill: parent
                 margins: root.padding

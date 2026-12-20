@@ -91,14 +91,14 @@ MouseArea {
 
         ColumnLayout {
             id: contents
-            anchors { top: parent.top; left: parent.left; right: parent.right; margins: 12 }
-            spacing: 8
+            anchors { top: parent.top; left: parent.left; right: parent.right; margins: Impulse.cardInset }
+            spacing: Impulse.gap
             RowLayout {
                 Layout.fillWidth: true
                 Layout.leftMargin: 6
                 Layout.rightMargin: 6
                 Layout.preferredHeight: 30
-                spacing: 8
+                spacing: Impulse.gap
                 MaterialSymbol { text: "account_circle"; iconSize: 21; color: Impulse.accent }
                 ImpulseText { Layout.fillWidth: true; text: SystemInfo.username; weight: 650 }
                 MaterialSymbol { visible: !!HyprlandXkb.currentLayoutCode; text: "keyboard_alt"; iconSize: 19; color: Impulse.muted }
@@ -120,7 +120,7 @@ MouseArea {
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 8
+                spacing: Impulse.gap
                 ToolbarTextField {
                     id: passwordBox
                     readonly property bool shapes: Config.options.lock.materialShapeChars
@@ -179,7 +179,7 @@ MouseArea {
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 4
+                spacing: Impulse.tightGap
                 MaterialSymbol {
                     Layout.leftMargin: 6
                     visible: root.context.fingerprintsConfigured && root.pending === root.unlock

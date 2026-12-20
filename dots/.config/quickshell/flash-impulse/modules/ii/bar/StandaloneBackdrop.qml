@@ -14,7 +14,7 @@ import QtQuick
 Loader {
     id: root
     property color color: Appearance.colors.colLayer0
-    property real radius: Appearance.rounding.full
+    property real radius: Impulse.cardRadius
 
     active: !Appearance.sizes.floatingBar && !Appearance.sizes.unifiedBar && !(Config.options?.bar.showBackground ?? true)
     z: -1 // Behind whatever it is backing

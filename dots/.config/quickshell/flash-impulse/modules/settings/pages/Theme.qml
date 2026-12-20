@@ -56,7 +56,7 @@ ContentPage {
                     right: parent.right
                     top: parent.top
                 }
-                spacing: 10
+                spacing: Impulse.gap
 
                 ConfigSelectionArray {
                     currentValue: Config.options.appearance.autoTheme.mode
@@ -79,18 +79,18 @@ ContentPage {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 10
+                    spacing: Impulse.gap
                     visible: Config.options.appearance.autoTheme.mode === "sun"
 
                     MaterialSymbol {
                         text: AutoTheme.hasLocation ? "location_on" : "location_off"
                         iconSize: Appearance.font.pixelSize.larger
-                        color: Appearance.colors.colSubtext
+                        color: Impulse.muted
                     }
-                    StyledText {
+                    ImpulseText {
                         Layout.fillWidth: true
                         font.pixelSize: Appearance.font.pixelSize.smaller
-                        color: Appearance.colors.colSubtext
+                        color: Impulse.muted
                         wrapMode: Text.Wrap
                         text: AutoTheme.hasLocation ? Translation.tr("%1 — sunrise %2, sunset %3").arg(AutoTheme.locationName).arg(AutoTheme.sunriseText).arg(AutoTheme.sunsetText) : Translation.tr("No coordinates for this timezone — using the schedule below")
                     }
@@ -109,12 +109,12 @@ ContentPage {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 10
+                    spacing: Impulse.gap
                     visible: Config.options.appearance.autoTheme.mode !== "sun" || !AutoTheme.hasLocation
 
-                    StyledText {
+                    ImpulseText {
                         text: Translation.tr("Light at")
-                        color: Appearance.colors.colOnLayer1
+                        color: Impulse.ink
                         font.pixelSize: Appearance.font.pixelSize.small
                     }
                     MaterialTextField {
@@ -125,10 +125,10 @@ ContentPage {
                             Config.options.appearance.autoTheme.lightTime = text;
                         }
                     }
-                    StyledText {
+                    ImpulseText {
                         Layout.leftMargin: 10
                         text: Translation.tr("Dark at")
-                        color: Appearance.colors.colOnLayer1
+                        color: Impulse.ink
                         font.pixelSize: Appearance.font.pixelSize.small
                     }
                     MaterialTextField {
@@ -203,27 +203,27 @@ ContentPage {
             Layout.leftMargin: 8
             Layout.rightMargin: 8
             Layout.topMargin: 6
-            spacing: 10
+            spacing: Impulse.gap
 
             MaterialSymbol {
                 text: "colorize"
                 iconSize: Appearance.font.pixelSize.larger
-                color: Appearance.colors.colOnSecondaryContainer
+                color: Impulse.ink
             }
-            StyledText {
+            ImpulseText {
                 Layout.fillWidth: true
                 text: Translation.tr("Accent color")
-                color: Appearance.colors.colOnSecondaryContainer
+                color: Impulse.ink
             }
             // The swatch is the only way to tell a typo'd hex from a valid one
             // before the whole shell recolors around it.
             Rectangle {
                 implicitWidth: 28
                 implicitHeight: 28
-                radius: Appearance.rounding.full
+                radius: height / 2
                 color: accentField.acceptableInput && accentField.text.length > 0 ? accentField.text : "transparent"
                 border.width: 1
-                border.color: Appearance.colors.colOutlineVariant
+                border.color: Impulse.line
             }
             MaterialTextField {
                 id: accentField

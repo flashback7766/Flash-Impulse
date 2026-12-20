@@ -78,7 +78,7 @@ Scope { // Scope
                 border.width: 1
                 border.color: Appearance.colors.colLayer0Border
                 radius: Appearance.rounding.windowRounding
-                property real padding: 20
+                property real padding: Impulse.pageInset
                 implicitWidth: cheatsheetColumnLayout.implicitWidth + padding * 2
                 implicitHeight: cheatsheetColumnLayout.implicitHeight + padding * 2
 
@@ -107,7 +107,7 @@ Scope { // Scope
                     id: closeButton
                     focus: cheatsheetRoot.visible
                     implicitWidth: 40
-                    implicitHeight: 40
+                    implicitHeight: Impulse.rowHeight
                     buttonRadius: Appearance.rounding.small
                     anchors {
                         top: parent.top
@@ -131,7 +131,7 @@ Scope { // Scope
                 ColumnLayout { // Real content
                     id: cheatsheetColumnLayout
                     anchors.centerIn: parent
-                    spacing: 10
+                    spacing: Impulse.gap
 
                     Toolbar {
                         Layout.alignment: Qt.AlignHCenter
@@ -151,7 +151,7 @@ Scope { // Scope
                         Layout.topMargin: 5
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        spacing: 10
+                        spacing: Impulse.gap
                         currentIndex: Persistent.states.cheatsheet.tabIndex
                         onCurrentIndexChanged: {
                             Persistent.states.cheatsheet.tabIndex = currentIndex;

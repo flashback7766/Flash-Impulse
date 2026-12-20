@@ -121,7 +121,7 @@ Item {
 
         ColumnLayout {
             anchors.centerIn: parent
-            spacing: 5
+            spacing: Impulse.iconGap
 
             MaterialSymbol {
                 Layout.alignment: Qt.AlignHCenter

@@ -18,18 +18,18 @@ StyledPopup {
 
     Row {
         anchors.centerIn: parent
-        spacing: 12
+        spacing: Impulse.groupGap
 
         Column {
             anchors.top: parent.top
-            spacing: 8
+            spacing: Impulse.gap
 
             StyledPopupHeaderRow {
                 icon: "memory"
                 label: "CPU"
             }
             Column {
-                spacing: 4
+                spacing: Impulse.tightGap
                 StyledPopupValueRow {
                     icon: "bolt"
                     label: Translation.tr("Load:")
@@ -76,14 +76,14 @@ StyledPopup {
 
         Column {
             anchors.top: parent.top
-            spacing: 8
+            spacing: Impulse.gap
 
             StyledPopupHeaderRow {
                 icon: "memory"
                 label: "RAM"
             }
             Column {
-                spacing: 4
+                spacing: Impulse.tightGap
                 StyledPopupValueRow {
                     icon: "clock_loader_60"
                     label: Translation.tr("Used:")
@@ -117,7 +117,7 @@ StyledPopup {
         Column {
             visible: ResourceUsage.gpuDetected
             anchors.top: parent.top
-            spacing: 8
+            spacing: Impulse.gap
 
             StyledPopupHeaderRow {
                 icon: "developer_board"
@@ -125,7 +125,7 @@ StyledPopup {
                     : ResourceUsage.gpuType === "amd" ? "GPU (AMD)" : "GPU"
             }
             Column {
-                spacing: 4
+                spacing: Impulse.tightGap
                 StyledPopupValueRow {
                     icon: "bolt"
                     label: Translation.tr("Load:")
@@ -164,14 +164,14 @@ StyledPopup {
         Column {
             visible: ResourceUsage.vramTotal > 0
             anchors.top: parent.top
-            spacing: 8
+            spacing: Impulse.gap
 
             StyledPopupHeaderRow {
                 icon: "sd_card"
                 label: "VRAM"
             }
             Column {
-                spacing: 4
+                spacing: Impulse.tightGap
                 StyledPopupValueRow {
                     icon: "clock_loader_60"
                     label: Translation.tr("Used:")
@@ -205,14 +205,14 @@ StyledPopup {
         Column {
             visible: ResourceUsage.swapTotal > 0
             anchors.top: parent.top
-            spacing: 8
+            spacing: Impulse.gap
 
             StyledPopupHeaderRow {
                 icon: "swap_horiz"
                 label: "Swap"
             }
             Column {
-                spacing: 4
+                spacing: Impulse.tightGap
                 StyledPopupValueRow {
                     icon: "clock_loader_60"
                     label: Translation.tr("Used:")
@@ -246,7 +246,7 @@ StyledPopup {
 
         Column {
             anchors.top: parent.top
-            spacing: 8
+            spacing: Impulse.gap
             visible: Config.options.bar.resources.showNetworkSpeed
             StyledPopupHeaderRow {
                 icon: "lan"

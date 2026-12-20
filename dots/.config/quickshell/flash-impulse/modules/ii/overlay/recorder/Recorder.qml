@@ -17,15 +17,15 @@ StyledOverlayWidget {
     contentItem: OverlayBackground {
         id: contentItem
         radius: root.contentRadius
-        property real padding: 8
+        property real padding: Impulse.gap
         ColumnLayout {
             id: contentColumn
             anchors.centerIn: parent
-            spacing: 10
+            spacing: Impulse.gap
 
             Row {
                 Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
-                spacing: 10
+                spacing: Impulse.gap
 
                 BigRecorderButton {
                     materialSymbol: "screenshot_region"
@@ -64,7 +64,7 @@ StyledOverlayWidget {
                 }
                 contentItem: Row {
                     anchors.centerIn: parent
-                    spacing: 6
+                    spacing: Impulse.iconGap
                     MaterialSymbol {
                         anchors.verticalCenter: parent.verticalCenter
                         text: "animated_images"

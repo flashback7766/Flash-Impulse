@@ -125,7 +125,7 @@ ContentPage {
 
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 12
+            spacing: Impulse.groupGap
 
             ImpulseText {
                 Layout.fillWidth: true
@@ -144,7 +144,7 @@ ContentPage {
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 1
-                color: Appearance.colors.colOutlineVariant
+                color: Impulse.line
                 Layout.topMargin: 4
                 Layout.bottomMargin: 4
             }
@@ -164,7 +164,7 @@ ContentPage {
                 shown: page.autoSwitchProfiles
                 ColumnLayout {
                     width: parent.width
-                    spacing: 8
+                    spacing: Impulse.gap
                     ImpulseText { text: Translation.tr("On battery"); color: Impulse.muted }
                     ConfigSelectionArray {
                         options: page.profileChoices
@@ -195,7 +195,7 @@ ContentPage {
 
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 12
+            spacing: Impulse.groupGap
 
             ConfigSwitch {
                 buttonIcon: "health_and_safety"

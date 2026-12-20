@@ -24,9 +24,9 @@ RippleButton {
     enabled: !menuEntry.isSeparator
     opacity: 1
 
-    horizontalPadding: 12
+    horizontalPadding: Impulse.cardInset
     implicitWidth: contentItem.implicitWidth + horizontalPadding * 2
-    implicitHeight: menuEntry.isSeparator ? 1 : 36
+    implicitHeight: menuEntry.isSeparator ? 1 : Impulse.controlHeight
     Layout.topMargin: menuEntry.isSeparator ? 4 : 0
     Layout.bottomMargin: menuEntry.isSeparator ? 4 : 0
     Layout.fillWidth: true
@@ -58,7 +58,7 @@ RippleButton {
             leftMargin: root.horizontalPadding
             rightMargin: root.horizontalPadding
         }
-        spacing: 8
+        spacing: Impulse.gap
         visible: !root.menuEntry.isSeparator
 
         // Interaction: checkbox or radio button

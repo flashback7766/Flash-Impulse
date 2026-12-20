@@ -56,7 +56,7 @@ Item {
             Layout.topMargin: 10
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: 10
+            spacing: Impulse.gap
             clip: true
             currentIndex: tabBar.currentIndex
 
@@ -154,7 +154,7 @@ Item {
             ColumnLayout {
                 id: dialogColumnLayout
                 anchors.fill: parent
-                spacing: 16
+                spacing: Impulse.sectionGap
 
                 StyledText {
                     Layout.topMargin: 16
@@ -171,7 +171,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.leftMargin: 16
                     Layout.rightMargin: 16
-                    padding: 10
+                    padding: Impulse.controlInset
                     color: activeFocus ? Appearance.colors.colOnSurface : Appearance.colors.colOnSurfaceVariant
                     renderType: Text.NativeRendering
                     selectedTextColor: Appearance.colors.colOnSecondaryContainer
@@ -201,7 +201,7 @@ Item {
                     Layout.leftMargin: 16
                     Layout.rightMargin: 16
                     Layout.alignment: Qt.AlignRight
-                    spacing: 5
+                    spacing: Impulse.iconGap
 
                     DialogButton {
                         buttonText: Translation.tr("Cancel")

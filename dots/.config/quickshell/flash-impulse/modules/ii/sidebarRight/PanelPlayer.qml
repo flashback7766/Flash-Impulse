@@ -13,7 +13,7 @@ Rectangle {
     readonly property var player: MprisController.activePlayer
     readonly property bool playing: !!player?.isPlaying
     implicitHeight: 106
-    radius: 9
+    radius: Impulse.cardRadius
     color: Impulse.surface
     readonly property color ink: Impulse.ink
     Timer {
@@ -24,15 +24,15 @@ Rectangle {
     }
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 13
-        spacing: 2
+        anchors.margins: Impulse.cardInset
+        spacing: Impulse.textGap
         RowLayout {
             Layout.fillWidth: true
-            spacing: 5
+            spacing: Impulse.iconGap
             ClippingRectangle {
                 Layout.preferredWidth: 52
                 Layout.preferredHeight: 52
-                radius: 5
+                radius: Impulse.smallRadius
                 color: Impulse.field
                 MaterialSymbol { anchors.centerIn: parent; text: "music_note"; iconSize: 26; color: Impulse.ink }
                 // Keep the outgoing cover until the replacement has decoded.
@@ -51,7 +51,7 @@ Rectangle {
             ColumnLayout {
                 Layout.leftMargin: 7
                 Layout.fillWidth: true
-                spacing: 2
+                spacing: Impulse.textGap
                 ImpulseTrackText {
                     Layout.fillWidth: true
                     text: StringUtils.cleanMusicTitle(root.player?.trackTitle) || root.player?.identity || ""

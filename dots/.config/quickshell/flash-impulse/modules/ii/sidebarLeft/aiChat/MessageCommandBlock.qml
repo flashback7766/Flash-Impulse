@@ -106,7 +106,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.margins: root.compact ? 6 : 8
                 Layout.bottomMargin: root.compact ? 6 : 0
-                spacing: 6
+                spacing: Impulse.iconGap
 
                 MaterialSymbol {
                     Layout.alignment: Qt.AlignVCenter
@@ -174,7 +174,7 @@ Item {
             Rectangle { // The command itself — never elided while it needs approval
                 visible: !root.compact
                 Layout.fillWidth: true
-                Layout.margins: 8
+                Layout.margins: Impulse.gap
                 Layout.topMargin: 6
                 implicitHeight: commandTextItem.implicitHeight + 12
                 radius: Appearance.rounding.verysmall
@@ -182,8 +182,8 @@ Item {
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.margins: 6
-                    spacing: 6
+                    anchors.margins: Impulse.iconGap
+                    spacing: Impulse.iconGap
 
                     StyledText {
                         Layout.alignment: Qt.AlignTop
@@ -215,7 +215,7 @@ Item {
                 Layout.leftMargin: 8
                 Layout.rightMargin: 8
                 Layout.bottomMargin: 8
-                spacing: 6
+                spacing: Impulse.iconGap
                 visible: root.verdict.length > 0
                     && (root.pending || root.denied || (root.messageData?.commandAutoApproved ?? false))
 
@@ -237,9 +237,9 @@ Item {
 
             RowLayout { // Approval — outside the collapsible output, always reachable
                 Layout.fillWidth: true
-                Layout.margins: 8
+                Layout.margins: Impulse.gap
                 Layout.topMargin: 0
-                spacing: 6
+                spacing: Impulse.iconGap
                 visible: root.approvable && (root.messageData?.functionPending ?? false)
 
                 Item { Layout.fillWidth: true }
@@ -249,7 +249,7 @@ Item {
                     buttonRadius: Appearance.rounding.small
                     onClicked: Ai.rejectCommand(root.messageData)
                     contentItem: RowLayout {
-                        spacing: 4
+                        spacing: Impulse.tightGap
                         MaterialSymbol {
                             iconSize: Appearance.font.pixelSize.small
                             color: Appearance.colors.colOnLayer2
@@ -269,7 +269,7 @@ Item {
                     buttonRadius: Appearance.rounding.small
                     onClicked: Ai.approveCommand(root.messageData)
                     contentItem: RowLayout {
-                        spacing: 4
+                        spacing: Impulse.tightGap
                         MaterialSymbol {
                             iconSize: Appearance.font.pixelSize.small
                             color: Appearance.colors.colOnPrimary
@@ -308,7 +308,7 @@ Item {
                     StyledText {
                         id: outputText
                         anchors.fill: parent
-                        anchors.margins: 6
+                        anchors.margins: Impulse.iconGap
                         font.family: Appearance.font.family.monospace
                         font.pixelSize: Appearance.font.pixelSize.smaller
                         color: Appearance.colors.colSubtext

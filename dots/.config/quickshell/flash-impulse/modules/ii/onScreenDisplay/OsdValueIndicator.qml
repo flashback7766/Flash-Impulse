@@ -28,9 +28,9 @@ Rectangle {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 15
-        anchors.rightMargin: 17
-        spacing: 13
+        anchors.leftMargin: Impulse.panelInset
+        anchors.rightMargin: Impulse.panelInset
+        spacing: Impulse.groupGap
         MaterialSymbol {
             Layout.preferredWidth: 28
             horizontalAlignment: Text.AlignHCenter
@@ -41,9 +41,9 @@ Rectangle {
             rotation: root.rotateIcon ? 90 * root.displayFraction : 0
         }
         ColumnLayout {
-            spacing: 7
+            spacing: Impulse.gap
             RowLayout {
-                spacing: 6
+                spacing: Impulse.iconGap
                 ImpulseText { Layout.fillWidth: true; Layout.minimumWidth: 0; text: root.name }
                 ImpulseText {
                     id: percent

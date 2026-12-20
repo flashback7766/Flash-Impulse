@@ -8,7 +8,7 @@ RippleButton {
     property bool active: false
 
     horizontalPadding: Appearance.rounding.large
-    verticalPadding: 12
+    verticalPadding: Impulse.cardInset
 
     clip: true
     pointingHandCursor: !active    

@@ -43,7 +43,7 @@ Item {
             anchors.rightMargin: 4
             anchors.topMargin: 6
             anchors.bottomMargin: 6
-            spacing: 8
+            spacing: Impulse.gap
 
             MaterialSymbol {
                 Layout.alignment: Qt.AlignVCenter

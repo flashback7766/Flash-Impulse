@@ -48,9 +48,9 @@ Rectangle {
         
         active: root.showLabel
         sourceComponent: Rectangle {
-            property real verticalPadding: 5
-            property real horizontalPadding: 10
-            radius: 10
+            property real verticalPadding: Impulse.iconGap
+            property real horizontalPadding: Impulse.controlInset
+            radius: Impulse.cardRadius
             color: root.colBackground
             border.width: 1
             border.color: Appearance.colors.colOutlineVariant
@@ -60,7 +60,7 @@ Rectangle {
             Row {
                 id: regionInfoRow
                 anchors.centerIn: parent
-                spacing: 4
+                spacing: Impulse.tightGap
 
                 Loader {
                     id: regionIconLoader

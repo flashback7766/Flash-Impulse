@@ -30,14 +30,20 @@ Rectangle {
         property bool central: false
         Behavior on color { ColorAnimation { duration: Impulse.ms(170) } }
         property bool volume: true
+        property bool pinLeft: false
         property bool pinRight: false
-        // Icon and language changes can still alter the natural width.
-        Behavior on implicitWidth { enabled: section.pinRight && section.visible; ImpulseMove { time: 165 } }
+        readonly property real targetWidth: row.implicitWidth > 0 ? Math.min(limit, row.implicitWidth + row.anchors.leftMargin + row.anchors.rightMargin) : 0
+        // Icon, language, and active title changes can alter the natural width.
+        Behavior on implicitWidth {
+            enabled: section.visible && (section.pinRight
+                || (section.pinLeft && Impulse.motion && section.implicitWidth > 0 && section.targetWidth > 0))
+            ImpulseMove { time: section.pinLeft ? 205 : 165 }
+        }
         property real limit: root.sideWidth
         implicitHeight: root.floating ? 46 : central ? 36 : 44
-        implicitWidth: row.implicitWidth > 0 ? Math.min(limit, row.implicitWidth + row.anchors.leftMargin + row.anchors.rightMargin) : 0
+        implicitWidth: targetWidth
         y: root.floating ? (Config.options.bar.bottom ? 0 : root.height - height) : (root.height - height) / 2
-        radius: root.floating ? 10 : 0
+        radius: root.floating ? Impulse.cardRadius : 0
         color: root.floating ? Impulse.bar : "transparent"
         border.width: root.floating ? 1 : 0
         border.color: Qt.alpha(Impulse.ink, 0.07)
@@ -60,12 +66,15 @@ Rectangle {
             id: row
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            anchors.right: parent.right
-            // The clock stays still while the tray grows out to the left.
-            width: Math.max(section.pinRight ? implicitWidth : 0, parent.width - anchors.leftMargin - anchors.rightMargin)
-            anchors.leftMargin: 10
-            anchors.rightMargin: section.volume && !section.central && root.floating ? 6 : 10
-            spacing: root.narrow ? 5 : 10
+            anchors.left: section.pinLeft ? parent.left : undefined
+            anchors.right: section.pinLeft ? undefined : parent.right
+            // Keep the anchored edge fixed while the capsule width eases.
+            width: section.pinLeft
+                ? Math.min(implicitWidth, Math.max(0, section.limit - anchors.leftMargin - anchors.rightMargin))
+                : Math.max(section.pinRight ? implicitWidth : 0, parent.width - anchors.leftMargin - anchors.rightMargin)
+            anchors.leftMargin: Impulse.controlInset
+            anchors.rightMargin: section.volume && !section.central && root.floating ? Impulse.iconGap : Impulse.controlInset
+            spacing: root.narrow ? Impulse.iconGap : Impulse.controlInset
         }
     }
 
@@ -75,12 +84,13 @@ Rectangle {
         color: Impulse.line
     }
     Section {
+        pinLeft: true
         anchors.left: parent.left
         anchors.leftMargin: root.inset
         volume: false
         ImpulseButton {
-            implicitWidth: 31
-            implicitHeight: 31
+            implicitWidth: Impulse.compactHeight
+            implicitHeight: Impulse.compactHeight
             id: launcher
             onClicked: {
                 GlobalStates.layoutPickerOpen = !GlobalStates.layoutPickerOpen
@@ -145,8 +155,8 @@ Rectangle {
         anchors.rightMargin: root.inset
         // Reserve the actual localized labels and inter-item gaps before showing graphs.
         readonly property real room: {
-            const gap = root.narrow ? 5 : 10
-            let used = (root.floating ? 16 : 20) + 7 + 1 + gap
+            const gap = root.narrow ? Impulse.iconGap : Impulse.controlInset
+            let used = Impulse.controlInset + (root.floating ? Impulse.iconGap : Impulse.controlInset) + 7 + 1 + gap
             if (root.modules.resources && slot.trayWidth > 0) used += toolsButton.implicitWidth + gap
             for (const control of [keyboard, status, clockLine, rightPower, rightClock])
                 if (control.visible) used += control.implicitWidth + gap
@@ -213,8 +223,8 @@ Rectangle {
             id: toolsButton
             visible: slot.withMeters && slot.trayWidth > 0
             implicitWidth: 24
-            implicitHeight: 30
-            buttonRadius: 12
+            implicitHeight: Impulse.compactHeight
+            buttonRadius: Impulse.controlRadius
             onClicked: {
                 if (root.toolsOpen) tray.closeOverflowMenu()
                 root.toolsOpen = !root.toolsOpen
@@ -240,8 +250,8 @@ Rectangle {
             readonly property bool showBattery: root.modules.battery && Battery.available && root.width >= 920
             visible: root.modules.statusIcons || showBattery
             implicitWidth: icons.implicitWidth + 24
-            implicitHeight: 34
-            buttonRadius: 7
+            implicitHeight: Impulse.controlHeight
+            buttonRadius: Impulse.controlRadius
             toggled: GlobalStates.sidebarRightOpen
             colBackground: "transparent"
             colBackgroundHover: Impulse.surface

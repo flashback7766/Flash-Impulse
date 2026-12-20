@@ -37,7 +37,7 @@ MouseArea {
     }
     Rectangle {
         anchors.fill: parent
-        radius: 6
+        radius: Impulse.controlRadius
         color: Impulse.field
         opacity: root.pressed ? 1 : root.containsMouse ? 0.5 : 0
         Behavior on opacity { ImpulseMove { time: 115 } }

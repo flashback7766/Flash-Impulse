@@ -64,19 +64,19 @@ ContentPage {
         required property string label
         required property string value
         Layout.fillWidth: true
-        spacing: 4
-        StyledText {
+        spacing: Impulse.tightGap
+        ImpulseText {
             Layout.fillWidth: true
             text: row.label
             font.pixelSize: Appearance.font.pixelSize.smaller
-            color: Appearance.colors.colSubtext
+            color: Impulse.muted
         }
-        StyledText {
+        ImpulseText {
             Layout.fillWidth: true
             text: row.value
             wrapMode: Text.Wrap
             textFormat: Text.PlainText
-            color: Appearance.colors.colOnLayer0
+            color: Impulse.ink
         }
     }
 
@@ -136,7 +136,7 @@ ContentPage {
         }
         Flow {
             Layout.fillWidth: true
-            spacing: 6
+            spacing: Impulse.iconGap
             RippleButtonWithIcon {
                 mainText: Translation.tr("Save current layout")
                 materialIcon: "save"
@@ -156,7 +156,7 @@ ContentPage {
         description: page.feedback
         Flow {
             Layout.fillWidth: true
-            spacing: 6
+            spacing: Impulse.iconGap
             Repeater {
                 model: [
                     ["bar", "toolbar", Translation.tr("Bar")],

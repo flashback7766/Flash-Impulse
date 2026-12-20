@@ -22,7 +22,7 @@ ColumnLayout {
 
     signal picked(string prompt)
 
-    spacing: 6
+    spacing: Impulse.iconGap
 
     // What the machine is currently in a position to complain about. Read from
     // state the shell already keeps, so opening an empty chat costs nothing.
@@ -80,7 +80,7 @@ ColumnLayout {
             required property int index
 
             Layout.fillWidth: true
-            implicitHeight: 42
+            implicitHeight: Impulse.touchHeight
             radius: Appearance.rounding.small
             color: cardArea.containsMouse ? Appearance.colors.colLayer2Hover : Appearance.colors.colLayer2
 
@@ -127,7 +127,7 @@ ColumnLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 12
                 anchors.rightMargin: 10
-                spacing: 10
+                spacing: Impulse.gap
 
                 MaterialSymbol {
                     Layout.alignment: Qt.AlignVCenter

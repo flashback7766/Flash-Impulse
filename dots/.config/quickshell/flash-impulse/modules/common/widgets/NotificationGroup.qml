@@ -20,7 +20,7 @@ MouseArea { // Notification group area
     property bool popup: false
     property bool summaryMode: false
     readonly property bool brief: summaryMode && !expanded
-    property real padding: 10
+    property real padding: Impulse.controlInset
     implicitHeight: background.implicitHeight
 
     property real dragConfirmThreshold: 70 // Drag further to discard notification
@@ -127,7 +127,7 @@ MouseArea { // Notification group area
         anchors.left: parent.left
         width: parent.width
         color: root.brief ? Impulse.surface : popup ? Appearance.colors.colBackgroundSurfaceContainer : Appearance.colors.colLayer2
-        radius: root.brief ? 8 : Appearance.rounding.normal
+        radius: Impulse.cardRadius
         anchors.leftMargin: destroyAnimation.running ? 0 : root.xOffset
 
         Behavior on anchors.leftMargin {
@@ -155,7 +155,7 @@ MouseArea { // Notification group area
             sourceComponent: ImpulseButton {
                 id: summaryButton
                 readonly property var latest: root.notifications[root.notificationCount - 1]
-                buttonRadius: 8
+                buttonRadius: Impulse.cardRadius
                 colBackgroundHover: Impulse.field
                 onClicked: root.toggleExpanded()
                 altAction: () => root.toggleExpanded()
@@ -164,11 +164,11 @@ MouseArea { // Notification group area
                     anchors.fill: parent
                     anchors.leftMargin: 14
                     anchors.rightMargin: 10
-                    spacing: 12
+                    spacing: Impulse.groupGap
                     Rectangle {
                         implicitWidth: 39
                         implicitHeight: 39
-                        radius: 6
+                        radius: Impulse.controlRadius
                         color: "transparent"
                         Image {
                             id: badge
@@ -188,7 +188,7 @@ MouseArea { // Notification group area
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 4
+                        spacing: Impulse.tightGap
                         RowLayout {
                             Layout.fillWidth: true
                             ImpulseText {
@@ -219,7 +219,7 @@ MouseArea { // Notification group area
                     RippleButton {
                         implicitWidth: 26
                         implicitHeight: 28
-                        buttonRadius: 14
+                        buttonRadius: Impulse.controlRadius
                         onClicked: root.multipleNotifications ? root.toggleExpanded() : root.destroyWithAnimation()
                         MaterialSymbol {
                             anchors.centerIn: parent
@@ -239,7 +239,7 @@ MouseArea { // Notification group area
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.margins: root.padding
-            spacing: 10
+            spacing: Impulse.gap
 
             NotificationAppIcon { // Icons
                 Layout.alignment: Qt.AlignTop
@@ -274,7 +274,7 @@ MouseArea { // Notification group area
                         anchors.left: parent.left
                         anchors.right: expandButton.left
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 5
+                        spacing: Impulse.iconGap
                         StyledText {
                             id: appName
                             elide: Text.ElideRight
@@ -319,7 +319,7 @@ MouseArea { // Notification group area
                     id: notificationsColumn
                     implicitHeight: contentHeight
                     Layout.fillWidth: true
-                    spacing: expanded ? 5 : 3
+                    spacing: expanded ? Impulse.iconGap : Impulse.tightGap
                     // clip: true
                     interactive: false
                     Behavior on spacing {

@@ -141,7 +141,7 @@ Item { // Wrapper
                     appResults.currentIndex = 0;
                     appResults.forceActiveFocus();
                 }
-                property real verticalPadding: 4
+                property real verticalPadding: Impulse.tightGap
                 Layout.fillWidth: true
                 Layout.leftMargin: 10
                 Layout.rightMargin: 4
@@ -170,7 +170,7 @@ Item { // Wrapper
                 clip: true
                 topMargin: 10
                 bottomMargin: 10
-                spacing: 2
+                spacing: Impulse.textGap
                 highlightMoveDuration: Impulse.ms(110)
                 Keys.onPressed: event => {
                     if (event.key === Qt.Key_Up && currentIndex <= 0) {

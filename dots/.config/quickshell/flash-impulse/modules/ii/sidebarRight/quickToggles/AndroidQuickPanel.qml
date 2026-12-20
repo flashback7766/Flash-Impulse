@@ -18,8 +18,8 @@ AbstractQuickPanel {
     Behavior on implicitHeight {
         animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
     }
-    property real spacing: 6
-    property real padding: 6
+    property real spacing: Impulse.iconGap
+    property real padding: Impulse.iconGap
     readonly property real baseCellWidth: {
         // This is the wrong calculation, but it looks correct in reality???
         // (theoretically spacing should be multiplied by 1 column less)
@@ -65,7 +65,7 @@ AbstractQuickPanel {
             fill: parent
             margins: root.padding
         }
-        spacing: 12
+        spacing: Impulse.groupGap
         
         Column {
             id: usedRows

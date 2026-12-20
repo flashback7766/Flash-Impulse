@@ -77,7 +77,7 @@ Scope {
                     spacing: 20
 
                     ColumnLayout {
-                        spacing: 2
+                        spacing: Impulse.textGap
                         StyledText {
                             text: Translation.tr("Keep these display settings?")
                             font.pixelSize: Appearance.font.pixelSize.normal

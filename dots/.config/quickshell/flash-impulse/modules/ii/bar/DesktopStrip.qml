@@ -76,7 +76,7 @@ Item {
                 anchors.centerIn: parent
                 width: parent.width - 3
                 height: 27
-                radius: 5
+                radius: Impulse.smallRadius
                 color: Impulse.field
                 opacity: cellArea.pressed ? 1 : cellArea.containsMouse ? 0.55 : 0
                 Behavior on opacity { ImpulseMove { time: 110 } }

@@ -11,7 +11,7 @@ ColumnLayout {
 
     Layout.fillWidth: true
     Layout.topMargin: 4
-    spacing: 2
+    spacing: Impulse.textGap
 
     RowLayout {
         ContentSubsectionLabel {
@@ -41,6 +41,6 @@ ColumnLayout {
     ColumnLayout {
         id: sectionContent
         Layout.fillWidth: true
-        spacing: 2
+        spacing: Impulse.textGap
     }
 }

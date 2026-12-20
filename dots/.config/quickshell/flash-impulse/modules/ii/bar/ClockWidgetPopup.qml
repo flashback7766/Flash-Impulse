@@ -35,7 +35,7 @@ StyledPopup {
     ColumnLayout {
         id: columnLayout
         anchors.centerIn: parent
-        spacing: 4
+        spacing: Impulse.tightGap
 
         StyledPopupHeaderRow {
             icon: "calendar_month"

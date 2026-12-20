@@ -1,8 +1,9 @@
+import qs.modules.common
 import QtQuick
 import QtQuick.Layouts
 
 RowLayout {
     property bool uniform: false
-    spacing: 4
+    spacing: Impulse.tightGap
     uniformCellSizes: uniform
 }

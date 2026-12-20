@@ -106,18 +106,18 @@ ContentPage {
         RowLayout {
             Layout.fillWidth: true
             Layout.leftMargin: 8
-            spacing: 8
+            spacing: Impulse.gap
 
             MaterialSymbol {
                 text: "preview"
                 iconSize: Appearance.font.pixelSize.larger
-                color: Appearance.colors.colSubtext
+                color: Impulse.muted
             }
-            StyledText {
+            ImpulseText {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 font.pixelSize: Appearance.font.pixelSize.smaller
-                color: Appearance.colors.colSubtext
+                color: Impulse.muted
                 // Reading a format string is not the same as seeing what it does.
                 text: Translation.tr("Now: %1 · %2 · %3").arg(DateTime.shortDate).arg(DateTime.longDate).arg(DateTime.date)
             }

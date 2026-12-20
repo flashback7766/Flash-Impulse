@@ -27,7 +27,7 @@ ColumnLayout {
         signal configure()
         signal toggle()
         Layout.fillWidth: true
-        spacing: 9
+        spacing: Impulse.gap
         PanelAction {
             symbol: level.icon
             hint: level.title
@@ -37,7 +37,7 @@ ColumnLayout {
         Slider {
             id: slider
             Layout.fillWidth: true
-            implicitHeight: 36
+            implicitHeight: Impulse.controlHeight
             padding: 0
             hoverEnabled: true
             Accessible.name: level.title
@@ -86,7 +86,7 @@ ColumnLayout {
                 y: (slider.height - height) / 2
                 width: 10
                 height: 10
-                radius: 5
+                radius: Impulse.smallRadius
                 color: slider.hovered || slider.pressed ? Impulse.ink : Impulse.accent
                 Behavior on color { ColorAnimation { duration: Impulse.ms(115) } }
                 Rectangle {

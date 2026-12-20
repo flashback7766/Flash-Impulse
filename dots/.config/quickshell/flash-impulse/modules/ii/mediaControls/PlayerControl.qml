@@ -148,8 +148,8 @@ Item { // Player instance
 
         RowLayout {
             anchors.fill: parent
-            anchors.margins: 13
-            spacing: 15
+            anchors.margins: Impulse.cardInset
+            spacing: Impulse.sectionGap
 
             Rectangle { // Art background
                 id: artBackground
@@ -184,7 +184,7 @@ Item { // Player instance
 
             ColumnLayout { // Info & controls
                 Layout.fillHeight: true
-                spacing: 2
+                spacing: Impulse.textGap
 
                 StyledText {
                     id: trackTitle

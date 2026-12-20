@@ -52,7 +52,7 @@ RippleButton {
         RowLayout {
             id: rowLayout
             anchors.centerIn: parent
-            spacing: 5
+            spacing: Impulse.iconGap
             MaterialSymbol {
                 id: chipIcon
                 // progress_activity is Material's spinner glyph; spinning the

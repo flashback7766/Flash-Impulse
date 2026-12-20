@@ -15,7 +15,7 @@ Rectangle {
 
     signal navigateToDirectory(string path)
 
-    property real padding: 6
+    property real padding: Impulse.iconGap
     implicitWidth: mainLayout.implicitWidth + padding * 2
     implicitHeight: mainLayout.implicitHeight + padding * 2
     color: Appearance.colors.colLayer2
@@ -31,7 +31,7 @@ Rectangle {
             fill: parent
             margins: root.padding
         }
-        spacing: 8
+        spacing: Impulse.gap
 
         RippleButton {
             id: parentDirButton
@@ -51,7 +51,7 @@ Rectangle {
                 visible: !root.showBreadcrumb
                 anchors.fill: parent
                 color: Appearance.colors.colLayer1
-                radius: Appearance.rounding.full
+                radius: Impulse.controlRadius
                 implicitWidth: addressInput.implicitWidth
                 implicitHeight: addressInput.implicitHeight
 
@@ -67,7 +67,7 @@ Rectangle {
                 StyledTextInput {
                     id: addressInput
                     anchors.fill: parent
-                    padding: 10
+                    padding: Impulse.controlInset
                     text: root.directory
 
                     Keys.onPressed: event => {

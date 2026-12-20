@@ -53,7 +53,7 @@ Item {
     RowLayout { // Real content
         id: rowLayout
 
-        spacing: 4
+        spacing: Impulse.tightGap
         anchors.fill: parent
 
         ClippedFilledCircularProgress {

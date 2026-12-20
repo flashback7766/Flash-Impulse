@@ -13,7 +13,7 @@ ClippingRectangle {
     implicitHeight: 208
     Layout.fillWidth: true
     color: Impulse.surface
-    radius: 11
+    radius: Impulse.cardRadius
     readonly property string path: Config.options.background.wallpaperPath
     readonly property string stock: FileUtils.trimFileProtocol(Quickshell.shellPath(
         Impulse.dark ? "assets/images/default_wallpaper_dark.png" : "assets/images/default_wallpaper.png"))
@@ -36,10 +36,10 @@ ClippingRectangle {
     }
     RowLayout {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 19 }
-        spacing: 8
+        spacing: Impulse.gap
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 3
+            spacing: Impulse.tightGap
             ImpulseText {
                 Layout.fillWidth: true
                 text: Translation.tr("Wallpaper")
@@ -55,30 +55,30 @@ ClippingRectangle {
             }
         }
         ImpulseButton {
-            implicitWidth: 35
-            implicitHeight: 35
+            implicitWidth: Impulse.controlHeight
+            implicitHeight: Impulse.controlHeight
             visible: !preview.isStock
             Accessible.name: Translation.tr("Restore default wallpaper")
-            colBackground: "#a4161719"
-            colBackgroundHover: "#e0161719"
+            colBackground: Qt.alpha(Impulse.base, 0.65)
+            colBackgroundHover: Qt.alpha(Impulse.base, 0.88)
             onClicked: Quickshell.execDetached([Directories.wallpaperSwitchScriptPath,
                 "--mode", Impulse.dark ? "dark" : "light", "--image", preview.stock])
-            MaterialSymbol { anchors.centerIn: parent; text: "restart_alt"; color: "white"; iconSize: 19 }
+            MaterialSymbol { anchors.centerIn: parent; text: "restart_alt"; color: Impulse.ink; iconSize: 19 }
             StyledToolTip { text: Translation.tr("Restore default wallpaper") }
         }
         ImpulseButton {
             implicitWidth: choose.implicitWidth + 26
-            implicitHeight: 35
-            colBackground: "#f8f6f1"
-            colBackgroundHover: "#ffddc5"
+            implicitHeight: Impulse.controlHeight
+            colBackground: Impulse.base
+            colBackgroundHover: Impulse.raised
             Accessible.name: Translation.tr("Choose file")
             onClicked: Quickshell.execDetached([Directories.wallpaperSwitchScriptPath])
             RowLayout {
                 id: choose
                 anchors.centerIn: parent
-                spacing: 7
-                MaterialSymbol { text: "image"; iconSize: 17; color: "#242426" }
-                ImpulseText { text: Translation.tr("Choose file"); color: "#242426"; weight: 640; font.pixelSize: 13 }
+                spacing: Impulse.gap
+                MaterialSymbol { text: "image"; iconSize: 17; color: Impulse.ink }
+                ImpulseText { text: Translation.tr("Choose file"); color: Impulse.ink; weight: 640; font.pixelSize: 13 }
             }
         }
     }

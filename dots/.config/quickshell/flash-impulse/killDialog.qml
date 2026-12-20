@@ -172,7 +172,7 @@ ApplicationWindow {
             ColumnLayout {
                 id: contentColumn
                 anchors.fill: parent
-                spacing: 12
+                spacing: Impulse.groupGap
 
                 ConflictingProgramGroup {
                     id: kded6Group

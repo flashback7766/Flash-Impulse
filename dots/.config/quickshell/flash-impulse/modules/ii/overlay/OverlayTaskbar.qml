@@ -12,7 +12,7 @@ import qs.modules.common.widgets.widgetCanvas
 Rectangle {
     id: root
 
-    readonly property int padding: 6
+    readonly property int padding: Impulse.iconGap
     readonly property bool compact: parent.width < 530
     readonly property int buttonSize: Math.min(44, Math.floor((parent.width - 44) / OverlayContext.availableWidgets.length))
     opacity: OverlayContext.reveal
@@ -32,10 +32,10 @@ Rectangle {
             fill: parent
             margins: root.padding
         }
-        spacing: 6
+        spacing: Impulse.iconGap
 
         Row {
-            spacing: 2
+            spacing: Impulse.textGap
             Repeater {
                 model: ScriptModel {
                     values: OverlayContext.availableWidgets
@@ -86,7 +86,7 @@ Rectangle {
         Layout.alignment: Qt.AlignVCenter
         Layout.leftMargin: 6
         Layout.rightMargin: 6
-        spacing: 2
+        spacing: Impulse.textGap
         property color colText: Battery.isLowAndNotCharging ? Appearance.colors.colError : Impulse.ink
 
         MaterialSymbol {
@@ -132,7 +132,7 @@ Rectangle {
             }
         }
         implicitWidth: root.buttonSize
-        implicitHeight: 44
+        implicitHeight: Impulse.touchHeight
         padding: 0
         StyledToolTip {
             text: widgetButton.label + (widgetButton.toggled ? "\n" + Translation.tr("Hold to center") : "")

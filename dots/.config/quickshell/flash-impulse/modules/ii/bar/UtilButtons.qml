@@ -18,7 +18,7 @@ Item {
     RowLayout {
         id: rowLayout
 
-        spacing: 4
+        spacing: Impulse.tightGap
         anchors.centerIn: parent
 
         Loader {

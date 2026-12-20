@@ -22,7 +22,7 @@ ColumnLayout {
     signal edited(var newValues)
 
     Layout.fillWidth: true
-    spacing: 6
+    spacing: Impulse.iconGap
 
     function addValue(v: string): void {
         const t = v.trim();
@@ -50,7 +50,7 @@ ColumnLayout {
     Flow {
         Layout.fillWidth: true
         Layout.leftMargin: 8
-        spacing: 6
+        spacing: Impulse.iconGap
         visible: (root.values?.length ?? 0) > 0
 
         Repeater {
@@ -62,14 +62,14 @@ ColumnLayout {
                 required property string modelData
 
                 implicitWidth: chipRow.implicitWidth + 20
-                implicitHeight: 32
+                implicitHeight: Impulse.compactHeight
                 radius: Appearance.rounding.full
                 color: Appearance.colors.colSecondaryContainer
 
                 RowLayout {
                     id: chipRow
                     anchors.centerIn: parent
-                    spacing: 6
+                    spacing: Impulse.iconGap
 
                     StyledText {
                         text: chip.modelData
@@ -105,7 +105,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.leftMargin: 8
         Layout.rightMargin: 8
-        spacing: 8
+        spacing: Impulse.gap
 
         MaterialTextField {
             id: newEntryField

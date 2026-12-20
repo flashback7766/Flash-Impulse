@@ -17,7 +17,7 @@ ContentPage {
 
         Flow {
             Layout.fillWidth: true
-            spacing: 8
+            spacing: Impulse.gap
 
             RippleButtonWithIcon {
                 materialIcon: "settings"
@@ -50,7 +50,7 @@ ContentPage {
         Flow {
             Layout.fillWidth: true
             Layout.topMargin: 6
-            spacing: 8
+            spacing: Impulse.gap
 
             RippleButtonWithIcon {
                 materialIcon: "auto_stories"

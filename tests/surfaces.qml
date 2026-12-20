@@ -52,6 +52,34 @@ ShellRoot {
             property bool interpolated: false
             onMixChanged: if (mix > 0 && mix < 1) interpolated = true
         }
+        // Exercise the actual left section independently of a running Hyprland.
+        Bar.LayoutBar {
+            id: bar
+            width: 1920
+            height: 58
+            property Item title
+            property Item desktops
+            property Item capsule
+            property real initialX
+            property real initialWidth
+            property int samples: 0
+
+            function find(item, type) {
+                if (item instanceof type) return item
+                for (let child of item.children) {
+                    const match = find(child, type)
+                    if (match) return match
+                }
+                return null
+            }
+            Connections {
+                target: bar.capsule
+                function onWidthChanged() {
+                    bar.samples++
+                    root.check(bar.desktops.mapToItem(bar, 0, 0).x === bar.initialX, "moving workspace strip")
+                }
+            }
+        }
         LockSurface { id: dock; anchors.fill: parent; context: mock }
     }
 
@@ -63,6 +91,9 @@ ShellRoot {
             const state = Persistent.states.overlay
             switch (root.step++) {
             case 0:
+                Config.options.bar.layout = "floating"
+                Config.options.bar.modules.activeWindow = true
+                Config.options.bar.modules.workspaces = true
                 glyph.icon = Quickshell.iconPath("folder")
                 Config.options.lock.security.requirePasswordToPower = true
                 Config.options.lock.materialShapeChars = true
@@ -72,6 +103,10 @@ ShellRoot {
                 osd.triggerOsd("volume", "test")
                 break
             case 1:
+                bar.title = bar.find(bar, Bar.ActiveWindow)
+                bar.desktops = bar.find(bar, Bar.DesktopStrip)
+                root.check(bar.title && bar.desktops, "left bar controls")
+                bar.title.implicitWidth = 80
                 root.check(glyph.mix === 1 && (!Impulse.motion || glyph.interpolated), "workspace icon fade")
                 glyph.interpolated = false
                 glyph.icon = ""
@@ -91,16 +126,25 @@ ShellRoot {
                 state.notes.pinned = true
                 break
             case 2:
+                bar.initialX = bar.desktops.mapToItem(bar, 0, 0).x
+                bar.capsule = bar.title.parent.parent
+                bar.initialWidth = bar.capsule.width
+                bar.title.implicitWidth = 230
                 root.check(glyph.mix === 0 && (!Impulse.motion || glyph.interpolated), "workspace number fade")
                 root.check(!osd.shown && osd.reveal === 0, "OSD dismissed")
                 root.check(OverlayContext.hasPinnedWidgets && OverlayContext.clickableRegions.length === 1, "pinned restore")
                 GlobalStates.overlayOpen = true
                 break
             case 3:
+                root.check(bar.capsule.width > bar.initialWidth && (!Impulse.motion || bar.samples > 1), "title expansion")
+                bar.samples = 0
+                bar.title.implicitWidth = 80
                 GlobalStates.overlayOpen = false
                 state.notes.clickthrough = true
                 break
             case 4:
+                root.check(bar.capsule.width === bar.initialWidth && (!Impulse.motion || bar.samples > 1), "title contraction")
+                bar.capsule = null
                 root.check(!OverlayContext.clickableRegions.length, "pass through")
                 state.open = []
                 break

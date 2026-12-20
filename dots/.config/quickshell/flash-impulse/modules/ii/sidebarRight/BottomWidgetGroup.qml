@@ -68,10 +68,10 @@ Rectangle {
         enabled: root.collapsed
         Behavior on opacity { ImpulseMove { time: 150 } }
 
-        spacing: 15
+        spacing: Impulse.sectionGap
 
         CalendarHeaderButton {
-            Layout.margins: 10
+            Layout.margins: Impulse.controlInset
             Layout.rightMargin: 0
             forceCircle: true
             onClicked: {
@@ -87,7 +87,7 @@ Rectangle {
 
         StyledText {
             property int remainingTasks: Todo.list.filter(task => !task.done).length
-            Layout.margins: 10
+            Layout.margins: Impulse.controlInset
             Layout.leftMargin: 0
             // text: `${DateTime.collapsedCalendarFormat}   •   ${remainingTasks} task${remainingTasks > 1 ? "s" : ""}`
             text: Translation.tr("%1   •   %2 tasks").arg(DateTime.collapsedCalendarFormat).arg(remainingTasks)

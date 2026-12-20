@@ -21,12 +21,13 @@ RippleButton {
             color: buttonWithIconRoot.contentColor
         }
     }
-    implicitHeight: 35
-    horizontalPadding: 10
+    implicitHeight: Impulse.controlHeight
+    horizontalPadding: Impulse.controlInset
     buttonRadius: Appearance.rounding.small
     colBackground: Appearance.colors.colLayer2
 
     contentItem: RowLayout {
+        spacing: Impulse.iconGap
         Item {
             Layout.fillWidth: false
             implicitWidth: Math.max(materialIconLoader.implicitWidth, nerdIconLoader.implicitWidth)
@@ -36,7 +37,7 @@ RippleButton {
                 active: !nerdIcon
                 sourceComponent: MaterialSymbol {
                     text: buttonWithIconRoot.materialIcon
-                    iconSize: Appearance.font.pixelSize.larger
+                    iconSize: 18
                     color: buttonWithIconRoot.contentColor
                     fill: buttonWithIconRoot.materialIconFill ? 1 : 0
                 }

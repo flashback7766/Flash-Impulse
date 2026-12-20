@@ -14,7 +14,7 @@ ImpulseButton {
     Layout.minimumWidth: equalizer.implicitWidth + 8
     implicitWidth: now.implicitWidth + 8
     implicitHeight: 34
-    buttonRadius: 7
+    buttonRadius: Impulse.controlRadius
     onClicked: GlobalStates.mediaControlsOpen = !GlobalStates.mediaControlsOpen
     middleClickAction: () => MprisController.togglePlaying()
     altAction: () => MprisController.next()
@@ -22,10 +22,10 @@ ImpulseButton {
         id: now
         anchors.centerIn: parent
         width: Math.max(0, parent.width - 8)
-        spacing: 9
+        spacing: Impulse.gap
         Row {
             id: equalizer
-            spacing: 2
+            spacing: Impulse.textGap
             readonly property bool running: visible && !!track.player?.isPlaying && Impulse.continuous && !GlobalStates.screenLocked
             property real phase: 0
             property real gain: running ? 1 : 0

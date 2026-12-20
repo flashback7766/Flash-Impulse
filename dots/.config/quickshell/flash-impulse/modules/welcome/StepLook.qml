@@ -18,7 +18,7 @@ ContentPage {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 8
+            spacing: Impulse.gap
             uniformCellSizes: true
 
             ThemeModeButton {
@@ -40,7 +40,7 @@ ContentPage {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 16
+            spacing: Impulse.sectionGap
 
             Item {
                 implicitWidth: 280
@@ -65,7 +65,7 @@ ContentPage {
 
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 8
+                spacing: Impulse.gap
 
                 RippleButtonWithIcon {
                     Layout.fillWidth: true

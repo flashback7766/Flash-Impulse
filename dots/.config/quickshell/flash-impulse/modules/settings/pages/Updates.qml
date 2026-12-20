@@ -88,12 +88,12 @@ ContentPage {
             readOnly: true
             text: otaSection.logTail
             wrapMode: TextArea.WrapAnywhere
-            color: Appearance.colors.colOnSurfaceVariant
+            color: Impulse.muted
             font.family: "monospace"
             font.pixelSize: Appearance.font.pixelSize.smaller
             background: Rectangle {
-                radius: Appearance.rounding.small
-                color: Appearance.colors.colLayer2
+                radius: Impulse.controlRadius
+                color: Impulse.field
             }
         }
     }

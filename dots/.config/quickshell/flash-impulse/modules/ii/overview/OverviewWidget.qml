@@ -78,7 +78,7 @@ Item {
     }
     Rectangle { // Background
         id: overviewBackground
-        property real padding: 10
+        property real padding: Impulse.controlInset
         anchors.fill: parent
         anchors.margins: Appearance.sizes.elevationMargin
 

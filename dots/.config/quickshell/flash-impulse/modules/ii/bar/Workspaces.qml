@@ -331,7 +331,7 @@ ButtonMouseArea {
             RowLayout {
                 id: specialContentRow
                 anchors.centerIn: parent
-                spacing: 4
+                spacing: Impulse.tightGap
 
                 MaterialSymbol {
                     visible: !root.vertical && specialPill.isDropdown

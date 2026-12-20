@@ -5,11 +5,11 @@ import QtQuick
 GroupButton {
     id: button
     property string buttonIcon
-    baseWidth: 40
-    baseHeight: 40
+    baseWidth: Impulse.rowHeight
+    baseHeight: Impulse.rowHeight
     clickedWidth: baseWidth + 20
     toggled: false
-    buttonRadius: (altAction && toggled) ? Appearance?.rounding.normal : Math.min(baseHeight, baseWidth) / 2
+    buttonRadius: Impulse.controlRadius
     buttonRadiusPressed: Appearance?.rounding?.small
 
     contentItem: MaterialSymbol {

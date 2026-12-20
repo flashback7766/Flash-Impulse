@@ -52,12 +52,12 @@ RippleButton {
         anchors.fill: parent
         anchors.leftMargin: 10
         anchors.rightMargin: 10
-        spacing: 12
+        spacing: Impulse.groupGap
 
         Rectangle {
             width: 32
             height: 32
-            radius: 8
+            radius: Impulse.controlRadius
             color: Qt.alpha(Appearance.colors.colSubtext, 0.1)
 
             CustomIcon {
@@ -129,7 +129,7 @@ RippleButton {
 
         RowLayout { // Delete confirmation, custom models only
             visible: root.pendingDelete
-            spacing: 8
+            spacing: Impulse.gap
             StyledText {
                 font.pixelSize: Appearance.font.pixelSize.smaller
                 color: Appearance.m3colors.m3error

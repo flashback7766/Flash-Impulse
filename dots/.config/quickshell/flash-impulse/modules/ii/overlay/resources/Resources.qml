@@ -49,7 +49,7 @@ StyledOverlayWidget {
         radius: root.contentRadius
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: 4
+            anchors.margins: Impulse.tightGap
             spacing: 0
             SecondaryTabBar {
                 id: tabBar
@@ -71,13 +71,13 @@ StyledOverlayWidget {
             RowLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.margins: 10
-                spacing: 12
+                Layout.margins: Impulse.controlInset
+                spacing: Impulse.groupGap
                 ColumnLayout {
                     visible: !root.network
                     Layout.preferredWidth: 90
                     Layout.alignment: Qt.AlignTop
-                    spacing: 4
+                    spacing: Impulse.tightGap
                     ImpulseText {
                         text: root.samples.length ? (root.samples[root.samples.length - 1] * 100).toFixed(1) + "%" : "—"
                         Layout.maximumWidth: 90
@@ -94,7 +94,7 @@ StyledOverlayWidget {
                 ColumnLayout {
                     visible: root.network
                     Layout.preferredWidth: 101
-                    spacing: 6
+                    spacing: Impulse.iconGap
                     Repeater {
                         model: 2
                         ColumnLayout {

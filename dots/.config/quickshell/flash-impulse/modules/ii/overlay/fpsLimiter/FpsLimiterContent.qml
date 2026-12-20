@@ -13,7 +13,7 @@ OverlayBackground {
 
     enum State { Normal, Success, Error }
 
-    property real padding: 16
+    property real padding: Impulse.panelInset
     property var currentState: FpsLimiterContent.State.Normal
     implicitWidth: content.implicitWidth + (padding * 2)
     implicitHeight: content.implicitHeight + (padding * 2)
@@ -48,7 +48,7 @@ OverlayBackground {
     RowLayout {
         id: content
         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 14 }
-        spacing: 4
+        spacing: Impulse.tightGap
 
         ToolbarTextField {
             id: fpsField
@@ -70,7 +70,7 @@ OverlayBackground {
         ImpulseButton {
             id: applyButton
             implicitWidth: 44
-            implicitHeight: 44
+            implicitHeight: Impulse.touchHeight
             enabled: !fpsSetter.running && fpsField.text.length > 0
             Accessible.name: Translation.tr("Save")
             toggled: enabled

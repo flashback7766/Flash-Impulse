@@ -20,7 +20,7 @@ ColumnLayout {
     signal mixerRequested(bool sink)
     signal nightLightRequested()
     signal sessionRequested(real x, real y)
-    spacing: 16
+    spacing: Impulse.sectionGap
 
     onAgendaOpenChanged: if (agendaOpen) {
         scroller.cancelFlick()
@@ -32,14 +32,14 @@ ColumnLayout {
     }
     RowLayout {
         Layout.fillWidth: true
-        spacing: 7
+        spacing: Impulse.gap
         transform: ImpulseEntrance { id: headerEntry; progress: root.entrance; delay: 0; distance: 7 }
         opacity: headerEntry.alpha
         ImpulseButton {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             implicitHeight: root.compact ? 58 : 48
-            buttonRadius: 7
+            buttonRadius: Impulse.controlRadius
             onClicked: root.agendaOpen = !root.agendaOpen
             StyledToolTip { text: Translation.tr("Calendar") }
             ColumnLayout {
@@ -137,7 +137,7 @@ ColumnLayout {
                 anchors.centerIn: parent
                 width: 15
                 height: 15
-                radius: 8
+                radius: Impulse.controlRadius
                 color: "transparent"
                 border.width: 1
                 border.color: Impulse.accent
@@ -178,7 +178,7 @@ ColumnLayout {
             spacing: 0
             ImpulseReveal {
                 id: calendar
-                Layout.bottomMargin: Math.round(9 * progress)
+                Layout.bottomMargin: Math.round(Impulse.gap * progress)
                 shown: root.agendaOpen
                 Loader {
                     width: parent.width
@@ -199,7 +199,7 @@ ColumnLayout {
             Item {
                 id: keys
                 Layout.fillWidth: true
-                Layout.topMargin: 9
+                Layout.topMargin: Impulse.gap
                 implicitHeight: grid.implicitHeight
                 property Item activeKey: null
 
@@ -211,7 +211,7 @@ ColumnLayout {
                     y: keys.activeKey?.y ?? 0
                     width: keys.activeKey?.width ?? 0
                     height: keys.activeKey?.height ?? 0
-                    radius: 7
+                    radius: Impulse.controlRadius
                     opacity: keys.activeKey?.hovered && root.entrance === 1 ? 1 : 0
                     color: keys.activeKey?.toggled ? Impulse.warmTint : Impulse.surface
                     Behavior on x { enabled: focusLight.opacity > 0.05; ImpulseMove { time: 210 } }
@@ -223,8 +223,8 @@ ColumnLayout {
                     id: grid
                     anchors.fill: parent
                     columns: root.compact ? 4 : 2
-                    rowSpacing: 2
-                    columnSpacing: 8
+                    rowSpacing: Impulse.textGap
+                    columnSpacing: Impulse.gap
                     MicToggle { id: mic; name: Translation.tr("Microphone"); available: !!Audio.source?.audio }
                     NightLightToggle { id: nightLight }
                     IdleInhibitorToggle { id: idle }
@@ -304,7 +304,7 @@ ColumnLayout {
         transform: ImpulseEntrance { id: footerEntry; progress: root.entrance; delay: 0.355; distance: 18 }
         opacity: footerEntry.alpha
         Layout.fillWidth: true
-        spacing: 10
+        spacing: Impulse.gap
         PowerProfilesToggle { id: power }
         DarkModeToggle { id: theme }
         PanelAction {
@@ -312,12 +312,12 @@ ColumnLayout {
             symbol: power.icon
             hint: power.tooltipText
             implicitWidth: 40
-            implicitHeight: 40
+            implicitHeight: Impulse.rowHeight
             onClicked: power.mainAction()
         }
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 2
+            spacing: Impulse.textGap
             ImpulseText {
                 Layout.fillWidth: true
                 text: Translation.tr(power.statusText)
@@ -332,7 +332,7 @@ ColumnLayout {
         }
         ImpulseButton {
             implicitWidth: themeLabel.implicitWidth + 12
-            implicitHeight: 36
+            implicitHeight: Impulse.controlHeight
             onClicked: theme.mainAction()
             RowLayout {
                 id: themeLabel

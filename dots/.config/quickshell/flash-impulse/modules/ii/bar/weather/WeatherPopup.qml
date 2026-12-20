@@ -14,17 +14,17 @@ StyledPopup {
         anchors.centerIn: parent
         implicitWidth: Math.max(header.implicitWidth, gridLayout.implicitWidth)
         implicitHeight: gridLayout.implicitHeight
-        spacing: 5
+        spacing: Impulse.iconGap
 
         // Header
         ColumnLayout {
             id: header
             Layout.alignment: Qt.AlignHCenter
-            spacing: 2
+            spacing: Impulse.textGap
 
             RowLayout {
                 Layout.alignment: Qt.AlignHCenter
-                spacing: 6
+                spacing: Impulse.iconGap
 
                 MaterialSymbol {
                     fill: 0
@@ -55,8 +55,8 @@ StyledPopup {
         GridLayout {
             id: gridLayout
             columns: 2
-            rowSpacing: 5
-            columnSpacing: 5
+            rowSpacing: Impulse.iconGap
+            columnSpacing: Impulse.iconGap
             uniformCellWidths: true
 
             WeatherCard {

@@ -57,7 +57,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         rowSpacing: -4
-        columnSpacing: 8
+        columnSpacing: Impulse.gap
         MaterialSymbol {
             visible: root.inlineTitle
             iconSize: 19

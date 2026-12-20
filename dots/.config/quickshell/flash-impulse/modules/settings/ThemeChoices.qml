@@ -14,7 +14,7 @@ RowLayout {
         required property string label
         Layout.fillWidth: true
         Layout.preferredWidth: 1
-        implicitHeight: 37
+        implicitHeight: Impulse.controlHeight
         toggled: mode === "auto" ? Config.options.appearance.autoTheme.enable
             : !Config.options.appearance.autoTheme.enable && Impulse.dark === (mode === "dark")
         Accessible.name: label
@@ -24,13 +24,13 @@ RowLayout {
         }
         RowLayout {
             anchors.centerIn: parent
-            spacing: 6
+            spacing: Impulse.iconGap
             MaterialSymbol { iconSize: 17; text: option.symbol; color: option.toggled ? Impulse.accent : Impulse.muted }
             ImpulseText { text: option.label; font.pixelSize: 13; weight: 615; color: option.toggled ? Impulse.accent : Impulse.ink }
         }
     }
     Layout.fillWidth: true
-    spacing: 3
+    spacing: Impulse.tightGap
     Mode { mode: "light"; symbol: "light_mode"; label: Translation.tr("Light") }
     Mode { mode: "dark"; symbol: "dark_mode"; label: Translation.tr("Dark") }
     Mode { mode: "auto"; symbol: "routine"; label: Translation.tr("Auto") }

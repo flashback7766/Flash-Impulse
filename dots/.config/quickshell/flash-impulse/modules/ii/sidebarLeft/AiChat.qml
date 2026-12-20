@@ -17,7 +17,7 @@ Item {
     Layout.fillWidth: true
     Layout.minimumWidth: 576
 
-    property real padding: 6
+    property real padding: Impulse.gap
     property var inputField: messageInputField
     property string commandPrefix: "/"
 
@@ -665,7 +665,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
         Flickable {
             id: modelPickerFlickable
             anchors.fill: parent
-            anchors.margins: 6
+            anchors.margins: Impulse.iconGap
             contentHeight: modelPickerColumn.implicitHeight
             clip: true
             boundsBehavior: Flickable.StopAtBounds
@@ -691,7 +691,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
             ColumnLayout {
                 id: modelPickerColumn
                 width: modelPickerFlickable.width
-                spacing: 4
+                spacing: Impulse.tightGap
 
                 Item { Layout.fillWidth: true; implicitHeight: 4 }
 
@@ -700,7 +700,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     Layout.leftMargin: 12
                     Layout.rightMargin: 10
                     Layout.topMargin: 2
-                    spacing: 6
+                    spacing: Impulse.iconGap
 
                     StyledText {
                         Layout.fillWidth: true
@@ -758,7 +758,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         id: section
                         required property var modelData
                         Layout.fillWidth: true
-                        spacing: 2
+                        spacing: Impulse.textGap
 
                         StyledText {
                             Layout.leftMargin: 8
@@ -855,8 +855,8 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
         ColumnLayout {
             id: functionsPopupColumn
             anchors.fill: parent
-            anchors.margins: 12
-            spacing: 8
+            anchors.margins: Impulse.cardInset
+            spacing: Impulse.gap
 
             // --- Tools section ---
             StyledText {
@@ -884,10 +884,10 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     }
                     contentItem: RowLayout {
                         anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
-                        spacing: 12
+                        spacing: Impulse.groupGap
                         // Colored icon pill
                         Rectangle {
-                            width: 34; height: 34; radius: 10
+                            width: 34; height: 34; radius: Impulse.controlRadius
                             color: {
                                 if (modelData === "functions") return Qt.alpha(Appearance.colors.colPrimary, 0.12);
                                 if (modelData === "search") return Qt.alpha("#34A853", 0.12);
@@ -938,7 +938,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
 
             RowLayout {
                 Layout.fillWidth: true; Layout.leftMargin: 8; Layout.rightMargin: 12; Layout.bottomMargin: 6
-                spacing: 12
+                spacing: Impulse.groupGap
 
                 ColumnLayout {
                     Layout.fillWidth: true; spacing: 0
@@ -954,27 +954,12 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     }
                 }
 
-                Rectangle {
-                    width: 44; height: 24; radius: 12
-                    color: Ai.promptCaching ? Appearance.colors.colPrimary : Appearance.colors.colLayer1
-                    border.width: 1
-                    border.color: Ai.promptCaching ? Appearance.colors.colPrimary : Appearance.colors.colOutlineVariant
-                    Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
-
-                    Rectangle {
-                        width: 18; height: 18; radius: 9
-                        anchors.verticalCenter: parent.verticalCenter
-                        x: Ai.promptCaching ? parent.width - width - 3 : 3
-                        color: Ai.promptCaching ? Appearance.colors.colOnPrimary : Appearance.colors.colSubtext
-                        Behavior on x { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
-                        Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
-                    }
-                    MouseArea {
-                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            Ai.promptCaching = !Ai.promptCaching;
-                            Ai.savePersistentState("promptCaching", Ai.promptCaching);
-                        }
+                StyledSwitch {
+                    Accessible.name: Translation.tr("Prompt Caching")
+                    checked: Ai.promptCaching
+                    onToggled: {
+                        Ai.promptCaching = checked;
+                        Ai.savePersistentState("promptCaching", checked);
                     }
                 }
             }
@@ -1086,7 +1071,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 }
                 implicitWidth: statusColumnLayout.implicitWidth + 10 * 2
                 implicitHeight: Math.max(statusColumnLayout.implicitHeight + 8, 38)
-                radius: Appearance.rounding.normal - root.padding
+                radius: Impulse.smallRadius
                 color: messageListView.atYBeginning ? Appearance.colors.colLayer2 : Appearance.colors.colLayer2Base
                 Behavior on color {
                     animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
@@ -1094,12 +1079,12 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 ColumnLayout {
                     id: statusColumnLayout
                     anchors.centerIn: parent
-                    spacing: 4
+                    spacing: Impulse.tightGap
 
                     RowLayout {
                         id: statusBarRow1
                         Layout.alignment: Qt.AlignHCenter
-                        spacing: 10
+                        spacing: Impulse.gap
 
                         StatusItem {
                             visible: Ai.tokenCount.total > 0
@@ -1130,7 +1115,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     RowLayout {
                         id: statusBarRow2
                         Layout.alignment: Qt.AlignHCenter
-                        spacing: 10
+                        spacing: Impulse.gap
                         visible: Ai.generationSpeed > 0 || Ai.sessionCost > 0.0001 || Ai.sessionSummary.length > 0
 
                         StatusItem {
@@ -1236,7 +1221,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 18
-                spacing: 2
+                spacing: Impulse.textGap
                 visible: opacity > 0
                 opacity: root.chatIsEmpty ? 1 : 0
                 Behavior on opacity {
@@ -1284,7 +1269,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
             visible: root.suggestionList.length > 0 && messageInputField.text.length > 0
             property int selectedIndex: 0
             Layout.fillWidth: true
-            spacing: 5
+            spacing: Impulse.iconGap
 
             Repeater {
                 id: suggestionRepeater
@@ -1297,7 +1282,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     colBackground: suggestions.selectedIndex === index ? Appearance.colors.colSecondaryContainerHover : Appearance.colors.colSecondaryContainer
                     bounce: false
                     contentItem: RowLayout {
-                        spacing: 2
+                        spacing: Impulse.textGap
                         StyledText {
                             font.pixelSize: Appearance.font.pixelSize.small + 2
                             color: Appearance.colors.colOnSurface
@@ -1362,7 +1347,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
 
         Rectangle { // Input area
             id: inputWrapper
-            property real spacing: 6
+            property real spacing: Impulse.iconGap
             Layout.fillWidth: true
             radius: Impulse.panelRadius
             border.width: 1
@@ -1424,7 +1409,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         id: messageInputField
                         anchors.fill: parent
                         wrapMode: TextArea.Wrap
-                        padding: 16
+                        padding: Impulse.panelInset
                         leftPadding: 20
                         rightPadding: 16
                         color: activeFocus ? Appearance.colors.colOnSurface : Appearance.colors.colOnSurfaceVariant
@@ -1704,8 +1689,8 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     Layout.rightMargin: 4
                     Layout.bottomMargin: 6
                     implicitWidth: 40
-                    implicitHeight: 40
-                    buttonRadius: 20
+                    implicitHeight: Impulse.rowHeight
+                    buttonRadius: Impulse.controlRadius
                     colBackground: "transparent"
                     colBackgroundHover: Qt.alpha(Appearance.colors.colLayer2Hover, 0.7)
                     onClicked: {
@@ -1733,8 +1718,8 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     Layout.rightMargin: 8
                     Layout.bottomMargin: 6
                     implicitWidth: 44
-                    implicitHeight: 44
-                    buttonRadius: 22  // Full circle (FAB style)
+                    implicitHeight: Impulse.touchHeight
+                    buttonRadius: Impulse.controlRadius
                     enabled: messageInputField.text.length > 0 || Ai.isGenerating
                         || Ai.pendingFilePath.length > 0
                     toggled: enabled
@@ -1781,7 +1766,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 anchors.rightMargin: 10
                 // Tight: six fixed controls plus the model name have to fit a
                 // sidebar that can be as narrow as 360px.
-                spacing: 6
+                spacing: Impulse.iconGap
 
                 // First in the row: what the assistant is allowed to do without
                 // asking is the thing to read before pressing send.
@@ -1793,7 +1778,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 RippleButton {
                     id: apiKeyWarning
                     visible: !Ai.currentModelHasApiKey
-                    implicitHeight: 30
+                    implicitHeight: Impulse.compactHeight
                     implicitWidth: 30
                     buttonRadius: Appearance.rounding.small
                     colBackground: Appearance.colors.colErrorContainer
@@ -1815,7 +1800,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     // chip of its own: this button is where temperature is changed,
                     // and a narrow sidebar has no room for a control per number.
                     implicitWidth: settingsRow.implicitWidth + 18
-                    implicitHeight: 36
+                    implicitHeight: Impulse.controlHeight
                     buttonRadius: Impulse.controlRadius
                     colBackground: Appearance.colors.colLayer2
                     colBackgroundHover: Appearance.colors.colLayer2Hover
@@ -1825,7 +1810,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     }
                     contentItem: RowLayout {
                         id: settingsRow
-                        spacing: 3
+                        spacing: Impulse.tightGap
                         MaterialSymbol {
                             Layout.alignment: Qt.AlignVCenter
                             text: "tune"
@@ -1845,7 +1830,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 RippleButton {
                     id: historyButton
                     implicitWidth: 36
-                    implicitHeight: 36
+                    implicitHeight: Impulse.controlHeight
                     buttonRadius: Impulse.controlRadius
                     colBackground: Appearance.colors.colLayer2
                     colBackgroundHover: Appearance.colors.colLayer2Hover
@@ -1866,7 +1851,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     id: modelPickerButton
                     implicitWidth: modelPickerRow.implicitWidth + 26
                     // Sized by the Layout above once the row runs out of room.
-                    implicitHeight: 36
+                    implicitHeight: Impulse.controlHeight
                     buttonRadius: Impulse.controlRadius
                     colBackground: Qt.alpha(Appearance.colors.colPrimary, 0.10)
                     colBackgroundHover: Qt.alpha(Appearance.colors.colPrimary, 0.18)
@@ -1886,7 +1871,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
 
                     contentItem: RowLayout {
                         id: modelPickerRow
-                        spacing: 5
+                        spacing: Impulse.iconGap
                         CustomIcon {
                             visible: Ai.models[Ai.currentModelId]?.icon?.length > 0
                             width: 14
@@ -1921,7 +1906,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     id: contextGauge
                     visible: root.width >= 610
                     implicitWidth: contextGaugeRow.implicitWidth + 18
-                    implicitHeight: 36
+                    implicitHeight: Impulse.controlHeight
                     buttonRadius: Impulse.controlRadius
                     colBackground: Appearance.colors.colLayer2
                     colBackgroundHover: Appearance.colors.colLayer2Hover
@@ -1935,7 +1920,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     }
                     contentItem: RowLayout {
                         id: contextGaugeRow
-                        spacing: 4
+                        spacing: Impulse.tightGap
                         Rectangle {
                             Layout.alignment: Qt.AlignVCenter
                             implicitWidth: 34
@@ -1974,7 +1959,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     // Functions & Thinking popup button
                     id: functionsButton
                     implicitWidth: functionsButtonRow.implicitWidth + 22
-                    implicitHeight: 36
+                    implicitHeight: Impulse.controlHeight
                     buttonRadius: Impulse.controlRadius
                     colBackground: Appearance.colors.colLayer2
                     colBackgroundHover: Appearance.colors.colLayer2Hover
@@ -1988,7 +1973,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     contentItem: RowLayout {
                         id: functionsButtonRow
                         anchors.centerIn: parent
-                        spacing: 4
+                        spacing: Impulse.tightGap
                         MaterialSymbol {
                             text: "service_toolbox"
                             iconSize: Appearance.font.pixelSize.small
@@ -2090,7 +2075,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
 
             ColumnLayout {
                 anchors.centerIn: parent
-                spacing: 6
+                spacing: Impulse.iconGap
                 MaterialSymbol {
                     Layout.alignment: Qt.AlignHCenter
                     iconSize: Appearance.font.pixelSize.hugeass

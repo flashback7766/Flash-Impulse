@@ -14,7 +14,7 @@ RowLayout {
     HoverHandler {
         id: rootHoverHandler
     }
-    spacing: 10
+    spacing: Impulse.gap
     Layout.leftMargin: 8
     Layout.rightMargin: 8
 
@@ -37,7 +37,7 @@ RowLayout {
 
     RowLayout {
         id: row
-        spacing: 10
+        spacing: Impulse.gap
 
         OptionalMaterialSymbol {
             id: iconWidget

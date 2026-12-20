@@ -15,7 +15,7 @@ RippleButton {
     implicitHeight: 38;
 
     toggled: (isToday == 1)
-    buttonRadius: 7
+    buttonRadius: Impulse.controlRadius
     opacity: button.bold ? 0.72 : 1
     Rectangle {
         anchors.fill: parent

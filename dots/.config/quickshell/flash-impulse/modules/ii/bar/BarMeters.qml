@@ -15,7 +15,7 @@ MouseArea {
     readonly property bool compact: dense || !showGraphs
     required property bool dense
     implicitWidth: outer.implicitWidth
-    implicitHeight: 36
+    implicitHeight: Impulse.controlHeight
     hoverEnabled: !Config.options.bar.tooltips.clickToShow
 
     component Reading: RowLayout {
@@ -29,7 +29,7 @@ MouseArea {
         required property color tint
         property real displayed: percent
         Behavior on displayed { enabled: Impulse.continuous && reading.visible; ImpulseMove { time: 220 } }
-        spacing: root.compact ? 4 : 5
+        spacing: root.compact ? Impulse.tightGap : Impulse.iconGap
         ImpulseText {
             text: reading.label
             color: Impulse.muted
@@ -101,7 +101,7 @@ MouseArea {
     RowLayout {
         id: outer
         anchors.centerIn: parent
-        spacing: root.compact ? 7 : 12
+        spacing: root.compact ? Impulse.gap : Impulse.groupGap
         BarNetworkRate {
             readonly property real room: root.available - meters.implicitWidth - outer.spacing
             compact: root.compact
@@ -109,7 +109,7 @@ MouseArea {
         }
         RowLayout {
             id: meters
-            spacing: root.compact ? 7 : 12
+            spacing: root.compact ? Impulse.gap : Impulse.groupGap
             Reading {
                 label: "CPU"
                 visible: root.prefs.alwaysShowCpu || !MprisController.activePlayer?.trackTitle

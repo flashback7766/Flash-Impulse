@@ -10,7 +10,7 @@ import Quickshell
 
 Item {
     id: root
-    property real padding: 4
+    property real padding: Impulse.tightGap
     implicitWidth: QsWindow?.window?.screen.width * 0.7 ?? 0
     implicitHeight: QsWindow?.window?.screen.height * 0.7 ?? 0
 
@@ -25,7 +25,7 @@ Item {
             id: flow
             height: flickable.height
             flow: Flow.TopToBottom
-            spacing: 10
+            spacing: Impulse.gap
             Repeater {
                 model: [...HyprlandKeybinds.keybindCategories, ""]
                 delegate: CheatsheetKeybindsCategory {

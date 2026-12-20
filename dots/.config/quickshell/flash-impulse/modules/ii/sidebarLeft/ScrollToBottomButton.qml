@@ -36,7 +36,7 @@ RippleButton {
 
     contentItem: Row {
         id: contentItem
-        spacing: 4
+        spacing: Impulse.tightGap
         MaterialSymbol {
             anchors.verticalCenter: parent.verticalCenter
             text: "arrow_downward"

@@ -21,12 +21,12 @@ RowLayout {
     property alias stepSize: spinBoxWidget.stepSize
     property alias from: spinBoxWidget.from
     property alias to: spinBoxWidget.to
-    spacing: 10
+    spacing: Impulse.gap
     Layout.leftMargin: 8
     Layout.rightMargin: 8
 
     RowLayout {
-        spacing: 10
+        spacing: Impulse.gap
         OptionalMaterialSymbol {
             icon: root.icon
             opacity: root.enabled ? 1 : 0.4

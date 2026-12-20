@@ -9,7 +9,7 @@ RowLayout {
     required property string label
     required property string value
     property bool warning: false
-    spacing: 4
+    spacing: Impulse.tightGap
 
     MaterialSymbol {
         text: root.icon

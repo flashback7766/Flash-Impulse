@@ -7,7 +7,7 @@ RippleButton {
     id: root
     Layout.alignment: Qt.AlignLeft
     implicitWidth: 40
-    implicitHeight: 40
+    implicitHeight: Impulse.rowHeight
     Layout.leftMargin: 8
     downAction: () => {
         parent.expanded = !parent.expanded;

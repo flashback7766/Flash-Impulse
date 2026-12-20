@@ -400,7 +400,7 @@ ApplicationWindow {
     readonly property bool compact: width < 976
     property bool drawer: false
     readonly property int rail: 256
-    readonly property int gutter: pane.width < 740 ? 22 : 32
+    readonly property int gutter: Impulse.pageMargin(pane.width)
 
     // Keep only the reading position for each visit. A page can be visited
     // twice, with different offsets, without keeping its services alive.
@@ -465,8 +465,8 @@ ApplicationWindow {
         required property string symbol
         required property string hint
         Accessible.name: hint
-        implicitWidth: 32
-        implicitHeight: 32
+        implicitWidth: Impulse.compactHeight
+        implicitHeight: Impulse.compactHeight
         MaterialSymbol {
             anchors.centerIn: parent
             text: tool.symbol
@@ -487,12 +487,12 @@ ApplicationWindow {
             spacing: 0
             RowLayout {
                 Layout.fillWidth: true
-                Layout.leftMargin: root.gutter - 6
-                Layout.rightMargin: root.gutter - 6
+                Layout.leftMargin: root.gutter - Impulse.iconGap
+                Layout.rightMargin: root.gutter - Impulse.iconGap
                 // Keep compact navigation reachable without a titlebar.
                 visible: Config.options.windows.showTitlebar || root.compact
                 Layout.preferredHeight: Config.options.windows.showTitlebar ? 60 : 44
-                spacing: 3
+                spacing: Impulse.tightGap
                 Tool {
                     symbol: "menu"
                     hint: Translation.tr("Settings")
@@ -525,8 +525,8 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.leftMargin: root.gutter
                 Layout.rightMargin: root.gutter
-                Layout.topMargin: 22
-                spacing: 4
+                Layout.topMargin: Impulse.pageInset
+                spacing: Impulse.tightGap
                 ImpulseText {
                     Layout.fillWidth: true
                     text: root.currentPageId === "home" ? Translation.tr("Your desktop") : root.currentPage.name
@@ -588,9 +588,10 @@ ApplicationWindow {
         id: nav
         width: root.rail
         height: parent.height
-        x: root.compact && !root.drawer ? -width : 0
+        property real reveal: root.drawer ? 1 : 0
+        x: root.compact ? -width * (1 - reveal) : 0
         enabled: !root.compact || root.drawer
-        Behavior on x { enabled: root.compact; ImpulseMove { time: 255 } }
+        Behavior on reveal { enabled: root.compact && Impulse.motion; ImpulseMove { time: 255 } }
         pages: root.pages
         currentId: root.currentPageId
         onNavigate: destination => root.goToPage(destination)

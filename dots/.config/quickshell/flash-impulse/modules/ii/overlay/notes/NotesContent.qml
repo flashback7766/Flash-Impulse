@@ -177,7 +177,7 @@ OverlayBackground {
                 persistentSelection: true
                 textFormat: TextEdit.PlainText
                 background: null
-                padding: 16
+                padding: Impulse.panelInset
 
                 onTextChanged: {
                     if (textInput.activeFocus) {

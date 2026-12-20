@@ -30,7 +30,7 @@ Item {
 
     Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
     implicitWidth: contentItem.implicitWidth
-    implicitHeight: 40
+    implicitHeight: Impulse.rowHeight
 
     property Component delegate: ToolbarTabButton {
         required property int index
@@ -47,7 +47,7 @@ Item {
         id: contentItem
         z: 1
         anchors.centerIn: parent
-        spacing: 4
+        spacing: Impulse.tightGap
 
         Repeater {
             model: root.tabButtonList

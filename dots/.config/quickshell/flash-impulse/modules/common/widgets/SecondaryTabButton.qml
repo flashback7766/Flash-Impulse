@@ -10,7 +10,7 @@ TabButton {
     property string buttonIcon
     Accessible.name: buttonText
     PointingHandInteraction {}
-    implicitHeight: 44
+    implicitHeight: Impulse.touchHeight
     background: Rectangle {
         anchors.fill: parent
         anchors.margins: 3

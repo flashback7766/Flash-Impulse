@@ -60,7 +60,7 @@ Item {
         id: content
         anchors.centerIn: parent
 
-        property real padding: 8
+        property real padding: Impulse.gap
         implicitHeight: 38
         implicitWidth: root.showDescription ? contentRow.implicitWidth + padding * 2 : implicitHeight
         clip: true
@@ -86,7 +86,7 @@ Item {
                 left: parent.left
                 leftMargin: content.padding
             }
-            spacing: 12
+            spacing: Impulse.groupGap
 
             MaterialSymbol {
                 anchors.verticalCenter: parent.verticalCenter

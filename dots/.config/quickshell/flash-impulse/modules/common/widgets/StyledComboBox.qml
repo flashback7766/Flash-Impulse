@@ -12,11 +12,11 @@ ComboBox {
 
     property string buttonIcon: ""
     property real buttonRadius: Appearance.rounding.small
-    property color colBackground: Appearance.colors.colSecondaryContainer
-    property color colBackgroundHover: Appearance.colors.colSecondaryContainerHover
-    property color colBackgroundActive: Appearance.colors.colSecondaryContainerActive
+    property color colBackground: Impulse.field
+    property color colBackgroundHover: Qt.tint(Impulse.field, Qt.alpha(Impulse.ink, 0.06))
+    property color colBackgroundActive: Impulse.raised
 
-    implicitHeight: 40
+    implicitHeight: Impulse.rowHeight
     Layout.fillWidth: true
 
     background: Rectangle {
@@ -54,7 +54,7 @@ ComboBox {
         RowLayout {
             id: buttonLayout
             anchors.fill: parent
-            spacing: 8
+            spacing: Impulse.gap
             anchors.leftMargin: 16
             anchors.rightMargin: 16
 
@@ -92,7 +92,7 @@ ComboBox {
     delegate: ItemDelegate {
         id: itemDelegate
         width: ListView.view ? ListView.view.width : root.width
-        implicitHeight: 40
+        implicitHeight: Impulse.rowHeight
 
         required property var model
         required property int index
@@ -126,7 +126,7 @@ ComboBox {
         }
 
         contentItem: RowLayout {
-            spacing: 8
+            spacing: Impulse.gap
             anchors.leftMargin: 12
             anchors.rightMargin: 12
 
@@ -165,7 +165,7 @@ ComboBox {
         y: root.height + 4
         width: root.width
         height: Math.min(listView.contentHeight + topPadding + bottomPadding, 300)
-        padding: 8
+        padding: Impulse.gap
 
         enter: Transition {
             PropertyAnimation {
@@ -205,7 +205,7 @@ ComboBox {
             id: listView
             clip: true
             implicitHeight: contentHeight
-            spacing: 2
+            spacing: Impulse.textGap
             model: root.popup.visible ? root.delegateModel : null
             currentIndex: root.highlightedIndex
         }

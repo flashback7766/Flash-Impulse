@@ -30,7 +30,7 @@ ColumnLayout {
     property string errorText: ""
 
     Layout.fillWidth: true
-    spacing: 6
+    spacing: Impulse.iconGap
 
     function reset(): void {
         editor.text = root.serialized;
@@ -83,7 +83,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.leftMargin: 8
         Layout.rightMargin: 8
-        spacing: 8
+        spacing: Impulse.gap
 
         StyledText {
             Layout.fillWidth: true

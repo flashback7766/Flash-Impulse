@@ -20,7 +20,7 @@ ListView {
 
     orientation: ListView.Horizontal
     clip: true
-    spacing: 2
+    spacing: Impulse.textGap
 
     model: breadcrumbDirectory.split("/")
     delegate: SelectionGroupButton {

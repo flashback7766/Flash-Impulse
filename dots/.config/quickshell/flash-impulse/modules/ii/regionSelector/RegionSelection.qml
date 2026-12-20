@@ -517,7 +517,7 @@ PanelWindow {
             Behavior on anchors.bottomMargin {
                 animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
             }
-            spacing: 6
+            spacing: Impulse.iconGap
 
             OptionsToolbar {
                 Synchronizer on action {

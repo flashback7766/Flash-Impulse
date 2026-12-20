@@ -139,7 +139,7 @@ MouseArea {
 
             Rectangle {
                 Layout.fillHeight: true
-                Layout.margins: 4
+                Layout.margins: Impulse.tightGap
                 implicitWidth: quickDirColumnLayout.implicitWidth
                 implicitHeight: quickDirColumnLayout.implicitHeight
                 color: Appearance.colors.colLayer1
@@ -151,7 +151,7 @@ MouseArea {
                     spacing: 0
 
                     StyledText {
-                        Layout.margins: 12
+                        Layout.margins: Impulse.cardInset
                         font {
                             pixelSize: Appearance.font.pixelSize.normal
                             weight: Font.Medium
@@ -163,7 +163,7 @@ MouseArea {
                         ScrollEdgeFade { target: directories; color: Appearance.colors.colLayer1 }
                         // Quick dirs
                         Layout.fillHeight: true
-                        Layout.margins: 4
+                        Layout.margins: Impulse.tightGap
                         implicitWidth: 140
                         clip: true
                         model: [
@@ -217,7 +217,7 @@ MouseArea {
                             colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
                             colRippleToggled: Appearance.colors.colSecondaryContainerActive
                             buttonRadius: Impulse.controlRadius
-                            implicitHeight: 38
+                            implicitHeight: Impulse.rowHeight
 
                             contentItem: RowLayout {
                                 MaterialSymbol {
@@ -245,7 +245,7 @@ MouseArea {
 
                 AddressBar {
                     id: addressBar
-                    Layout.margins: 4
+                    Layout.margins: Impulse.tightGap
                     Layout.fillWidth: true
                     Layout.fillHeight: false
                     directory: Wallpapers.effectiveDirectory
@@ -359,7 +359,7 @@ MouseArea {
                             horizontalCenter: parent.horizontalCenter
                             bottomMargin: 8
                         }
-                        spacing: 6
+                        spacing: Impulse.iconGap
                         Toolbar {
 
                             IconToolbarButton {
