@@ -82,10 +82,12 @@ let you mix layouts or restore **Classic** for either component. Switching keeps
 your color scheme and workspace count. Horizontal layouts apply at the top and
 bottom of the screen. The vertical bar keeps its existing layout.
 
-Click the Flash-Impulse logo on either new bar or the dashboard icon in the new
+Click the Flash-Impulse logo on either new bar or the pencil icon in the new
 panel to switch layouts in place. Select two shortcut icons to swap their order.
 Click the date for the calendar, tasks and timer. The arrows beside Wi-Fi and
-Bluetooth expand device lists.
+Bluetooth expand device lists. The **…** button swaps the resource meters for the
+system tray and utility actions. The new bars use numbered workspaces with a dot
+for occupied desktops. Classic retains the original workspace icon options.
 
 ## The rest of the shell
 

@@ -11,19 +11,21 @@ import qs.services
 ColumnLayout {
     id: root
     readonly property bool compact: Config.options.sidebar.layout === "compact"
+    readonly property string longDate: {
+        const date = Qt.locale(Translation.languageCode).toString(DateTime.clock.date, "dddd, d MMMM")
+        return date.charAt(0).toUpperCase() + date.slice(1)
+    }
     property bool agendaOpen: false
-    property bool more: false
     signal mixerRequested(bool sink)
     signal nightLightRequested()
     signal sessionRequested(real x, real y)
-    spacing: 12
+    spacing: compact ? 17 : 16
 
     Connections {
         target: GlobalStates
         function onSidebarRightOpenChanged() {
             if (!GlobalStates.sidebarRightOpen) {
                 root.agendaOpen = false
-                root.more = false
                 scroller.contentY = 0
             }
         }
@@ -34,7 +36,7 @@ ColumnLayout {
         RippleButton {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            implicitHeight: 52
+            implicitHeight: root.compact ? 58 : 48
             buttonRadius: 15
             onClicked: root.agendaOpen = !root.agendaOpen
             StyledToolTip { text: Translation.tr("Calendar") }
@@ -42,30 +44,37 @@ ColumnLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 4
                 spacing: 1
-                StyledText {
+                ImpulseText {
                     Layout.fillWidth: true
-                    text: root.compact ? DateTime.time : DateTime.collapsedCalendarFormat
-                    font.pixelSize: root.compact ? 29 : 20
-                    font.weight: Font.Bold
+                    text: root.compact ? DateTime.time : root.longDate
+                    font.pixelSize: root.compact ? 32 : 20
+                    weight: root.compact ? 645 : 680
+                    font.letterSpacing: root.compact ? -0.85 : -0.4
                     elide: Text.ElideRight
                 }
-                StyledText {
+                ImpulseText {
                     Layout.fillWidth: true
-                    color: Appearance.colors.colSubtext
-                    text: root.compact ? DateTime.collapsedCalendarFormat : Battery.available
+                    color: Impulse.muted
+                    text: root.compact ? root.longDate : Battery.available
                         ? Translation.tr("Battery") + " " + Math.round(Battery.percentage * 100) + "%  ·  " + DateTime.time
                         : Translation.tr("Up %1").arg(DateTime.uptime)
                     elide: Text.ElideRight
-                    font.pixelSize: 13
+                    font.pixelSize: root.compact ? 14 : 13
                 }
             }
         }
         PanelAction {
-            symbol: "dashboard"
+            implicitWidth: root.compact ? 40 : 37
+            implicitHeight: implicitWidth
+            buttonRadius: width / 2
+            symbol: "edit"
             hint: Translation.tr("Desktop layout")
             onClicked: GlobalStates.layoutPickerOpen = true
         }
         PanelAction {
+            implicitWidth: root.compact ? 40 : 37
+            implicitHeight: implicitWidth
+            buttonRadius: width / 2
             symbol: "settings"
             hint: Translation.tr("Settings")
             onClicked: {
@@ -74,9 +83,13 @@ ColumnLayout {
             }
         }
         PanelAction {
+            implicitWidth: root.compact ? 40 : 37
+            implicitHeight: implicitWidth
+            buttonRadius: width / 2
             symbol: "power_settings_new"
             hint: Translation.tr("Session")
-            ink: Appearance.m3colors.m3error
+            ink: Impulse.dark ? "#ffc4bd" : "#893c36"
+            colBackground: Impulse.dark ? "#512f30" : "#ffdad3"
             onClicked: {
                 const pt = mapToItem(null, width / 2, height / 2)
                 root.sessionRequested(pt.x, pt.y)
@@ -89,41 +102,54 @@ ColumnLayout {
         required property QuickToggleModel actionModel
         Layout.fillWidth: true
         Layout.preferredWidth: 1
-        Layout.preferredHeight: root.compact ? 62 : 44
+        Layout.preferredHeight: root.compact ? 69 : 43
         toggled: actionModel.toggled
         enabled: actionModel.available
         onClicked: actionModel.mainAction()
-        colBackground: Appearance.colors.colLayer1
-        colBackgroundToggled: Appearance.colors.colPrimaryContainer
-        colBackgroundToggledHover: Appearance.colors.colPrimaryContainerHover
+        buttonColor: "transparent"
+        rippleEnabled: false
         buttonRadius: 18
         Accessible.name: actionModel.name
-        StyledToolTip { text: shortcut.actionModel.tooltipText }
-        GridLayout {
-            anchors.fill: parent
-            anchors.leftMargin: root.compact ? 4 : 12
-            anchors.rightMargin: anchors.leftMargin
-            anchors.topMargin: root.compact ? 6 : 0
-            anchors.bottomMargin: anchors.topMargin
-            columns: root.compact ? 1 : 2
-            rowSpacing: 1
-            columnSpacing: 8
+        StyledToolTip { text: shortcut.actionModel.tooltipText; delay: 450 }
+        Rectangle {
+            width: parent.width
+            height: root.compact ? 49 : 43
+            radius: root.compact ? (shortcut.toggled ? 16 : 25) : 17
+            color: shortcut.toggled ? Impulse.warmTint : shortcut.hovered ? Impulse.field : Impulse.surface
+            border.width: shortcut.hovered && shortcut.toggled ? 1 : 0
+            border.color: Impulse.accent
+            Behavior on radius { NumberAnimation { duration: 150 } }
             MaterialSymbol {
-                Layout.alignment: Qt.AlignCenter
+                x: root.compact ? (parent.width - width) / 2 : 13
+                anchors.verticalCenter: parent.verticalCenter
                 iconSize: 21
                 text: shortcut.actionModel.icon
-                color: caption.color
+                color: shortcut.toggled ? Impulse.accent : Impulse.ink
                 fill: shortcut.toggled ? 1 : 0
             }
-            StyledText {
-                id: caption
-                Layout.fillWidth: true
-                text: shortcut.actionModel.name
-                color: shortcut.toggled ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnLayer1
-                font.pixelSize: root.compact ? 12 : 14
-                horizontalAlignment: root.compact ? Text.AlignHCenter : Text.AlignLeft
-                elide: Text.ElideRight
+            Rectangle {
+                visible: !root.compact
+                anchors.right: parent.right
+                anchors.rightMargin: 13
+                anchors.verticalCenter: parent.verticalCenter
+                width: 7
+                height: 7
+                radius: 4
+                color: shortcut.toggled ? Impulse.accent : Qt.alpha(Impulse.muted, 0.4)
             }
+        }
+        ImpulseText {
+            x: root.compact ? 0 : 43
+            y: root.compact ? 54 : (parent.height - height) / 2
+            width: parent.width - (root.compact ? 0 : 68)
+            text: !root.compact ? shortcut.actionModel.name
+                : shortcut.actionModel === game ? Translation.tr("Game")
+                : shortcut.actionModel === idle ? Translation.tr("Stay awake")
+                : shortcut.actionModel.name
+            weight: 590
+            color: shortcut.toggled ? (root.compact ? Impulse.ink : Impulse.accent) : root.compact ? Impulse.muted : Impulse.ink
+            font.pixelSize: root.compact ? 13 : 14
+            horizontalAlignment: root.compact ? Text.AlignHCenter : Text.AlignLeft
         }
     }
 
@@ -141,7 +167,7 @@ ColumnLayout {
             id: controls
             width: scroller.width
             height: Math.max(implicitHeight, scroller.height)
-            spacing: 11
+            spacing: 0
             Loader {
                 Layout.fillWidth: true
                 active: root.agendaOpen
@@ -154,9 +180,10 @@ ColumnLayout {
             }
             GridLayout {
                 Layout.fillWidth: true
+                Layout.topMargin: root.compact ? 11 : 9
                 columns: root.compact ? 4 : 2
-                rowSpacing: 7
-                columnSpacing: 7
+                rowSpacing: 8
+                columnSpacing: 8
                 MicToggle { id: mic; name: Translation.tr("Microphone"); available: !!Audio.source?.audio }
                 NightLightToggle { id: nightLight }
                 IdleInhibitorToggle { id: idle }
@@ -172,67 +199,71 @@ ColumnLayout {
                 }
             }
             PanelSliders {
+                Layout.topMargin: 19
                 Layout.fillWidth: true
                 compact: root.compact
                 onMixerRequested: sink => root.mixerRequested(sink)
                 onNightLightRequested: root.nightLightRequested()
             }
-            PanelPlayer { Layout.fillWidth: true }
-            RowLayout {
-                Layout.fillWidth: true
-                StyledText {
-                    Layout.fillWidth: true
-                    text: Translation.tr("%1 notifications").arg(Notifications.list.length)
-                    font.pixelSize: 16
-                    font.weight: Font.DemiBold
-                    elide: Text.ElideRight
-                }
-                PanelAction {
-                    symbol: "notifications_paused"
-                    hint: Translation.tr("Do not disturb")
-                    toggled: Notifications.silent
-                    onClicked: Notifications.silent = !Notifications.silent
-                }
-                PanelAction {
-                    symbol: "delete_sweep"
-                    hint: Translation.tr("Clear all")
-                    enabled: Notifications.list.length > 0
-                    onClicked: Notifications.discardAllNotifications()
-                }
-                PanelAction {
-                    visible: root.compact && Notifications.list.length > 1
-                    symbol: root.more ? "expand_less" : "expand_more"
-                    hint: Translation.tr("Notifications")
-                    onClicked: root.more = !root.more
-                }
-            }
-            NotificationListView {
+            PanelPlayer { Layout.fillWidth: true; Layout.topMargin: 18 }
+            PanelNotifications {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.minimumHeight: root.compact ? (root.more ? 320 : 108) : 160
-                Layout.preferredHeight: Layout.minimumHeight
-                clip: true
-                StyledText {
-                    visible: Notifications.list.length === 0
-                    anchors.centerIn: parent
-                    text: Translation.tr("No notifications")
-                    color: Appearance.colors.colSubtext
-                }
+                Layout.topMargin: 16
+                compact: root.compact
             }
         }
+    }
+    Rectangle {
+        visible: !root.compact
+        implicitHeight: 1
+        Layout.fillWidth: true
+        color: Impulse.line
     }
     RowLayout {
         visible: !root.compact
         Layout.fillWidth: true
-        Shortcut {
-            actionModel: PowerProfilesToggle {
-                name: Translation.tr(statusText)
+        spacing: 10
+        PowerProfilesToggle { id: power }
+        DarkModeToggle { id: theme }
+        PanelAction {
+            toggled: true
+            symbol: power.icon
+            hint: power.tooltipText
+            implicitWidth: 40
+            implicitHeight: 40
+            buttonRadius: 20
+            onClicked: power.mainAction()
+        }
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 2
+            ImpulseText {
+                Layout.fillWidth: true
+                text: Translation.tr(power.statusText)
+                weight: 650
+            }
+            ImpulseText {
+                Layout.fillWidth: true
+                font.pixelSize: 12
+                color: Impulse.muted
+                text: Battery.available ? (Battery.isPluggedIn ? Translation.tr("Plugged in") : Translation.tr("On battery")) : Translation.tr("Power Profile")
             }
         }
-        Shortcut {
-            actionModel: DarkModeToggle {
-                name: toggled ? Translation.tr("Light theme") : Translation.tr("Dark theme")
-                icon: toggled ? "light_mode" : "dark_mode"
+        RippleButton {
+            implicitWidth: themeLabel.implicitWidth + 12
+            implicitHeight: 36
+            buttonRadius: 16
+            onClicked: theme.mainAction()
+            RowLayout {
+                id: themeLabel
+                anchors.centerIn: parent
+                MaterialSymbol { text: theme.toggled ? "light_mode" : "dark_mode"; iconSize: 18; color: Impulse.ink }
+                ImpulseText {
+                    text: theme.toggled ? Translation.tr("Light theme") : Translation.tr("Dark theme")
+                    weight: 620
+                    font.pixelSize: 13
+                }
             }
         }
     }

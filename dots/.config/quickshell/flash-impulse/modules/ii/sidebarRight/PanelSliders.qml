@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls
 import Quickshell
 import qs.services
 import qs.modules.common
@@ -13,7 +14,7 @@ ColumnLayout {
     readonly property var monitor: Brightness.getMonitorForScreen(root.QsWindow.window?.screen)
     signal mixerRequested(bool sink)
     signal nightLightRequested()
-    spacing: 4
+    spacing: compact ? 10 : 5
     visible: options.enable && implicitHeight > 0
 
     component Level: RowLayout {
@@ -22,38 +23,97 @@ ColumnLayout {
         required property string title
         required property real amount
         required property string actionIcon
-        property color accent: Appearance.colors.colPrimary
+        property color accent: Impulse.warm
+        property color contrast: Impulse.warmInk
+        property color thinColor: Impulse.dark ? accent : "#be602b"
         signal adjust(real amount)
         signal configure()
         signal toggle()
         Layout.fillWidth: true
-        spacing: 7
-        PanelAction {
-            symbol: level.icon
-            hint: level.title
-            colBackground: "transparent"
-            onClicked: level.toggle()
-        }
-        StyledSlider {
+        spacing: 10
+        Item {
             Layout.fillWidth: true
-            Layout.preferredHeight: root.compact ? 46 : 35
-            configuration: root.compact ? StyledSlider.Configuration.M : StyledSlider.Configuration.XS
-            highlightColor: level.accent
-            handleColor: level.accent
-            trackColor: Appearance.colors.colLayer2
-            stopIndicatorValues: []
-            value: level.amount
-            Accessible.name: level.title
-            onMoved: level.adjust(value)
-        }
-        StyledText {
-            Layout.preferredWidth: 40
-            horizontalAlignment: Text.AlignRight
-            font.pixelSize: 13
-            font.weight: Font.DemiBold
-            text: Math.round(level.amount * 100) + "%"
+            implicitHeight: root.compact ? 45 : 37
+            Slider {
+                id: slider
+                readonly property real gripWidth: root.compact ? 5 : 7
+                anchors.fill: parent
+                anchors.leftMargin: root.compact ? 0 : 40
+                anchors.rightMargin: root.compact ? 0 : 58
+                padding: 0
+                enabled: level.enabled
+                Accessible.name: level.title
+                value: level.amount
+                onMoved: level.adjust(value)
+                background: Rectangle {
+                    x: 0
+                    y: (slider.height - height) / 2
+                    width: slider.width
+                    height: root.compact ? 45 : 9
+                    radius: height / 2
+                    color: Impulse.field
+                    Rectangle {
+                        width: slider.visualPosition > 0.985 ? parent.width : Math.max(0, slider.visualPosition * (parent.width - slider.gripWidth) - (root.compact ? 2 : 0))
+                        height: parent.height
+                        radius: Math.min(width / 2, height / 2)
+                        topRightRadius: slider.visualPosition > 0.985 ? radius : 4
+                        bottomRightRadius: topRightRadius
+                        color: root.compact ? level.accent : level.thinColor
+                    }
+                }
+                handle: Rectangle {
+                    x: Math.round(slider.visualPosition * (slider.width - width))
+                    y: (slider.height - height) / 2
+                    width: slider.gripWidth
+                    height: root.compact ? 49 : 21
+                    radius: 4
+                    color: root.compact ? level.accent : level.thinColor
+                    visible: slider.visualPosition > 0.015 && slider.visualPosition < 0.985
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: -2
+                        color: "transparent"
+                        border.width: 2
+                        border.color: Impulse.base
+                        radius: 5
+                    }
+                }
+            }
+            PanelAction {
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: parent.left
+                anchors.leftMargin: root.compact && slider.visualPosition <= 0.13 && slider.visualPosition > 0.015 ? slider.visualPosition * slider.width + 5 : 0
+                implicitWidth: root.compact ? 46 : 31
+                symbol: level.icon
+                hint: level.title
+                ink: root.compact && slider.visualPosition > 0.13 ? level.contrast : Impulse.ink
+                colBackground: "transparent"
+                colBackgroundHover: Qt.alpha(Impulse.base, 0.18)
+                onClicked: level.toggle()
+            }
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.right: parent.right
+                // At high values put the label just inside the thumb, clear of its outline.
+                anchors.rightMargin: !root.compact ? 0 : slider.visualPosition > 0.81
+                    ? Math.max(8, (1 - slider.visualPosition) * slider.width + 9) : 8
+                width: root.compact ? 52 : 43
+                height: 26
+                radius: 10
+                color: "transparent"
+                ImpulseText {
+                    anchors.centerIn: parent
+                    text: Math.round(level.amount * 100) + "%"
+                    color: root.compact && slider.visualPosition > 0.81 ? level.contrast : Impulse.ink
+                    font.pixelSize: root.compact ? 14 : 13
+                    weight: 640
+                }
+            }
         }
         PanelAction {
+            implicitWidth: root.compact ? 45 : 36
+            implicitHeight: implicitWidth
+            buttonRadius: width / 2
             symbol: level.actionIcon
             hint: level.title
             onClicked: level.configure()
@@ -64,7 +124,9 @@ ColumnLayout {
         enabled: !!Audio.sink?.audio
         icon: Audio.sink?.audio?.muted ? "volume_off" : "volume_up"
         title: Translation.tr("Audio output")
-        accent: Appearance.colors.colTertiary
+        accent: Impulse.cool
+        contrast: Impulse.coolInk
+        thinColor: Impulse.dark ? accent : "#628cb0"
         actionIcon: "headphones"
         amount: Audio.sink?.audio?.volume ?? 0
         onAdjust: v => { if (Audio.sink?.audio) Audio.sink.audio.volume = v }
@@ -85,6 +147,9 @@ ColumnLayout {
     Level {
         visible: root.options.showMic
         enabled: !!Audio.source?.audio
+        accent: Impulse.dark ? "#c4c8d6" : "#c2c8d9"
+        contrast: "#232935"
+        thinColor: Impulse.dark ? accent : "#787f93"
         icon: Audio.source?.audio?.muted ? "mic_off" : "mic"
         title: Translation.tr("Audio input")
         actionIcon: "tune"

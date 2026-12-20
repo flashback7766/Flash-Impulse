@@ -22,6 +22,18 @@ Item {
     readonly property int shownWorkspaceId: (rawWorkspaceId >= 1 && rawWorkspaceId <= 100) ? rawWorkspaceId : 1
 
     implicitWidth: colLayout.implicitWidth
+    readonly property bool inlineTitle: Appearance.sizes.floatingBar || Appearance.sizes.unifiedBar
+    readonly property string appName: {
+        if (!inlineTitle) return appId
+        if (appId === "com.discord.libdiscord") return "Discord"
+        if (appId.toLowerCase() === "chatgpt") return "ChatGPT"
+        if (appId.includes(".")) return DesktopEntries.byId(appId)?.name || appId.split(".").pop()
+        return appId
+    }
+    readonly property string appId: (root.focusingThisMonitor && root.activeWindow?.activated && root.biggestWindow
+        ? root.activeWindow?.appId : root.biggestWindow?.class) || Translation.tr("Desktop")
+    readonly property string caption: (root.focusingThisMonitor && root.activeWindow?.activated && root.biggestWindow
+        ? root.activeWindow?.title : root.biggestWindow?.title) || Translation.tr("Workspace") + " " + root.shownWorkspaceId
 
     // Sized off the painted (already elided) text rather than the layout, which
     // stretches to fill the whole left section — a capsule that wide would look
@@ -38,42 +50,56 @@ Item {
 
     GridLayout {
         id: colLayout
-        readonly property bool horizontal: Appearance.sizes.floatingBar || Appearance.sizes.unifiedBar
-        columns: horizontal ? 2 : 1
-
+        columns: root.inlineTitle ? 3 : 1
         anchors.verticalCenter: parent.verticalCenter
         anchors.left: parent.left
         anchors.right: parent.right
         rowSpacing: -4
         columnSpacing: 8
-
+        MaterialSymbol {
+            visible: root.inlineTitle
+            iconSize: 19
+            color: Impulse.blue
+            text: {
+                const name = root.appName.toLowerCase()
+                if (/kitty|alacritty|foot|terminal/.test(name)) return "terminal"
+                if (/chrom|firefox|brave/.test(name)) return "language"
+                if (/discord|telegram|chatgpt/.test(name)) return "forum"
+                if (/minecraft|prismlauncher/.test(name)) return "sports_esports"
+                if (/code|idea|zed/.test(name)) return "code"
+                if (/nautilus|dolphin|thunar/.test(name)) return "folder"
+                return "web_asset"
+            }
+        }
         StyledText {
             id: appIdText
-            Layout.fillWidth: !colLayout.horizontal
-            Layout.maximumWidth: colLayout.horizontal ? 110 : Infinity
-            font.pixelSize: colLayout.horizontal ? 14 : Appearance.font.pixelSize.smaller
-            font.weight: colLayout.horizontal ? Font.DemiBold : Font.Normal
-            color: Appearance.colors.colSubtext
+            Layout.fillWidth: !root.inlineTitle
+            Layout.maximumWidth: root.inlineTitle ? 132 : Infinity
+            font.pixelSize: root.inlineTitle ? 14 : Appearance.font.pixelSize.smaller
+            font.variableAxes: root.inlineTitle ? ({"wght": 640, "ROND": 40}) : Appearance.font.variableAxes.main
+            color: root.inlineTitle ? Impulse.ink : Appearance.colors.colSubtext
             textFormat: Text.PlainText
             elide: Text.ElideRight
-            text: root.focusingThisMonitor && root.activeWindow?.activated && root.biggestWindow ? 
-                root.activeWindow?.appId :
-                (root.biggestWindow?.class) ?? Translation.tr("Desktop")
-
+            text: root.appName
         }
-
         StyledText {
             id: titleText
+            visible: !root.inlineTitle || text.length > 0
             Layout.fillWidth: true
-            font.pixelSize: Appearance.font.pixelSize.small
-            color: Appearance.colors.colOnLayer0
+            font.pixelSize: root.inlineTitle ? 14 : Appearance.font.pixelSize.small
+            color: root.inlineTitle ? Impulse.muted : Appearance.colors.colOnLayer0
             textFormat: Text.PlainText
             elide: Text.ElideRight
-            text: root.focusingThisMonitor && root.activeWindow?.activated && root.biggestWindow ? 
-                root.activeWindow?.title :
-                (root.biggestWindow?.title) ?? `${Translation.tr("Workspace")} ${root.shownWorkspaceId}`
+            text: {
+                if (!root.inlineTitle) return root.caption
+                const title = root.caption.trim()
+                const app = root.appName.trim().toLowerCase()
+                if (title.toLowerCase() === app) return ""
+                for (const sep of [" — ", " - ", " – ", " | "]) {
+                    if (title.toLowerCase().endsWith(sep + app)) return title.slice(0, -app.length - sep.length)
+                }
+                return title
+            }
         }
-
     }
-
 }

@@ -7,16 +7,22 @@ RippleButton {
     id: root
     required property string symbol
     required property string hint
-    property color ink: toggled ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
+    property int symbolSize: 20
+    property bool filled: false
+    property color ink: toggled ? Impulse.accent : Impulse.ink
     implicitWidth: 36
     implicitHeight: 36
     buttonRadius: 18
-    colBackground: Appearance.colors.colLayer1
+    colBackground: Impulse.surface
+    colBackgroundHover: Impulse.field
+    colBackgroundToggled: Impulse.warmTint
+    colBackgroundToggledHover: Qt.lighter(Impulse.warmTint, 1.1)
     Accessible.name: hint
     MaterialSymbol {
         anchors.centerIn: parent
         text: root.symbol
-        iconSize: 20
+        iconSize: root.symbolSize
+        fill: root.filled ? 1 : 0
         color: root.ink
     }
     StyledToolTip { text: root.hint }

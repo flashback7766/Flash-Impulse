@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Widgets
 import qs
 import qs.modules.common
 import qs.modules.common.widgets
@@ -13,9 +14,10 @@ Rectangle {
     readonly property bool floating: Appearance.sizes.floatingBar
     readonly property var modules: Config.options.bar.modules
     readonly property bool narrow: width < 1280
-    readonly property real inset: floating ? Math.max(10, Appearance.sizes.hyprlandGapsOut) : 12
+    readonly property real inset: floating ? 16 : 6
     readonly property real sideWidth: Math.max(0, (width - center.width) / 2 - inset - 8)
-    color: floating ? "transparent" : Appearance.colors.colLayer0
+    color: floating ? "transparent" : Impulse.bar
+    property bool toolsOpen: false
 
     component Section: Rectangle {
         id: section
@@ -24,12 +26,12 @@ Rectangle {
         property bool volume: true
         property real limit: root.sideWidth
         implicitHeight: root.floating ? 46 : central ? 36 : 44
-        implicitWidth: row.implicitWidth > 0 ? Math.min(limit, row.implicitWidth + 20) : 0
+        implicitWidth: row.implicitWidth > 0 ? Math.min(limit, row.implicitWidth + row.anchors.leftMargin + row.anchors.rightMargin) : 0
         y: root.floating ? (Config.options.bar.bottom ? 0 : root.height - height) : (root.height - height) / 2
         radius: height / 2
-        color: root.floating ? Appearance.colors.colLayer0 : central ? Appearance.colors.colLayer1 : "transparent"
+        color: root.floating ? Impulse.bar : central ? Impulse.surface : "transparent"
         border.width: root.floating ? 1 : 0
-        border.color: Appearance.colors.colLayer0Border
+        border.color: Qt.alpha(Impulse.ink, 0.07)
         clip: true
 
         FocusedScrollMouseArea {
@@ -49,72 +51,37 @@ Rectangle {
             id: row
             anchors.fill: parent
             anchors.leftMargin: 10
-            anchors.rightMargin: 10
+            anchors.rightMargin: section.volume && !section.central && root.floating ? 6 : 10
             spacing: root.narrow ? 5 : 10
         }
     }
 
-    component Track: Loader {
-        visible: active
-        Layout.minimumWidth: 28
-        Layout.preferredWidth: root.modules.mediaTitle && !root.narrow ? Config.options.bar.mediaTitleWidth : 30
-        Layout.fillHeight: true
-        sourceComponent: Media {}
+    component Line: Rectangle {
+        implicitWidth: 1
+        implicitHeight: 17
+        color: Impulse.line
     }
-    component Desktops: Loader {
-        visible: active
-        Layout.fillHeight: true
-        sourceComponent: Workspaces {
-            workspaceButtonWidth: Math.max(14, Math.min(30, (root.narrow ? 220 : 380) / Math.max(1, Config.options.bar.workspaces.shown)))
-        }
-    }
-    component TimeAndAlerts: RowLayout {
-        spacing: 8
-        ClockWidget {
-            visible: root.modules.clock
-            showDate: root.modules.clockDate && root.width >= 1530
-        }
-        RippleButton {
-            visible: root.modules.statusIcons
-            implicitWidth: bell.implicitWidth + 10
-            implicitHeight: 34
-            buttonRadius: 17
-            onClicked: GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen
-            Row {
-                id: bell
-                anchors.centerIn: parent
-                spacing: 4
-                MaterialSymbol {
-                    text: Notifications.silent ? "notifications_paused" : "notifications"
-                    fill: Notifications.unread > 0 ? 1 : 0
-                    iconSize: 19
-                }
-                StyledText {
-                    visible: Notifications.unread > 0
-                    text: Notifications.unread
-                    font.pixelSize: 12
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-            }
-        }
-    }
-
     Section {
         anchors.left: parent.left
         anchors.leftMargin: root.inset
         volume: false
         RippleButton {
-            implicitWidth: 30
-            implicitHeight: 30
-            buttonRadius: 15
+            implicitWidth: 31
+            implicitHeight: 31
+            buttonRadius: 16
             onClicked: {
                 GlobalStates.layoutPickerOpen = !GlobalStates.layoutPickerOpen
                 GlobalStates.sidebarRightOpen = true
             }
-            Image {
+            ClippingRectangle {
                 anchors.fill: parent
-                source: Qt.resolvedUrl("../../../assets/icons/flash-impulse.svg")
-                sourceSize: Qt.size(60, 60)
+                radius: width / 2
+                color: "transparent"
+                Image {
+                    anchors.fill: parent
+                    source: Qt.resolvedUrl("../../../assets/icons/flash-impulse.svg")
+                    sourceSize: Qt.size(62, 62)
+                }
             }
             StyledToolTip { text: Translation.tr("Desktop layout") }
         }
@@ -123,17 +90,25 @@ Rectangle {
             visible: active
             sourceComponent: LeftSidebarButton {}
         }
-        Desktops { active: root.floating && root.modules.workspaces }
+        Line { visible: root.width > 950 && (leftDesktops.active || activeWindow.visible || leftTrack.visible) }
+        Loader {
+            id: leftDesktops
+            active: root.floating && root.modules.workspaces
+            visible: active
+            sourceComponent: DesktopStrip { available: Math.min(375, root.sideWidth - 85) }
+        }
+        Line { visible: leftDesktops.active && activeWindow.visible }
         ActiveWindow {
-            visible: root.modules.activeWindow && root.width >= 1000
+            id: activeWindow
+            visible: root.modules.activeWindow && root.width >= 950 && root.sideWidth - leftDesktops.implicitWidth > 235
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            Layout.maximumWidth: root.narrow ? 130 : 260
+            Layout.maximumWidth: root.narrow ? 150 : 270
             Layout.fillHeight: true
-            Layout.leftMargin: 6
+            Layout.rightMargin: 5
         }
-        Track { active: !root.floating && root.modules.media && root.width >= 1000 }
-        UtilButtons { visible: root.modules.utilButtons && !root.narrow }
+        Line { visible: leftTrack.visible && activeWindow.visible }
+        BarTrack { narrow: root.narrow; id: leftTrack; visible: !root.floating && root.modules.media && root.width > 990 }
         Loader {
             active: Config.options.bar.weather.enable && root.width >= 1500
             visible: active
@@ -145,77 +120,113 @@ Rectangle {
         central: true
         limit: root.width * 0.42
         anchors.horizontalCenter: parent.horizontalCenter
-        Desktops { active: !root.floating && root.modules.workspaces }
-        Track { active: root.floating && root.modules.media && root.width >= 1000 }
-        TimeAndAlerts { visible: root.floating }
+        Loader {
+            active: !root.floating && root.modules.workspaces
+            visible: active
+            sourceComponent: DesktopStrip { available: center.limit - 22 }
+        }
+        BarTrack { narrow: root.narrow; id: centerTrack; visible: root.floating && root.modules.media && root.width >= 990 }
+        Line { visible: centerTrack.visible && centerClock.visible }
+        BarClockReadout { id: centerClock; showDate: root.modules.clockDate && root.width >= 1050; visible: root.floating && root.modules.clock }
+        Line { visible: centerClock.visible && centerBell.visible }
+        BarAlertButton { id: centerBell; visible: root.floating && root.modules.statusIcons }
     }
     Section {
+        id: right
         anchors.right: parent.right
         anchors.rightMargin: root.inset
+        readonly property real room: root.sideWidth - (status.visible ? status.implicitWidth : 0) - (rightClock.visible ? rightClock.implicitWidth : 0) - (rightBell.visible ? rightBell.implicitWidth : 0)
         BarMeters {
-            // Leave priority to the tray, clock and system controls.
-            readonly property real room: root.sideWidth - (tray.visible ? tray.implicitWidth + 10 : 0)
-            visible: root.modules.resources && room > (root.floating ? 545 : 725)
-            graphs: root.floating && room > 685
+            id: meters
+            Layout.leftMargin: 7
+            visible: !root.toolsOpen && root.modules.resources && right.room > 318
+            dense: right.room < 400
+            graphs: root.floating && right.room > 543
         }
+        Line { visible: meters.visible }
         SysTray {
             id: tray
-            visible: root.modules.tray && hasItems && !root.narrow
+            visible: root.modules.tray && hasItems && root.toolsOpen
             showSeparator: false
             invertSide: Config.options.bar.bottom
         }
-        HyprlandXkbIndicator { Layout.alignment: Qt.AlignVCenter; visible: active && root.modules.statusIcons }
+        UtilButtons { visible: root.modules.utilButtons && root.toolsOpen && right.room > 310 }
+        RippleButton {
+            visible: root.modules.tray && tray.hasItems || root.modules.utilButtons
+            implicitWidth: 24
+            implicitHeight: 30
+            buttonRadius: 12
+            onClicked: root.toolsOpen = !root.toolsOpen
+            MaterialSymbol {
+                anchors.centerIn: parent
+                text: root.toolsOpen ? "chevron_right" : "more_horiz"
+                color: Impulse.muted
+                iconSize: 19
+            }
+            StyledToolTip { text: Translation.tr("System tray") }
+        }
+        ImpulseText {
+            visible: root.modules.statusIcons && HyprlandXkb.layoutCodes.length > 1 && root.width > 900
+            text: HyprlandXkb.currentLayoutCode.split(":")[0].toUpperCase().slice(0, 3)
+            weight: 670
+            Layout.rightMargin: 3
+        }
         RippleButton {
             id: status
-            visible: root.modules.statusIcons
-            implicitWidth: icons.implicitWidth + 22
+            readonly property bool showBattery: root.modules.battery && Battery.available && root.width >= 920
+            visible: root.modules.statusIcons || showBattery
+            implicitWidth: icons.implicitWidth + 24
             implicitHeight: 34
             buttonRadius: 17
             toggled: GlobalStates.sidebarRightOpen
-            colBackground: Appearance.colors.colPrimaryContainer
-            colBackgroundHover: Appearance.colors.colPrimaryContainerHover
+            colBackground: "transparent"
+            colBackgroundHover: Impulse.surface
+            colBackgroundToggled: Impulse.warmTint
+            colBackgroundToggledHover: Qt.lighter(Impulse.warmTint, 1.05)
             onClicked: GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen
             RowLayout {
                 id: icons
-                spacing: 7
                 anchors.centerIn: parent
+                spacing: root.narrow ? 6 : 10
                 component Symbol: MaterialSymbol {
                     iconSize: 19
-                    color: status.toggled ? Appearance.colors.colOnPrimary : Appearance.colors.colOnPrimaryContainer
+                    color: status.toggled ? Impulse.accent : Impulse.ink
                 }
-                Symbol { text: Network.materialSymbol }
+                Symbol { visible: root.modules.statusIcons; text: Network.materialSymbol }
                 Symbol {
-                    visible: BluetoothStatus.available && root.width >= 950
+                    visible: root.modules.statusIcons && BluetoothStatus.available && root.width > 900
                     text: BluetoothStatus.connected ? "bluetooth_connected" : BluetoothStatus.enabled ? "bluetooth" : "bluetooth_disabled"
                 }
-                Symbol { text: Audio.sink?.audio?.muted ? "volume_off" : "volume_up" }
-                Symbol { visible: Audio.source?.audio?.muted ?? false; text: "mic_off" }
+                Symbol { visible: root.modules.statusIcons; text: Audio.sink?.audio?.muted ? "volume_off" : "volume_up" }
+                Symbol { visible: root.modules.statusIcons && !!Audio.source?.audio?.muted; text: "mic_off" }
+                MouseArea {
+                    id: battery
+                    visible: status.showBattery
+                    implicitWidth: charge.implicitWidth
+                    implicitHeight: 32
+                    hoverEnabled: !Config.options.bar.tooltips.clickToShow
+                    acceptedButtons: Qt.NoButton
+                    RowLayout {
+                        id: charge
+                        anchors.centerIn: parent
+                        spacing: 4
+                        Symbol {
+                            text: Battery.isCharging ? "battery_charging_full" : Battery.isLow ? "battery_alert" : "battery_full"
+                            color: Battery.isLowAndNotCharging ? Appearance.m3colors.m3error : status.toggled ? Impulse.accent : Impulse.ink
+                        }
+                        ImpulseText {
+                            text: Math.round(Battery.percentage * 100) + "%"
+                            color: status.toggled ? Impulse.accent : Impulse.ink
+                            weight: 640
+                        }
+                    }
+                    BatteryPopup { hoverTarget: battery }
+                }
                 Symbol { text: status.toggled ? "expand_less" : "expand_more" }
             }
         }
-        MouseArea {
-            id: battery
-            visible: root.modules.battery && Battery.available && root.width >= 950
-            implicitWidth: charge.implicitWidth
-            implicitHeight: 36
-            hoverEnabled: !Config.options.bar.tooltips.clickToShow
-            RowLayout {
-                id: charge
-                anchors.centerIn: parent
-                spacing: 3
-                MaterialSymbol {
-                    text: Battery.isCharging ? "battery_charging_full" : Battery.isLow ? "battery_alert" : "battery_full"
-                    iconSize: 18
-                    color: Battery.isLowAndNotCharging ? Appearance.m3colors.m3error : Appearance.colors.colOnLayer0
-                }
-                StyledText {
-                    text: Math.round(Battery.percentage * 100) + "%"
-                    font.pixelSize: 13
-                    font.weight: Font.DemiBold
-                }
-            }
-            BatteryPopup { hoverTarget: battery }
-        }
-        TimeAndAlerts { visible: !root.floating }
+        Line { visible: !root.floating && root.width > 950 && (rightBell.visible || rightClock.visible) }
+        BarAlertButton { id: rightBell; visible: !root.floating && root.modules.statusIcons && root.width > 900 }
+        BarClockReadout { id: rightClock; showDate: root.modules.clockDate && root.width >= 1500; visible: !root.floating && root.modules.clock }
     }
 }

@@ -419,7 +419,7 @@ Singleton {
         property real baseBarHeight: 40
         readonly property bool floatingBar: !Config.options.bar.vertical && Config.options.bar.layout === "floating"
         readonly property bool unifiedBar: !Config.options.bar.vertical && Config.options.bar.layout === "unified"
-        property real barHeight: unifiedBar ? 48 : floatingBar ? 46 + hyprlandGapsOut : Config.options.bar.cornerStyle === 1 ?
+        property real barHeight: unifiedBar ? 48 : floatingBar ? 58 : Config.options.bar.cornerStyle === 1 ?
             (baseBarHeight + root.sizes.hyprlandGapsOut * 2) : baseBarHeight
         // Kept for anything still asking Appearance for this, but the bar now
         // measures its own capsules from what is in them — see BarContent's

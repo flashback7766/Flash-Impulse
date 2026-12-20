@@ -18,6 +18,8 @@ MouseArea { // Notification group area
     property bool multipleNotifications: notificationCount > 1
     property bool expanded: false
     property bool popup: false
+    property bool summaryMode: false
+    readonly property bool brief: summaryMode && !expanded
     property real padding: 10
     implicitHeight: background.implicitHeight
 
@@ -121,8 +123,8 @@ MouseArea { // Notification group area
         id: background
         anchors.left: parent.left
         width: parent.width
-        color: popup ? Appearance.colors.colBackgroundSurfaceContainer : Appearance.colors.colLayer2
-        radius: Appearance.rounding.normal
+        color: root.brief ? Impulse.surface : popup ? Appearance.colors.colBackgroundSurfaceContainer : Appearance.colors.colLayer2
+        radius: root.brief ? 20 : Appearance.rounding.normal
         anchors.leftMargin: root.xOffset
 
         Behavior on anchors.leftMargin {
@@ -135,7 +137,7 @@ MouseArea { // Notification group area
         }
         
         clip: true
-        implicitHeight: root.expanded ? 
+        implicitHeight: root.brief ? 73 : root.expanded ?
             row.implicitHeight + padding * 2 :
             Math.min(80, row.implicitHeight + padding * 2)
 
@@ -144,8 +146,92 @@ MouseArea { // Notification group area
             animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
         }
 
+        Loader {
+            anchors.fill: parent
+            active: root.brief
+            sourceComponent: RippleButton {
+                id: summaryButton
+                readonly property var latest: root.notifications[root.notificationCount - 1]
+                buttonRadius: 20
+                onClicked: root.toggleExpanded()
+                altAction: () => root.toggleExpanded()
+                middleClickAction: () => root.destroyWithAnimation()
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 14
+                    anchors.rightMargin: 10
+                    spacing: 12
+                    Rectangle {
+                        implicitWidth: 39
+                        implicitHeight: 39
+                        radius: 15
+                        color: Impulse.field
+                        Image {
+                            id: badge
+                            anchors.centerIn: parent
+                            width: 27
+                            height: 27
+                            sourceSize: Qt.size(54, 54)
+                            source: root.notificationGroup?.appIcon ? Quickshell.iconPath(root.notificationGroup.appIcon, "") : ""
+                            asynchronous: true
+                        }
+                        MaterialSymbol {
+                            anchors.centerIn: parent
+                            visible: badge.status !== Image.Ready
+                            text: NotificationUtils.findSuitableMaterialSymbol(summaryButton.latest?.summary || "")
+                            color: Impulse.ink
+                            iconSize: 22
+                        }
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 4
+                        RowLayout {
+                            Layout.fillWidth: true
+                            ImpulseText {
+                                Layout.fillWidth: true
+                                text: root.notificationGroup?.appName || summaryButton.latest?.summary || ""
+                                weight: 670
+                                font.pixelSize: 15
+                            }
+                            ImpulseText {
+                                visible: root.multipleNotifications
+                                text: "+" + (root.notificationCount - 1)
+                                font.pixelSize: 12
+                                color: Impulse.accent
+                            }
+                            ImpulseText {
+                                text: NotificationUtils.getFriendlyNotifTimeString(root.notificationGroup?.time)
+                                font.pixelSize: 12
+                                color: Impulse.muted
+                            }
+                        }
+                        ImpulseText {
+                            Layout.fillWidth: true
+                            font.pixelSize: 14
+                            color: Impulse.muted
+                            text: (summaryButton.latest?.summary || summaryButton.latest?.body || "").replace(/\s+/g, " ")
+                        }
+                    }
+                    RippleButton {
+                        implicitWidth: 26
+                        implicitHeight: 28
+                        buttonRadius: 14
+                        onClicked: root.multipleNotifications ? root.toggleExpanded() : root.destroyWithAnimation()
+                        MaterialSymbol {
+                            anchors.centerIn: parent
+                            iconSize: 18
+                            color: Impulse.muted
+                            text: root.multipleNotifications ? "expand_more" : "close"
+                        }
+                    }
+                }
+            }
+        }
+
         RowLayout { // Left column for icon, right column for content
             id: row
+            visible: !root.brief
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
@@ -237,7 +323,7 @@ MouseArea { // Notification group area
                         animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
                     }
                     model: ScriptModel {
-                        values: root.expanded ? root.notifications.slice().reverse() : 
+                        values: root.brief ? [] : root.expanded ? root.notifications.slice().reverse() :
                             root.notifications.slice().reverse().slice(0, 2)
                     }
                     delegate: NotificationItem {

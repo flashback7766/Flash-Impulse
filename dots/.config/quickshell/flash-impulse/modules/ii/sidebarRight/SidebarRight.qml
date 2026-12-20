@@ -11,7 +11,10 @@ Scope {
     id: root
     readonly property bool compact: Config.options.sidebar.layout === "compact"
     readonly property bool fromBottom: Config.options.bar.bottom && !Config.options.bar.vertical
-    readonly property int sidebarWidth: Config.options.sidebar.layout === "full" ? 426 + Appearance.sizes.hyprlandGapsOut + Appearance.sizes.elevationMargin : Appearance.sizes.sidebarWidth
+    readonly property bool modern: compact || Config.options.sidebar.layout === "full"
+    readonly property int edge: modern ? (compact ? 16 : 12) : Appearance.sizes.hyprlandGapsOut
+    readonly property int gap: modern ? 12 : Appearance.sizes.hyprlandGapsOut
+    readonly property int sidebarWidth: modern ? (compact ? 456 : 426) + edge + Appearance.sizes.elevationMargin : Appearance.sizes.sidebarWidth
 
     PanelWindow {
         id: panelWindow
@@ -24,8 +27,8 @@ Scope {
         exclusiveZone: 0
         implicitWidth: Math.min(root.sidebarWidth, screen.width)
         // A compact panel must not intercept clicks below its visible edge.
-        implicitHeight: Math.min(screen.height - Appearance.sizes.barHeight - 8,
-            (sidebarContentLoader.item?.preferredHeight ?? 720) + 2 * Appearance.sizes.hyprlandGapsOut)
+        implicitHeight: Math.min(screen.height - Appearance.sizes.barHeight,
+            (sidebarContentLoader.item?.preferredHeight ?? 720) + 2 * root.gap)
         WlrLayershell.namespace: "quickshell:sidebarRight"
         WlrLayershell.keyboardFocus: GlobalStates.sidebarRightOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         color: "transparent"
@@ -56,7 +59,8 @@ Scope {
             unloadDelay: (Config?.options.sidebar.unloadDelaySeconds ?? 300) * 1000
             anchors {
                 fill: parent
-                margins: Appearance.sizes.hyprlandGapsOut
+                margins: root.gap
+                rightMargin: root.edge
                 leftMargin: Appearance.sizes.elevationMargin
             }
 

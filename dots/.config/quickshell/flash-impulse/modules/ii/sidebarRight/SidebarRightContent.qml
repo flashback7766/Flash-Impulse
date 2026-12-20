@@ -21,8 +21,12 @@ Item {
     id: root
     property int sidebarWidth: Appearance.sizes.sidebarWidth
     readonly property bool modern: ["compact", "full"].includes(Config.options.sidebar.layout)
-    readonly property real preferredHeight: Math.max(660, (body.item?.implicitHeight ?? 0) + sidebarPadding * 2)
-    property int sidebarPadding: modern ? 18 : 10
+    readonly property real preferredHeight: {
+        const dialog = showAudioOutputDialog || showAudioInputDialog || showNightLightDialog
+        return Math.max(dialog ? 640 : GlobalStates.layoutPickerOpen ? 510 : 450,
+            (body.item?.implicitHeight ?? 0) + sidebarPadding * 2)
+    }
+    property int sidebarPadding: modern ? 20 : 10
     property string settingsQmlPath: Quickshell.shellPath("settings.qml")
     property bool showAudioOutputDialog: false
     property bool showAudioInputDialog: false
@@ -56,10 +60,10 @@ Item {
         anchors.fill: parent
         implicitHeight: parent.height - Appearance.sizes.hyprlandGapsOut * 2
         implicitWidth: sidebarWidth - Appearance.sizes.hyprlandGapsOut * 2
-        color: Appearance.colors.colLayer0
+        color: root.modern ? Impulse.base : Appearance.colors.colLayer0
         border.width: 1
-        border.color: Appearance.colors.colLayer0Border
-        radius: root.modern ? 28 : Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
+        border.color: root.modern ? Qt.alpha(Impulse.ink, 0.065) : Appearance.colors.colLayer0Border
+        radius: root.modern ? (Config.options.sidebar.layout === "compact" ? 32 : 28) : Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
 
         Loader {
             id: body
@@ -145,16 +149,30 @@ Item {
             Rectangle {
                 anchors { top: parent.top; left: parent.left; right: parent.right; margins: 10 }
                 implicitHeight: picker.implicitHeight + 36
-                color: Appearance.colors.colLayer0Base
+                color: Impulse.base
+                border.width: 1
+                border.color: Impulse.line
                 radius: 24
                 MouseArea { anchors.fill: parent }
                 ColumnLayout {
                     id: picker
                     anchors { left: parent.left; right: parent.right; top: parent.top; margins: 18 }
                     LayoutPicker { Layout.fillWidth: true }
-                    DialogButton {
+                    RippleButton {
                         Layout.alignment: Qt.AlignRight
-                        buttonText: Translation.tr("Done")
+                        Layout.topMargin: 8
+                        implicitWidth: done.implicitWidth + 38
+                        implicitHeight: 36
+                        colBackground: Impulse.warm
+                        colBackgroundHover: Qt.lighter(Impulse.warm, 1.07)
+                        buttonRadius: 18
+                        ImpulseText {
+                            id: done
+                            anchors.centerIn: parent
+                            weight: 650
+                            color: Impulse.warmInk
+                            text: Translation.tr("Done")
+                        }
                         onClicked: GlobalStates.layoutPickerOpen = false
                     }
                 }

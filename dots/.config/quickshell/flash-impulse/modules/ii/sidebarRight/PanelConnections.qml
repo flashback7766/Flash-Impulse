@@ -26,7 +26,7 @@ ColumnLayout {
     function reveal(kind) {
         expanded = expanded === kind ? "" : kind
         if (expanded === "wifi") {
-            Network.enableWifi()
+            if (!Network.wifiEnabled) Network.enableWifi()
             Network.rescanWifi()
         } else if (expanded === "bt") {
             const adapter = Bluetooth.defaultAdapter
@@ -52,16 +52,16 @@ ColumnLayout {
         required property QuickToggleModel model
         required property string kind
         readonly property bool wifi: kind === "wifi"
-        readonly property color ink: !model.toggled ? Appearance.colors.colOnLayer1
-            : wifi ? (root.compact ? Appearance.colors.colOnPrimary : Appearance.colors.colOnPrimaryContainer)
-            : Appearance.colors.colOnTertiaryContainer
+        readonly property color ink: !model.toggled ? Impulse.ink
+            : wifi ? (root.compact ? Impulse.warmInk : Impulse.accent)
+            : root.compact ? Impulse.coolInk : Impulse.blue
         Layout.fillWidth: true
         Layout.preferredWidth: 1
-        implicitHeight: root.compact ? 74 : 68
-        radius: 21
-        color: !model.toggled ? Appearance.colors.colLayer1
-            : wifi ? (root.compact ? Appearance.colors.colPrimary : Appearance.colors.colPrimaryContainer)
-            : Appearance.colors.colTertiaryContainer
+        implicitHeight: root.compact ? 78 : 68
+        radius: root.compact ? 24 : 19
+        color: !model.toggled ? Impulse.surface
+            : wifi ? (root.compact ? Impulse.warm : Impulse.warmTint)
+            : root.compact ? Impulse.cool : Impulse.coolTint
         enabled: model.available
         opacity: enabled ? 1 : 0.55
 
@@ -82,37 +82,42 @@ ColumnLayout {
                 altAction: () => root.reveal(tile.kind)
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 12
+                    anchors.leftMargin: root.compact ? 15 : 13
                     anchors.rightMargin: 4
-                    spacing: 8
-                    MaterialSymbol { text: tile.model.icon; color: tile.ink; iconSize: 22 }
+                    spacing: 10
+                    MaterialSymbol { text: tile.model.icon; color: tile.ink; iconSize: root.compact ? 25 : 21 }
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 2
-                        StyledText {
+                        ImpulseText {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                             text: tile.wifi && !Network.ethernet ? "Wi-Fi" : tile.model.name
-                            font.pixelSize: 15
-                            font.weight: Font.Bold
+                            font.pixelSize: root.compact ? 16 : 15
+                            weight: 700
                             color: tile.ink
                         }
-                        StyledText {
+                        ImpulseText {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                             textFormat: Text.PlainText
-                            text: !tile.model.available ? Translation.tr("Unavailable") : tile.model.toggled ? tile.model.statusText || Translation.tr("On") : Translation.tr("Off")
-                            font.pixelSize: 12
+                            text: !tile.model.available ? Translation.tr("Unavailable")
+                                : tile.wifi && Network.ethernet ? "Ethernet"
+                                : tile.model.toggled ? tile.model.statusText || Translation.tr("On") : Translation.tr("Off")
+                            font.pixelSize: 13
+                            opacity: 0.82
                             color: tile.ink
                         }
                     }
                 }
             }
             PanelAction {
-                implicitWidth: 29
-                implicitHeight: 29
+                implicitWidth: root.compact ? 32 : 28
+                implicitHeight: implicitWidth
                 ink: tile.ink
-                colBackground: Qt.alpha(tile.ink, 0.08)
+                colBackground: Qt.alpha("#ffffff", 0.18)
+                colBackgroundHover: Qt.alpha("#ffffff", 0.28)
+                symbolSize: 18
                 symbol: root.expanded === tile.kind ? "expand_less" : "expand_more"
                 hint: tile.wifi ? Translation.tr("Connect to Wi-Fi") : Translation.tr("Bluetooth devices")
                 onClicked: root.reveal(tile.kind)
@@ -128,15 +133,16 @@ ColumnLayout {
     Rectangle {
         Layout.fillWidth: true
         visible: root.expanded !== ""
-        implicitHeight: 185
-        color: Appearance.colors.colLayer1
+        implicitHeight: Math.min(233, Math.max(50, list.item?.contentHeight ?? 0)) + 16
+        color: Impulse.surface
         radius: 20
         Loader {
+            id: list
             anchors.fill: parent
             anchors.margins: 8
             active: root.expanded !== ""
             sourceComponent: root.expanded === "wifi" ? networks : devices
-            StyledText {
+            ImpulseText {
                 visible: parent.item?.count === 0
                 anchors.centerIn: parent
                 text: root.expanded === "wifi" ? Translation.tr("No networks found") : Translation.tr("No devices found")
@@ -150,7 +156,11 @@ ColumnLayout {
                 delegate: WifiNetworkItem {
                     required property WifiAccessPoint modelData
                     wifiNetwork: modelData
+                    inlineList: true
+                    colBackgroundHover: Impulse.field
                     width: ListView.view.width
+                    buttonRadius: 15
+                    horizontalPadding: 12
                 }
             }
         }
@@ -162,7 +172,11 @@ ColumnLayout {
                 delegate: BluetoothDeviceItem {
                     required property BluetoothDevice modelData
                     device: modelData
+                    inlineList: true
+                    colBackgroundHover: Impulse.field
                     width: ListView.view.width
+                    buttonRadius: 15
+                    horizontalPadding: 12
                 }
             }
         }

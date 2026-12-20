@@ -9,6 +9,8 @@ import QtQuick.Layouts
 DialogListItem {
     id: root
     required property WifiAccessPoint wifiNetwork
+    property bool inlineList: false
+    readonly property color rowInk: inlineList ? (wifiNetwork?.active ? Impulse.blue : Impulse.ink) : Appearance.colors.colOnSurfaceVariant
     enabled: !(Network.wifiConnectTarget === root.wifiNetwork && !wifiNetwork?.active)
 
     active: (wifiNetwork?.askingPassword || wifiNetwork?.active) ?? false
@@ -33,20 +35,35 @@ DialogListItem {
                 iconSize: Appearance.font.pixelSize.larger
                 property int strength: root.wifiNetwork?.strength ?? 0
                 text: strength > 80 ? "signal_wifi_4_bar" : strength > 60 ? "network_wifi_3_bar" : strength > 40 ? "network_wifi_2_bar" : strength > 20 ? "network_wifi_1_bar" : "signal_wifi_0_bar"
-                color: Appearance.colors.colOnSurfaceVariant
+                color: root.rowInk
             }
-            StyledText {
+            ColumnLayout {
                 Layout.fillWidth: true
-                color: Appearance.colors.colOnSurfaceVariant
-                elide: Text.ElideRight
-                text: root.wifiNetwork?.ssid ?? Translation.tr("Unknown")
-                textFormat: Text.PlainText
+                spacing: 2
+                ImpulseText {
+                    Layout.fillWidth: true
+                    color: root.rowInk
+                    font.pixelSize: root.inlineList ? 15 : Appearance.font.pixelSize.small
+                    weight: root.inlineList ? 640 : 450
+                    text: root.wifiNetwork?.ssid ?? Translation.tr("Unknown")
+                }
+                ImpulseText {
+                    Layout.fillWidth: true
+                    visible: root.inlineList && !!root.wifiNetwork?.active
+                    font.pixelSize: 13
+                    color: Impulse.muted
+                    text: {
+                        const mhz = root.wifiNetwork?.frequency ?? 0
+                        const band = mhz >= 5925 ? "6" : mhz >= 4900 ? "5" : mhz >= 2400 ? "2.4" : ""
+                        return Translation.tr("Connected") + (band ? " · " + band + " GHz" : "")
+                    }
+                }
             }
             MaterialSymbol {
                 visible: (root.wifiNetwork?.isSecure || root.wifiNetwork?.active) ?? false
                 text: root.wifiNetwork?.active ? "check" : Network.wifiConnectTarget === root.wifiNetwork ? "settings_ethernet" : "lock"
                 iconSize: Appearance.font.pixelSize.larger
-                color: Appearance.colors.colOnSurfaceVariant
+                color: root.rowInk
             }
         }
 

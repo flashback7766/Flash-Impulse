@@ -8,6 +8,8 @@ import QtQuick.Layouts
 DialogListItem {
     id: root
     required property var device
+    property bool inlineList: false
+    readonly property color rowInk: inlineList ? (device?.connected ? Impulse.blue : Impulse.ink) : Appearance.colors.colOnSurfaceVariant
     property bool expanded: false
     pointingHandCursor: !expanded
 
@@ -37,15 +39,17 @@ DialogListItem {
             MaterialSymbol {
                 iconSize: Appearance.font.pixelSize.larger
                 text: Icons.getBluetoothDeviceMaterialSymbol(root.device?.icon || "")
-                color: Appearance.colors.colOnSurfaceVariant
+                color: root.rowInk
             }
 
             ColumnLayout {
                 spacing: 2
                 Layout.fillWidth: true
-                StyledText {
+                ImpulseText {
                     Layout.fillWidth: true
-                    color: Appearance.colors.colOnSurfaceVariant
+                    font.pixelSize: root.inlineList ? 15 : Appearance.font.pixelSize.small
+                    weight: root.inlineList ? 630 : 450
+                    color: root.rowInk
                     elide: Text.ElideRight
                     text: root.device?.name || Translation.tr("Unknown device")
                     textFormat: Text.PlainText
@@ -54,7 +58,7 @@ DialogListItem {
                     visible: (root.device?.connected || root.device?.paired) ?? false
                     Layout.fillWidth: true
                     font.pixelSize: Appearance.font.pixelSize.smaller
-                    color: Appearance.colors.colSubtext
+                    color: root.inlineList ? Impulse.muted : Appearance.colors.colSubtext
                     elide: Text.ElideRight
                     text: {
                         if (!root.device?.paired) return "";
@@ -69,7 +73,7 @@ DialogListItem {
             MaterialSymbol {
                 text: "keyboard_arrow_down"
                 iconSize: Appearance.font.pixelSize.larger
-                color: Appearance.colors.colOnLayer3
+                color: root.inlineList ? Impulse.muted : Appearance.colors.colOnLayer3
                 rotation: root.expanded ? 180 : 0
                 Behavior on rotation {
                     animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
