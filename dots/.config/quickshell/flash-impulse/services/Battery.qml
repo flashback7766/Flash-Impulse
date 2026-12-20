@@ -20,12 +20,17 @@ Singleton {
     property bool isLow: available && (percentage <= Config.options.battery.low / 100)
     property bool isCritical: available && (percentage <= Config.options.battery.critical / 100)
     property bool isSuspending: available && (percentage <= Config.options.battery.suspend / 100)
-    property bool isFull: available && (percentage >= Config.options.battery.full / 100)
+    property bool isFull: available && Config.options.battery.full <= 100 && percentage >= Config.options.battery.full / 100
 
-    property bool isLowAndNotCharging: isLow && !isCharging
-    property bool isCriticalAndNotCharging: isCritical && !isCharging
-    property bool isSuspendingAndNotCharging: allowAutomaticSuspend && isSuspending && !isCharging
-    property bool isFullAndCharging: isFull && isCharging
+    // A connected charger may pause at a charge limit. Neither warn nor
+    // suspend until UPower confirms that the system is on battery.
+    readonly property bool onBatteryPower: !isPluggedIn && !isCharging
+    property bool isLowAndNotCharging: isLow && onBatteryPower
+    property bool isCriticalAndNotCharging: isCritical && onBatteryPower
+    property bool isSuspendingAndNotCharging: allowAutomaticSuspend && isSuspending && onBatteryPower
+    // At 100% UPower can change directly to FullyCharged, skipping the
+    // combination of "charging" and "at the target" altogether.
+    property bool isFullAndPluggedIn: isFull && isPluggedIn
 
     property real energyRate: UPower.displayDevice?.changeRate ?? 0
     property real timeToEmpty: UPower.displayDevice?.timeToEmpty ?? 0
@@ -51,7 +56,9 @@ Singleton {
 
 
     onIsLowAndNotChargingChanged: {
-        if (!root.available || !isLowAndNotCharging) return;
+        // A single UPower update can cross both thresholds. Read the new
+        // percentage directly, before the sibling binding has to update.
+        if (!root.available || !isLowAndNotCharging || percentage <= Config.options.battery.critical / 100) return;
         Quickshell.execDetached([
             "notify-send", 
             Translation.tr("Low battery"), 
@@ -69,7 +76,9 @@ Singleton {
         Quickshell.execDetached([
             "notify-send", 
             Translation.tr("Critically low battery"), 
-            Translation.tr("Please charge!\nAutomatic suspend triggers at %1%").arg(Config.options.battery.suspend), 
+            root.allowAutomaticSuspend
+                ? Translation.tr("Please charge!\nAutomatic suspend triggers at %1%").arg(Config.options.battery.suspend)
+                : Translation.tr("Consider plugging in your device"),
             "-u", "critical",
             "-a", "Shell",
             "--hint=int:transient:1",
@@ -84,8 +93,8 @@ Singleton {
         }
     }
 
-    onIsFullAndChargingChanged: {
-        if (!root.available || !isFullAndCharging) return;
+    onIsFullAndPluggedInChanged: {
+        if (!root.available || !isFullAndPluggedIn) return;
         Quickshell.execDetached([
             "notify-send",
             Translation.tr("Battery full"),

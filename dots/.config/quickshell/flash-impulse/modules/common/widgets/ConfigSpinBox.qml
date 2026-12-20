@@ -14,7 +14,9 @@ RowLayout {
         id: rootHoverHandler
     }
     property string text: ""
+    property string suffix: ""
     property string icon
+    signal valueModified()
     property alias value: spinBoxWidget.value
     property alias stepSize: spinBoxWidget.stepSize
     property alias from: spinBoxWidget.from
@@ -41,10 +43,17 @@ RowLayout {
 
     StyledSpinBox {
         id: spinBoxWidget
-        Accessible.name: root.text
+        Accessible.name: [root.text, root.suffix].join(" ").trim()
+        onValueModified: root.valueModified()
         Layout.fillWidth: false
         // `value` forwards through the alias on root; binding it to root.value
         // here as well made the property depend on itself — a binding-loop
         // warning at every creation until a page's assignment overwrote it.
+    }
+    StyledText {
+        visible: root.suffix.length > 0
+        text: root.suffix
+        color: Impulse.muted
+        opacity: root.enabled ? 1 : 0.4
     }
 }

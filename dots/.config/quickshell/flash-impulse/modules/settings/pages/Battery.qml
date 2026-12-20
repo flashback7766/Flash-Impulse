@@ -27,6 +27,9 @@ ContentPage {
     property string defaultBatteryProfile: "power-saver"
     property string defaultAcProfile: "performance"
     property bool autoSwitchProfiles: true
+    // 101 is the existing on-disk sentinel. Never show it as a percentage.
+    readonly property bool fullAlert: Config.options.battery.full <= 100
+    property int previousFull: 100
     property int chargeThreshold: 100
     property bool adaptiveCharging: false
     // Guards the adaptive switch's handler: every programmatic write of
@@ -244,29 +247,29 @@ ContentPage {
             ConfigSpinBox {
                 icon: "warning"
                 text: Translation.tr("Low warning")
+                suffix: "%"
                 value: Config.options.battery.low
                 from: 0
                 to: 100
                 stepSize: 5
-                onValueChanged: {
+                onValueModified: {
                     Config.options.battery.low = value;
                 }
             }
             ConfigSpinBox {
                 icon: "dangerous"
                 text: Translation.tr("Critical warning")
+                suffix: "%"
                 value: Config.options.battery.critical
                 from: 0
                 to: 100
                 stepSize: 5
-                onValueChanged: {
+                onValueModified: {
                     Config.options.battery.critical = value;
                 }
             }
         }
         ConfigRow {
-            uniform: false
-            Layout.fillWidth: false
             ConfigSwitch {
                 buttonIcon: "pause"
                 text: Translation.tr("Automatic suspend")
@@ -280,30 +283,40 @@ ContentPage {
             }
             ConfigSpinBox {
                 enabled: Config.options.battery.automaticSuspend
+                Layout.fillWidth: false
                 text: Translation.tr("at")
+                suffix: "%"
                 value: Config.options.battery.suspend
                 from: 0
                 to: 100
                 stepSize: 5
-                onValueChanged: {
+                onValueModified: {
                     Config.options.battery.suspend = value;
                 }
             }
         }
         ConfigRow {
-            uniform: true
-            ConfigSpinBox {
-                icon: "charger"
+            ConfigSwitch {
+                buttonIcon: "charger"
                 text: Translation.tr("Full warning")
-                value: Config.options.battery.full
-                from: 0
-                to: 101
-                stepSize: 5
-                onValueChanged: {
-                    Config.options.battery.full = value;
+                checked: page.fullAlert
+                onCheckedChanged: {
+                    if (checked === page.fullAlert) return
+                    if (!checked) page.previousFull = Config.options.battery.full
+                    Config.options.battery.full = checked ? page.previousFull : 101
                 }
+            }
+            ConfigSpinBox {
+                enabled: page.fullAlert
+                Layout.fillWidth: false
+                text: Translation.tr("at")
+                suffix: "%"
+                value: page.fullAlert ? Config.options.battery.full : page.previousFull
+                from: 0
+                to: 100
+                stepSize: 5
+                onValueModified: Config.options.battery.full = value
             }
         }
     }
 }
-

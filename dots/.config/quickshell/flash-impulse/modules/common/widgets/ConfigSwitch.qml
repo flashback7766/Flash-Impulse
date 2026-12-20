@@ -19,7 +19,8 @@ RippleButton {
     Accessible.name: text
     font.pixelSize: Appearance.font.pixelSize.small
     
-    onClicked: checked = !checked
+    // Native toggling keeps the checked binding alive across external edits.
+    checkable: true
 
     contentItem: RowLayout {
         spacing: 10
@@ -65,7 +66,7 @@ RippleButton {
             down: root.down
             Layout.fillWidth: false
             checked: root.checked
-            onClicked: root.clicked()
+            onClicked: root.click()
         }
     }
 }
