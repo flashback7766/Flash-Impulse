@@ -6,18 +6,25 @@ import qs.modules.common.models
 
 TabBar {
     id: root
+    WheelSteps {
+        id: wheel
+        onStepped: direction => {
+            if (direction > 0) root.incrementCurrentIndex()
+            else root.decrementCurrentIndex()
+        }
+    }
     property real indicatorPadding: 8
     Layout.fillWidth: true
 
-    background: Item {
-        WheelHandler {
-            onWheel: (event) => {
-                if (event.angleDelta.y < 0) root.incrementCurrentIndex();
-                else if (event.angleDelta.y > 0) root.decrementCurrentIndex();
-            }
-            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-        }
+    MouseArea {
+        parent: root
+        z: 10
+        anchors.fill: parent
+        acceptedButtons: Qt.NoButton
+        onWheel: event => wheel.scroll(event)
+    }
 
+    background: Item {
         Rectangle {
             id: activeIndicator
             z: 9999
@@ -28,7 +35,7 @@ TabBar {
             bottomRightRadius: 0
             color: Appearance.colors.colPrimary
             // Animation
-            property real baseWidth: root.width / root.count
+            property real baseWidth: root.width / Math.max(1, root.count)
             AnimatedTabIndexPair {
                 id: idxPair
                 index: root.currentIndex

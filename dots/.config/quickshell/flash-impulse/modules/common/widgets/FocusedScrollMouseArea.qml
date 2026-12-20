@@ -25,22 +25,23 @@ MouseArea { // Right side | scroll to change volume
         root.trackingScroll = false;
     }
 
-    onWheel: event => {
-        if (event.angleDelta.y < 0)
-            root.scrollDown(event.angleDelta.y);
-        else if (event.angleDelta.y > 0)
-            root.scrollUp(event.angleDelta.y);
-        // Store the mouse position and start tracking
-        root.lastScrollX = event.x;
-        root.lastScrollY = event.y;
-        root.trackingScroll = true;
+    WheelSteps {
+        id: wheel
+        onStepped: direction => {
+            if (direction > 0) root.scrollDown(-120)
+            else root.scrollUp(120)
+            root.lastScrollX = root.mouseX
+            root.lastScrollY = root.mouseY
+            root.trackingScroll = true
+        }
     }
+    onWheel: event => wheel.scroll(event)
 
     onPositionChanged: mouse => {
         if (root.trackingScroll) {
             const dx = mouse.x - root.lastScrollX;
             const dy = mouse.y - root.lastScrollY;
-            if (Math.sqrt(dx * dx + dy * dy) > root.moveThreshold) {
+            if (dx * dx + dy * dy > root.moveThreshold * root.moveThreshold) {
                 root.movedAway();
                 root.trackingScroll = false;
             }

@@ -42,7 +42,7 @@ RippleButton {
     property bool keyboardDown: false
     readonly property bool selected: root.hovered || root.ListView.isCurrentItem
 
-    implicitHeight: rowLayout.implicitHeight + root.buttonVerticalPadding * 2
+    implicitHeight: Math.max(46, rowLayout.implicitHeight + root.buttonVerticalPadding * 2)
     implicitWidth: rowLayout.implicitWidth + root.buttonHorizontalPadding * 2
     buttonRadius: Impulse.controlRadius
     colBackground: (root.down || root.keyboardDown) ? Appearance.colors.colPrimaryContainerActive : 
@@ -115,6 +115,7 @@ RippleButton {
                 deleteAction.execute()
             }
         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+            if (event.isAutoRepeat) { event.accepted = true; return }
             root.keyboardDown = true
             root.clicked()
             event.accepted = true;
@@ -264,8 +265,9 @@ RippleButton {
                     required property var modelData
                     property var iconType: modelData.iconType
                     property string iconName: modelData.iconName ?? ""
-                    implicitHeight: 34
-                    implicitWidth: 34
+                    implicitHeight: 40
+                    implicitWidth: 40
+                    Accessible.name: modelData.name ?? ""
 
                     colBackgroundHover: Appearance.colors.colSecondaryContainerHover
                     colRipple: Appearance.colors.colSecondaryContainerActive

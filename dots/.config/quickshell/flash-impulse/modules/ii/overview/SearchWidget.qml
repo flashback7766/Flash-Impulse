@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import Qt5Compat.GraphicalEffects
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls
 import Quickshell
 
 import qs
@@ -159,6 +160,9 @@ Item { // Wrapper
 
             ListView { // App results
                 id: appResults
+                ScrollInput { view: appResults }
+                ScrollBar.vertical: StyledScrollBar {}
+                boundsBehavior: Flickable.StopAtBounds
                 ScrollEdgeFade { target: appResults; color: Appearance.colors.colBackgroundSurfaceContainer }
                 visible: root.showResults
                 Layout.fillWidth: true

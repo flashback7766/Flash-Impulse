@@ -217,27 +217,21 @@ GroupButton {
             toggleList[targetIndex] = temp;
         }
 
-        onReleased: (event) => {
-            if (event.button === Qt.LeftButton)
-                toggleEnabled();
+        // MouseArea suppresses clicked after a handled hold. Releasing
+        // outside the tile or flicking must never remove the shortcut.
+        onClicked: event => {
+            if (event.button === Qt.LeftButton) toggleEnabled()
+            else if (event.button === Qt.RightButton) toggleSize()
         }
-        onPressed: (event) => {
-            if (event.button === Qt.RightButton) toggleSize();
+        onPressAndHold: event => {
+            if (event.button === Qt.LeftButton) toggleSize()
+            else event.accepted = false
         }
-        onPressAndHold: (event) => { // Also toggle size
-            toggleSize();
+        WheelSteps {
+            id: reorder
+            onStepped: direction => editModeInteraction.movePositionBy(direction)
         }
-        onWheel: (event) => {
-            const index = root.buttonIndex;
-            const toggleList = Config.options.sidebar.quickToggles.android.toggles;
-            const buttonType = root.buttonData.type;
-            if (event.angleDelta.y < 0) { // Move to right
-                movePositionBy(1);
-            } else if (event.angleDelta.y > 0) { // Move to left
-                movePositionBy(-1);
-            }
-            event.accepted = true;
-        }
+        onWheel: event => reorder.scroll(event)
     }
 
     StyledToolTip {

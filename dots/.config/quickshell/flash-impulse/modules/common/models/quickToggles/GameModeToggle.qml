@@ -20,5 +20,7 @@ QuickToggleModel {
         GameMode.requestManual(!GameMode.active);
     }
 
-    tooltipText: GameMode.gameRunning ? Translation.tr("Game mode\nOn automatically — a game is running") : Translation.tr("Game mode")
+    tooltipText: GameMode.hint
+    statusText: GameMode.gameRunning && !GameMode.active ? Translation.tr("Paused")
+        : GameMode.active ? Translation.tr("On") : Translation.tr("Off")
 }

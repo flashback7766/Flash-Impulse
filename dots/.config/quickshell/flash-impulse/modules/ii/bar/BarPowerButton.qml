@@ -11,7 +11,7 @@ import qs.services
 
 ImpulseButton {
     id: root
-    implicitWidth: 27
+    implicitWidth: 32
     implicitHeight: 32
     property bool menuOpen: false
     Accessible.name: power.name + " · " + Translation.tr(power.statusText)
@@ -19,6 +19,7 @@ ImpulseButton {
         menuOpen = false
         power.mainAction()
     }
+    holdForMenu: true
     altAction: () => menuOpen = !menuOpen
     toggled: menuOpen
     onVisibleChanged: if (!visible) {
@@ -89,7 +90,7 @@ ImpulseButton {
                     id: option
                     required property int modelData
                     Layout.fillWidth: true
-                    implicitHeight: 35
+                    implicitHeight: 42
                     implicitWidth: Math.max(172, row.implicitWidth + 20)
                     toggled: power.current === modelData
                     Accessible.name: title.text

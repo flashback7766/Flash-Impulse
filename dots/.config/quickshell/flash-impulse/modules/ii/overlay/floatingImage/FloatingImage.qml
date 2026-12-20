@@ -5,6 +5,7 @@ import Qt5Compat.GraphicalEffects
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.utils
+import qs.modules.common.widgets
 import qs.modules.ii.overlay
 
 StyledOverlayWidget {
@@ -14,7 +15,16 @@ StyledOverlayWidget {
     clickthrough: true
 
     property string imageSource: Config.options.overlay.floatingImage.imageSource
-    property real scaleFactor: Config.options.overlay.floatingImage.scale
+    readonly property var prefs: Config.options.overlay.floatingImage
+    property real preview: prefs.scale
+    readonly property real scaleFactor: pinch.active || commit.running ? preview : prefs.scale
+    // Track fingers directly. Persist a single final value per gesture and
+    // reuse the existing texture instead of decoding the file on every frame.
+    Timer {
+        id: commit
+        interval: 180
+        onTriggered: root.prefs.scale = root.preview
+    }
     property int imageWidth: 0
     property int imageHeight: 0
 
@@ -46,16 +56,34 @@ StyledOverlayWidget {
         color: ColorUtils.transparentize(Appearance.colors.colLayer2Base, root.actuallyPinned ? 1 : 0)
         radius: root.contentRadius
 
-        WheelHandler {
-            onWheel: (event) => {
-                if (event.angleDelta.y < 0) {
-                    Config.options.overlay.floatingImage.scale = Math.max(0.1, Config.options.overlay.floatingImage.scale - 0.1);
-                }
-                else if (event.angleDelta.y > 0) {
-                    Config.options.overlay.floatingImage.scale = Math.min(5.0, Config.options.overlay.floatingImage.scale + 0.1);
-                }
+        WheelSteps {
+            id: steps
+            onStepped: direction => {
+                const next = Math.max(0.05, Math.min(5, root.scaleFactor - direction * 0.1))
+                root.preview = Math.round(next * 100) / 100
+                commit.restart()
             }
+        }
+        WheelHandler {
+            target: null
+            enabled: !pinch.active
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: event => steps.scroll(event)
+        }
+        PinchHandler {
+            id: pinch
+            target: null
+            rotationAxis.enabled: false
+            property real initial
+            onActiveChanged: {
+                if (active) {
+                    initial = commit.running ? root.preview : root.prefs.scale
+                    root.preview = initial
+                    commit.stop()
+                } else root.prefs.scale = root.preview
+            }
+            onScaleChanged: if (active && activeScale > 0)
+                root.preview = Math.min(5, Math.max(0.05, initial * activeScale))
         }
 
         layer.enabled: true
@@ -74,10 +102,12 @@ StyledOverlayWidget {
             height: root.imageHeight * root.scaleFactor
             sourceSize: {
                 const dpr = (QsWindow.window as QsWindow)?.devicePixelRatio ?? 1;
-                return Qt.size(width * dpr, height * dpr);
+                // Upscaling beyond native resolution adds no detail.
+                const factor = Math.min(1, root.prefs.scale * dpr)
+                return Qt.size(root.imageWidth * factor, root.imageHeight * factor)
             }
 
-            playing: visible
+            playing: visible && root.open && root.Window.window?.visible === true
             asynchronous: true
             source: ""
 

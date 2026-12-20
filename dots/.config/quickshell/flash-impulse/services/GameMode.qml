@@ -23,6 +23,11 @@ Singleton {
     property bool gamemodedActive: false
     // The quick toggle in the sidebar and in settings.
     property bool manualEnabled: false
+    // An explicit Off wins over detection until the last game exits. This
+    // leaves the user's Steam and Feral preferences intact for the next game.
+    property bool paused: false
+    readonly property bool follows: owns && Config.ready && (opts?.followGamemoded ?? true)
+    readonly property string session: Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") ?? ""
     // What the owner last wrote to the state file. The only thing a process
     // that isn't the owner has any business believing.
     property bool publishedActive: false
@@ -34,11 +39,15 @@ Singleton {
     // watches gamemoded.
     readonly property bool steam: root.owns && Config.options.desktop.steamGames &&
         HyprlandData.windowList.some(w => /^steam_app_[1-9][0-9]*$/i.test(w.class ?? ""))
-    readonly property bool gameRunning: root.owns ? (root.gamemodedActive || root.steam) : root.publishedGamemoded
+    readonly property bool gameRunning: root.owns ? ((root.follows && root.gamemodedActive) || root.steam) : root.publishedGamemoded
     readonly property bool saving: root.owns && Config.options.desktop.batteryEffects && UPower.onBattery
     readonly property string profile: root.active ? "game" : root.saving ? "battery" : "normal"
 
-    readonly property bool active: root.owns ? (root.manualEnabled || root.steam || (root.gamemodedActive && (root.opts?.followGamemoded ?? true))) : root.publishedActive
+    readonly property bool active: root.owns
+        ? root.manualEnabled || (root.gameRunning && !root.paused) : root.publishedActive
+    readonly property string hint: !gameRunning ? Translation.tr("Game mode")
+        : active ? Translation.tr("Game mode is on. Turn it off until the game closes.")
+        : Translation.tr("Game mode is paused until the game closes.")
 
     // Set while startup reconciliation is still deciding, so the normal
     // active-changed path doesn't fire against a half-known world.
@@ -50,12 +59,15 @@ Singleton {
     // watching, and claiming ownership is what makes it the one that acts.
     function ensureLoaded(): void {
         root.owns = true;
+        Qt.callLater(root.reconcile)
     }
 
     // Anything that isn't the owner asks it to flip the switch.
     function requestManual(value: bool): void {
         if (root.owns) {
-            root.manualEnabled = value;
+            root.paused = !value && root.gameRunning
+            // Resuming an automatically detected game must not pin it on.
+            root.manualEnabled = value && !root.gameRunning
             return;
         }
         Quickshell.execDetached(["qs", "-c", "flash-impulse", "ipc", "call", "gamemode", value ? "on" : "off"]);
@@ -111,7 +123,7 @@ Singleton {
     }
     Connections {
         target: Config
-        function onReadyChanged() { settle.restart() }
+        function onReadyChanged() { Qt.callLater(root.reconcile); settle.restart() }
     }
     readonly property string effectOptions: root.opts ? JSON.stringify([root.opts.disableAnimations,
         root.opts.disableBlur, root.opts.disableShadows, root.opts.noGaps, root.opts.squareCorners,
@@ -119,7 +131,11 @@ Singleton {
     onEffectOptionsChanged: settle.restart()
     onSavingChanged: { settle.restart(); if (root.owns) stateFile.publish() }
     onActiveChanged: { settle.restart(); if (root.owns) stateFile.publish() }
-    onGameRunningChanged: { if (root.owns) stateFile.publish() }
+    onGameRunningChanged: {
+        if (!root.owns || root.reconciling) return
+        if (!root.gameRunning) root.paused = false
+        stateFile.publish()
+    }
     onManualEnabledChanged: { if (root.owns) stateFile.publish() }
 
     // ------------------------------------------------------------- discovery --
@@ -128,12 +144,13 @@ Singleton {
     // game is already running would believe nothing was going on.
     Process {
         id: initialQuery
-        running: root.owns
-        command: ["bash", "-c", "busctl --user get-property com.feralinteractive.GameMode /com/feralinteractive/GameMode com.feralinteractive.GameMode ClientCount 2>/dev/null | awk '{print $2}'"]
+        running: root.follows
+        command: ["busctl", "--user", "get-property", "com.feralinteractive.GameMode",
+            "/com/feralinteractive/GameMode", "com.feralinteractive.GameMode", "ClientCount"]
         stdout: StdioCollector {
             id: initialOut
             onStreamFinished: {
-                root.gamemodedActive = parseInt(initialOut.text.trim(), 10) > 0;
+                root.gamemodedActive = root.follows && Number(initialOut.text.trim().split(/\s+/).pop()) > 0;
                 root.queryDone = true;
                 root.reconcile();
             }
@@ -150,7 +167,7 @@ Singleton {
 
     Process {
         id: monitor
-        running: root.owns && (root.opts?.followGamemoded ?? true)
+        running: root.follows
         command: ["gdbus", "monitor", "--session", "--dest", "com.feralinteractive.GameMode"]
         stdout: SplitParser {
             onRead: line => {
@@ -169,8 +186,14 @@ Singleton {
     }
 
     // ----------------------------------------------------------- reconciling --
+    onFollowsChanged: {
+        if (!follows) gamemodedActive = false
+        Qt.callLater(root.reconcile)
+    }
     function reconcile(): void {
-        if (!root.owns || !root.reconciling || !stateFile.ready || !root.queryDone || !PerformanceMode.loaded) return;
+        if (!root.owns || !Config.ready || !root.reconciling || !stateFile.ready ||
+                (root.follows && !root.queryDone) || !PerformanceMode.loaded) return;
+        root.paused = stateFile.savedPause && root.gameRunning
         root.reconciling = false;
         root.manualEnabled = stateFile.savedManual;
         if (stateFile.wasActive) root.applied = "previous session";
@@ -209,6 +232,7 @@ Singleton {
         printErrors: false
 
         property bool savedManual: false
+        property bool savedPause: false
         property bool wasActive: false
         property bool hasRecord: false
         property bool previousPerformanceMode: false
@@ -225,6 +249,7 @@ Singleton {
                     // own — `active` above is what it reads, and manualEnabled
                     // staying false keeps requestManual() going over IPC.
                     stateFile.savedManual = data.manualEnabled === true;
+                    stateFile.savedPause = data.paused === true && data.session === root.session;
                     stateFile.wasActive = data.active === true || data.saving === true;
                     stateFile.hasRecord = data.restore !== undefined && data.restore !== null;
                     stateFile.previousPerformanceMode = stateFile.hasRecord && data.restore.previousPerformanceMode === true;
@@ -248,6 +273,8 @@ Singleton {
             const data = {
                 active: root.active,
                 manualEnabled: root.manualEnabled,
+                paused: root.paused,
+                session: root.session,
                 saving: root.saving,
                 gameRunning: root.gameRunning
             };
@@ -273,18 +300,18 @@ Singleton {
         target: "gamemode"
 
         function on(): string {
-            root.manualEnabled = true;
+            root.requestManual(true);
             return "ok";
         }
 
         function off(): string {
-            root.manualEnabled = false;
+            root.requestManual(false);
             return "ok";
         }
 
         function toggle(): string {
-            root.manualEnabled = !root.manualEnabled;
-            return root.manualEnabled ? "on" : "off";
+            root.requestManual(!root.active);
+            return root.active ? "on" : "off";
         }
 
         function status(): string {

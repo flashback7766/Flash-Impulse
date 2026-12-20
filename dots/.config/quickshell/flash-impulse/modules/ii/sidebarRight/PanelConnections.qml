@@ -87,6 +87,7 @@ ColumnLayout {
                     if (tile.kind === root.expanded) root.expanded = ""
                     tile.model.mainAction()
                 }
+                holdForMenu: true
                 altAction: () => root.reveal(tile.kind)
                 RowLayout {
                     anchors.fill: parent

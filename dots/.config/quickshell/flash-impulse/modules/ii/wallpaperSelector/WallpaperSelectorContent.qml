@@ -287,6 +287,7 @@ MouseArea {
 
                     GridView {
                         id: grid
+                        ScrollInput { view: grid }
                         ScrollEdgeFade { target: grid; color: Appearance.colors.colLayer0 }
                         visible: Wallpapers.folderModel.count > 0
 
@@ -331,9 +332,10 @@ MouseArea {
                             colBackground: (index === grid?.currentIndex || containsMouse) ? Impulse.warmTint : (fileModelData.filePath === Config.options.background.wallpaperPath) ? Appearance.colors.colSecondaryContainer : ColorUtils.transparentize(Appearance.colors.colPrimaryContainer)
                             colText: (index === grid.currentIndex || containsMouse) ? Impulse.accent : (fileModelData.filePath === Config.options.background.wallpaperPath) ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer0
 
-                            onEntered: {
-                                grid.currentIndex = index;
-                            }
+                            // Entering a stationary pointer while flicking must
+                            // not change keyboard selection or move the grid.
+                            onPositionChanged: if (!pressed && !grid.moving && !grid.ScrollBar.vertical.pressed)
+                                grid.currentIndex = index
 
                             onActivated: {
                                 root.selectWallpaperPath(fileModelData.filePath);

@@ -68,6 +68,10 @@ Item {
                     Hyprland.dispatch("hl.dsp.workspace.toggle_special(" + JSON.stringify(workspaces.specialWorkspaceName) + ")")
                 else Hyprland.dispatch("hl.dsp.focus({workspace = " + number + "})")
             }
+            onPressAndHold: event => {
+                if (event.button === Qt.LeftButton) GlobalStates.overviewOpen = !GlobalStates.overviewOpen
+                else event.accepted = false
+            }
             onWheel: event => wheelSteps.scroll(event)
             Rectangle {
                 anchors.centerIn: parent

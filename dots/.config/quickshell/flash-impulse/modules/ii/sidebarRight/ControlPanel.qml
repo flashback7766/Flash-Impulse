@@ -234,6 +234,7 @@ ColumnLayout {
                         delegate: Shortcut {
                             readonly property string modelData: Config.panelShortcuts[index]
                             actionModel: ({mic, nightLight, idle, game})[modelData]
+                            holdForMenu: true
                             altAction: modelData === "mic" ? () => root.mixerRequested(false)
                                 : modelData === "nightLight" ? () => root.nightLightRequested() : null
                         }

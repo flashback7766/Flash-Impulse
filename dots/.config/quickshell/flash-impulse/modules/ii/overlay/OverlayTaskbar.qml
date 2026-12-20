@@ -119,6 +119,7 @@ Rectangle {
         Layout.alignment: Qt.AlignVCenter
 
         toggled: Persistent.states.overlay.open.includes(identifier)
+        holdForMenu: true
         altAction: () => OverlayContext.requestCenter(identifier)
         onClicked: {
             if (widgetButton.toggled) {

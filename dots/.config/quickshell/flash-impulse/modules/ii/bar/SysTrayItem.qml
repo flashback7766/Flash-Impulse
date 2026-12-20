@@ -19,28 +19,28 @@ MouseArea {
 
     hoverEnabled: true
     acceptedButtons: Qt.LeftButton | Qt.RightButton
-    implicitWidth: 20
-    implicitHeight: 20
+    implicitWidth: 28
+    implicitHeight: 28
+    cursorShape: Qt.PointingHandCursor
 
-    // Tray icons are the most-clicked thing in the bar and had no press
-    // feedback of any kind — the menu simply appeared. Same dip and spring as
-    // every RippleButton, sharing its depth from Appearance.
-    scale: root.pressed ? Appearance.animation.press.scale : 1.0
-    Behavior on scale { animation: Appearance.animation.press.numberAnimation.createObject(this) }
-    onPressed: (event) => {
-        switch (event.button) {
-        case Qt.LeftButton:
-            item.activate();
-            break;
-        case Qt.RightButton:
-            if (item.hasMenu)
-                if (menu.active && menu.item && typeof menu.item.close === "function")
-                    menu.item.close();
-                else 
-                    menu.open();
-            break;
-        }
-        event.accepted = true;
+    function toggleMenu() {
+        if (menu.item?.close) menu.item.close()
+        else menu.open()
+    }
+    onClicked: event => {
+        if (event.button === Qt.LeftButton) item.activate()
+        else if (item.hasMenu) toggleMenu()
+    }
+    onPressAndHold: event => {
+        if (event.button === Qt.LeftButton && item.hasMenu) toggleMenu()
+        else event.accepted = false
+    }
+    Rectangle {
+        anchors.fill: parent
+        radius: 6
+        color: Impulse.field
+        opacity: root.pressed ? 1 : root.containsMouse ? 0.5 : 0
+        Behavior on opacity { ImpulseMove { time: 115 } }
     }
     onEntered: {
         tooltip.text = TrayService.getTooltipForItem(root.item);
@@ -79,8 +79,8 @@ MouseArea {
         visible: !Config.options.tray.monochromeIcons
         source: root.item.icon
         anchors.centerIn: parent
-        width: parent.width
-        height: parent.height
+        width: 20
+        height: 20
     }
 
     Loader {
@@ -104,7 +104,7 @@ MouseArea {
 
     PopupToolTip {
         id: tooltip
-        extraVisibleCondition: root.containsMouse
+        extraVisibleCondition: root.containsMouse && !root.pressed && !menu.active
         alternativeVisibleCondition: extraVisibleCondition
         anchorEdges: (!Config.options.bar.bottom && !Config.options.bar.vertical) ? Edges.Bottom : Edges.Top
     }

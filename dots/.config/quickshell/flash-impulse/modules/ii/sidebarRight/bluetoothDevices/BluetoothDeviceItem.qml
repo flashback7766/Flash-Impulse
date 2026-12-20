@@ -20,6 +20,7 @@ DialogListItem {
     pointingHandCursor: !expanded
 
     onClicked: expanded = !expanded
+    holdForMenu: true
     altAction: () => expanded = !expanded
     
     component ActionButton: DialogButton {

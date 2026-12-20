@@ -8,6 +8,13 @@ import QtQuick.Layouts
 
 Item {
     id: root
+    WheelSteps {
+        id: wheel
+        onStepped: direction => {
+            if (direction > 0) root.incrementCurrentIndex()
+            else root.decrementCurrentIndex()
+        }
+    }
     property alias currentIndex: tabBar.currentIndex
     required property var tabButtonList
 
@@ -56,21 +63,22 @@ Item {
         implicitHeight: contentItem.children[root.currentIndex]?.implicitHeight ?? 0
         radius: height / 2
         // Animation
-        property Item targetItem: contentItem.children[root.currentIndex]
+        property Item targetItem: contentItem.children[root.currentIndex] ?? null
         AnimatedTabIndexPair {
             id: leftBound
             idx1Duration: 50
             idx2Duration: 200
-            index: activeIndicator.targetItem.x
+            index: activeIndicator.targetItem?.x ?? 0
         }
         AnimatedTabIndexPair {
             id: rightBound
             idx1Duration: 50
             idx2Duration: 200
-            index: activeIndicator.targetItem.x + activeIndicator.targetItem.width
+            index: (activeIndicator.targetItem?.x ?? 0) + (activeIndicator.targetItem?.width ?? 0)
         }
-        x: Math.min(leftBound.idx1, leftBound.idx2)
-        width: Math.max(rightBound.idx1, rightBound.idx2) - x
+        anchors.verticalCenter: parent.verticalCenter
+        x: contentItem.x + Math.min(leftBound.idx1, leftBound.idx2)
+        width: Math.max(0, contentItem.x + Math.max(rightBound.idx1, rightBound.idx2) - x)
     }
 
     MouseArea {
@@ -78,13 +86,7 @@ Item {
         z: 2
         acceptedButtons: Qt.NoButton
         cursorShape: Qt.PointingHandCursor
-        onWheel: event => {
-            if (event.angleDelta.y < 0) {
-                root.incrementCurrentIndex();
-            } else {
-                root.decrementCurrentIndex();
-            }
-        }
+        onWheel: event => wheel.scroll(event)
     }
 
     // TabBar doesn't allow tabs to be of different sizes. That's what I thought...

@@ -35,27 +35,14 @@ Item {
             event.accepted = true;
         }
     }
+    WheelSteps {
+        id: monthWheel
+        onStepped: direction => calendar.monthShift += direction
+    }
     MouseArea {
         anchors.fill: parent
-        id: monthWheel
-        property real pending: 0
-        Timer { id: settle; interval: 230; onTriggered: monthWheel.pending = 0 }
-        onWheel: event => {
-            const delta = event.angleDelta
-            if (event.phase === Qt.ScrollBegin || event.phase === Qt.ScrollEnd)
-                pending = 0
-            if (!delta.y || Math.abs(delta.x) > Math.abs(delta.y) || event.phase === Qt.ScrollMomentum) {
-                event.accepted = false
-                return
-            }
-            if (pending * delta.y < 0) pending = 0
-            pending += delta.y
-            settle.restart()
-            if (Math.abs(pending) >= 120) {
-                monthShift -= Math.sign(pending)
-                pending %= 120
-            }
-        }
+        acceptedButtons: Qt.NoButton
+        onWheel: event => monthWheel.scroll(event)
     }
 
     ColumnLayout {

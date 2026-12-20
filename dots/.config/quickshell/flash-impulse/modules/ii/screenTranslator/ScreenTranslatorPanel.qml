@@ -54,78 +54,21 @@ PanelWindow {
         }
     }
 
-    // Actual content
-    property real scale: 1.0
-    property real contentX: 0
-    property real contentY: 0
-
-    MouseArea {
+    ZoomViewport {
+        id: viewport
         anchors.fill: parent
-        clip: true
 
-        property real lastX: 0
-        property real lastY: 0
-
-        cursorShape: Qt.SizeAllCursor
-
-        onPressed: mouse => {
-            lastX = mouse.x;
-            lastY = mouse.y;
-        }
-
-        onPositionChanged: mouse => {
-            if (pressed) {
-                root.contentX += (mouse.x - lastX);
-                root.contentY += (mouse.y - lastY);
-                lastX = mouse.x;
-                lastY = mouse.y;
-            }
-        }
-
-        onWheel: event => {
-            const zoomFactor = event.angleDelta.y > 0 ? 1.1 : 0.9;
-            const oldScale = root.scale;
-            const newScale = Math.min(Math.max(0.1, oldScale * zoomFactor), 5);
-
-            if (newScale !== oldScale) {
-                // Determine mouse position relative to the content's unscaled origin
-                const localX = (event.x - root.contentX) / oldScale;
-                const localY = (event.y - root.contentY) / oldScale;
-
-                // Apply zoom
-                root.scale = newScale;
-
-                // Shift offsets to keep the same local point under the cursor
-                root.contentX = event.x - (localX * newScale);
-                root.contentY = event.y - (localY * newScale);
-            }
-        }
-
-        ScreencopyView { // Freeze screen
-            id: screencopy
-            width: parent.width
-            height: parent.height
-
-            x: root.contentX
-            y: root.contentY
-            scale: root.scale
-            transformOrigin: Item.TopLeft
-
+        ScreencopyView {
+            anchors.fill: parent
             live: false
             captureSource: root.screen
         }
 
         Loader {
-            width: parent.width * root.scale
-            height: parent.height * root.scale
-
-            x: root.contentX
-            y: root.contentY
-
+            anchors.fill: parent
             active: root.screenshotReady
             sourceComponent: ScreenTextOverlay {
                 screenshotPath: root.screenshotPath
-                scaleFactor: root.scale
             }
         }
     }
@@ -156,6 +99,13 @@ PanelWindow {
             spacing: 0
 
             IconToolbarButton {
+                text: "center_focus_strong"
+                enabled: viewport.changed
+                Accessible.name: Translation.tr("Reset zoom")
+                onClicked: viewport.reset()
+                StyledToolTip { text: Translation.tr("Reset zoom") }
+            }
+            IconToolbarButton {
                 id: sleepButton
                 onClicked: {
                     toggled = !toggled
@@ -179,7 +129,7 @@ PanelWindow {
                     Item {} // extra padding
                     ToolbarTextField {
                         id: keyInput
-                        implicitWidth: 400
+                        implicitWidth: Math.min(400, Math.max(100, root.width - 240))
                         placeholderText: Translation.tr("Paste service account key JSON here")
                         inputMethodHints: Qt.ImhSensitiveData
                         onAccepted: submit()

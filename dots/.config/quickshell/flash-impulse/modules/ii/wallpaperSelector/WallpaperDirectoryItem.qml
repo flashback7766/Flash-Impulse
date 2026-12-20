@@ -13,8 +13,7 @@ MouseArea {
     property bool useThumbnail: Images.isValidImageByName(fileModelData.fileName)
 
     // Same press response as every other clickable thing in the shell.
-    scale: root.pressed ? Appearance.animation.press.scale : 1.0
-    Behavior on scale { animation: Appearance.animation.press.numberAnimation.createObject(this) }
+    cursorShape: Qt.PointingHandCursor
 
     property alias colBackground: background.color
     property alias colText: wallpaperItemName.color
@@ -31,6 +30,8 @@ MouseArea {
 
     Rectangle {
         id: background
+        scale: root.pressed && root.containsMouse ? 0.98 : 1
+        Behavior on scale { ImpulseMove { time: root.pressed ? 90 : 180 } }
         anchors.fill: parent
         radius: Appearance.rounding.normal
         Behavior on color {
@@ -49,7 +50,7 @@ MouseArea {
 
                 Loader {
                     id: thumbnailShadowLoader
-                    active: thumbnailImageLoader.active && thumbnailImageLoader.item.status === Image.Ready
+                    active: thumbnailImageLoader.item?.status === Image.Ready && Impulse.continuous
                     anchors.fill: thumbnailImageLoader
                     sourceComponent: StyledRectangularShadow {
                         target: thumbnailImageLoader
@@ -67,7 +68,7 @@ MouseArea {
                         generateThumbnail: false
                         sourcePath: fileModelData.filePath
 
-                        cache: false
+                        cache: true
                         fillMode: Image.PreserveAspectCrop
                         clip: true
 
@@ -75,7 +76,7 @@ MouseArea {
                         // Decode the visible file at the requested preview size.
                         fallbacks: [String(fileModelData.fileUrl || fileModelData.filePath)]
 
-                        layer.enabled: true
+                        layer.enabled: status === Image.Ready && Impulse.continuous
                         layer.effect: OpacityMask {
                             maskSource: Rectangle {
                                 width: wallpaperItemImageContainer.width

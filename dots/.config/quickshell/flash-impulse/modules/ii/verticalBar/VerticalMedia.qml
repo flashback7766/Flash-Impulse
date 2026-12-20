@@ -25,7 +25,7 @@ MouseArea {
     implicitWidth: Appearance.sizes.verticalBarWidth
 
     Timer {
-        running: activePlayer?.playbackState == MprisPlaybackState.Playing
+        running: root.visible && !!root.activePlayer?.isPlaying && root.activePlayer.length > 0
         interval: Config.options.resources.updateInterval
         repeat: true
         onTriggered: activePlayer?.positionChanged()
@@ -33,7 +33,7 @@ MouseArea {
 
     acceptedButtons: Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton | Qt.RightButton | Qt.LeftButton
     hoverEnabled: !Config.options.bar.tooltips.clickToShow
-    onPressed: (event) => {
+    onClicked: (event) => {
         // No MPRIS player at all is normal (nothing playing); the widget
         // stays, the buttons must not throw on it.
         if (event.button === Qt.MiddleButton) {

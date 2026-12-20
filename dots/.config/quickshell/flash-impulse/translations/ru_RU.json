@@ -1,4 +1,9 @@
 {
+  "Reset zoom": "Сбросить масштаб",
+  "Game mode is on. Turn it off until the game closes.": "Игровой режим включён. Его можно отключить до выхода из игры.",
+  "Game mode is paused until the game closes.": "Игровой режим отключён до выхода из игры.",
+  "Follow Feral GameMode": "Включать автоматически через Feral GameMode",
+  "Paused": "Приостановлено",
   "Hyprland leaves the rightmost column of pixels non-interactive. Enable if clicks on the far right edge do nothing.": "Включите, если в Hyprland не срабатывают нажатия на самом краю экрана справа.",
   "Calendar locale": "Язык и регион календаря",
   "Decides which day the week starts on, and how month names are spelled": "Определяет первый день недели и названия месяцев",

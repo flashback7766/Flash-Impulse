@@ -21,6 +21,13 @@ Button {
     property var downAction // When left clicking (down)
     property var releaseAction // When left clicking (release)
     property var altAction // When right clicking
+    // Long press is opt-in. Some secondary actions execute commands and
+    // some require a real mouse event. Plain buttons retain normal release.
+    property bool holdForMenu: false
+    Connections {
+        target: root.holdForMenu && root.altAction ? root : null
+        function onPressAndHold() { root.altAction() }
+    }
     property var middleClickAction // When middle clicking
 
     property color colBackground: ColorUtils.transparentize(Appearance?.colors.colLayer1Hover, 1) || "transparent"

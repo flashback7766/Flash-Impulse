@@ -35,7 +35,7 @@ Item {
         id: mediaMouseArea
         anchors.fill: parent
         acceptedButtons: Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton | Qt.RightButton | Qt.LeftButton
-        onPressed: (event) => {
+        onClicked: (event) => {
             // No MPRIS player at all is normal (nothing playing); the widget
             // stays, the buttons must not throw on it.
             if (event.button === Qt.MiddleButton) {

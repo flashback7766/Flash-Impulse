@@ -73,8 +73,8 @@ Item {
         id: gridLayout
         columns: root.vertical ? 1 : -1
         anchors.fill: parent
-        rowSpacing: 8
-        columnSpacing: 15
+        rowSpacing: 2
+        columnSpacing: 7
 
         RippleButton {
             id: trayOverflowButton
@@ -93,7 +93,7 @@ Item {
             toggled: root.trayOverflowOpen
             property bool containsMouse: hovered
 
-            downAction: () => root.trayOverflowOpen = !root.trayOverflowOpen
+            onClicked: root.trayOverflowOpen = !root.trayOverflowOpen
 
             Layout.fillHeight: !root.vertical
             Layout.fillWidth: root.vertical
@@ -129,8 +129,8 @@ Item {
                     // incubator reaches componentComplete. A GridLayout asked for
                     // zero columns dereferences null grid data inside sizeHint().
                     columns: Math.max(1, Math.ceil(Math.sqrt(root.unpinnedItems.length)))
-                    columnSpacing: 10
-                    rowSpacing: 10
+                    columnSpacing: 4
+                    rowSpacing: 4
 
                     Repeater {
                         model: root.unpinnedItems
@@ -138,6 +138,8 @@ Item {
                         delegate: SysTrayItem {
                             required property SystemTrayItem modelData
                             item: modelData
+                            implicitWidth: 40
+                            implicitHeight: 40
                             Layout.fillHeight: !root.vertical
                             Layout.fillWidth: root.vertical
                             onMenuClosed: root.releaseFocus();

@@ -123,8 +123,28 @@ ContentPage {
             buttonIcon: "gamepad"
             text: Translation.tr("Game mode")
             checked: GameMode.active
-            enabled: !GameMode.gameRunning
-            onCheckedChanged: if (checked !== GameMode.active) GameMode.requestManual(checked)
+            onToggled: GameMode.requestManual(checked)
+            StyledToolTip { text: GameMode.hint }
+        }
+        ImpulseText {
+            Layout.fillWidth: true
+            Layout.leftMargin: 10
+            visible: GameMode.gameRunning
+            wrapMode: Text.Wrap
+            text: GameMode.hint
+            color: Impulse.muted
+        }
+        ConfigSwitch {
+            buttonIcon: "sports_esports"
+            text: Translation.tr("Follow Feral GameMode")
+            checked: Config.options.gameMode.followGamemoded
+            onToggled: Config.options.gameMode.followGamemoded = checked
+        }
+        ConfigSwitch {
+            buttonIcon: "desktop_windows"
+            text: Translation.tr("Detect Steam game windows")
+            checked: Config.options.desktop.steamGames
+            onToggled: Config.options.desktop.steamGames = checked
         }
     }
     RowLayout {

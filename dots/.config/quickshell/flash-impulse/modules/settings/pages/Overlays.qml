@@ -110,11 +110,14 @@ ContentPage {
             textWidth: 120
             showValue: true
             from: 0.05
-            to: 2
+            to: 5
+            stepSize: 0.05
+            valueSuffix: "×"
+            usePercentTooltip: false
+            live: false
             value: Config.options.overlay.floatingImage.scale
-            onValueChanged: {
-                Config.options.overlay.floatingImage.scale = value;
-            }
+            onValueChanged: if (!live && value !== Config.options.overlay.floatingImage.scale)
+                Config.options.overlay.floatingImage.scale = value
         }
     }
 }

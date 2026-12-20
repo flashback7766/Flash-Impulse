@@ -40,7 +40,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install Qt declarative tools
-        run: sudo apt-get update -q && sudo apt-get install -y qt6-declarative-dev-tools
+        run: sudo apt-get update -q && sudo apt-get install -y qt6-declarative-dev-tools qml6-module-qttest qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtqml-workerscript
       - name: Parse-check all shell QML
         # Compile to temporary bytecode. Some Qt versions reject qmlformat
         # --check with exit 1, indistinguishable from a formatting difference.
@@ -52,3 +52,8 @@ jobs:
           while IFS= read -r -d '' f; do
             "$compiler" -o "$out/check.qmlc" "$f" || { echo "PARSE FAIL: $f"; exit 1; }
           done < <(find dots/.config/quickshell tests -name '*.qml' -print0)
+      - name: Test wheel, drag and pinch gestures
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software
+        run: /usr/lib/qt6/bin/qmltestrunner -input tests/tst_gestures.qml

@@ -57,7 +57,7 @@ ButtonMouseArea {
     function switchWorkspaceToHovered() {
         Hyprland.dispatch(`hl.dsp.focus({workspace = ${wsModel.getWorkspaceIdAt(hoverIndex)}})`);
     }
-    onPressed: mouse => {
+    onClicked: mouse => {
         if (mouse.button == Qt.LeftButton) {
             if (wsModel.specialWorkspaceActive) {
                 Hyprland.dispatch(`hl.dsp.workspace.toggle_special(${JSON.stringify(wsModel.specialWorkspaceName)})`);
@@ -69,6 +69,10 @@ ButtonMouseArea {
         } else if (mouse.button == Qt.MiddleButton) {
             Hyprland.dispatch('hl.dsp.workspace.toggle_special("dropdown")');
         }
+    }
+    onPressAndHold: event => {
+        if (event.button === Qt.LeftButton) GlobalStates.overviewOpen = !GlobalStates.overviewOpen
+        else event.accepted = false
     }
     onWheel: event => wheelSteps.scroll(event)
 
