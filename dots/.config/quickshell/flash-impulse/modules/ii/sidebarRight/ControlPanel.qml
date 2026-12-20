@@ -158,6 +158,7 @@ ColumnLayout {
 
     Flickable {
         id: scroller
+        ScrollEdgeFade { target: scroller; color: Impulse.base }
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.minimumHeight: 0

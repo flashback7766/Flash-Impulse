@@ -8,6 +8,9 @@ import QtQuick.Controls
  */
 ListView {
     id: root
+    property color edgeColor: Appearance.colors.colLayer1Base
+    property bool fadeEdges: true
+    ScrollEdgeFade { target: root; color: root.edgeColor; visible: root.fadeEdges && root.interactive }
     spacing: 5
     property real removeOvershoot: 20 // Account for gaps and bouncy animations
     property int dragIndex: -1

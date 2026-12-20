@@ -71,6 +71,7 @@ ColumnLayout {
     }
     StyledListView {
         id: feed
+        edgeColor: Impulse.base
         popin: false
         animateAppearance: Impulse.motion && !root.compact
         Layout.fillWidth: true

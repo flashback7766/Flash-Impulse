@@ -119,6 +119,8 @@ Item {
                 }
 
                 Flickable {
+                    id: settingsScroll
+                    ScrollEdgeFade { target: settingsScroll; color: Appearance.colors.colLayer1Base }
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true

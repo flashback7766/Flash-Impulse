@@ -136,6 +136,7 @@ Rectangle {
         }
         ListView {
             id: links
+            ScrollEdgeFade { target: links; color: nav.color }
             Layout.fillWidth: true
             Layout.fillHeight: true
             boundsBehavior: Flickable.StopAtBounds

@@ -8,6 +8,7 @@ import Quickshell
 StyledListView { // Scrollable window
     id: root
     property bool popup: false
+    fadeEdges: !popup
 
     spacing: 3
 

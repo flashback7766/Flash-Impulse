@@ -26,6 +26,8 @@ WindowDialog {
         Layout.rightMargin: -Appearance.rounding.large
     }
     ListView {
+        id: wifiList
+        ScrollEdgeFade { target: wifiList; color: Appearance.colors.colLayer1Base }
         Layout.fillHeight: true
         Layout.fillWidth: true
         Layout.topMargin: -15

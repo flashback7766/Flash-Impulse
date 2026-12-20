@@ -159,6 +159,7 @@ Item { // Wrapper
 
             ListView { // App results
                 id: appResults
+                ScrollEdgeFade { target: appResults; color: Appearance.colors.colBackgroundSurfaceContainer }
                 visible: root.showResults
                 Layout.fillWidth: true
                 implicitHeight: Math.min(600, Math.max(80, (root.QsWindow.window?.height ?? 720) - 135), appResults.contentHeight + topMargin + bottomMargin)

@@ -60,6 +60,7 @@ Item {
 
         Flickable {
             id: flick
+            ScrollEdgeFade { target: flick; color: frame.color; vertical: false }
             anchors.fill: parent
             implicitHeight: grid.implicitHeight
             contentWidth: Math.max(grid.implicitWidth, width)

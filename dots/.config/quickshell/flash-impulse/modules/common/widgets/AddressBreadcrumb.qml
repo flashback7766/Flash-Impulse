@@ -7,6 +7,7 @@ import qs.modules.common.functions
 
 ListView {
     id: root
+    ScrollEdgeFade { target: root; color: Appearance.colors.colLayer0; vertical: false }
     required property var directory
     property var breadcrumbDirectory: ""
     Component.onCompleted: breadcrumbDirectory = directory;

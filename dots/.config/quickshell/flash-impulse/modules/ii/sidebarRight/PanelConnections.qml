@@ -187,6 +187,8 @@ ColumnLayout {
         Component {
             id: networks
             ListView {
+                id: connectionList
+                ScrollEdgeFade { target: connectionList; color: Impulse.surface }
                 add: Transition { ImpulseMove { property: "opacity"; from: 0; to: 1 } }
                 displaced: Transition { ImpulseMove { property: "y" } }
                 clip: true
@@ -205,6 +207,8 @@ ColumnLayout {
         Component {
             id: devices
             ListView {
+                id: connectionList
+                ScrollEdgeFade { target: connectionList; color: Impulse.surface }
                 add: Transition { ImpulseMove { property: "opacity"; from: 0; to: 1 } }
                 displaced: Transition { ImpulseMove { property: "y" } }
                 clip: true

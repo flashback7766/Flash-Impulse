@@ -201,6 +201,7 @@ ComboBox {
         }
 
         contentItem: StyledListView {
+            edgeColor: Appearance.colors.colLayer3Base
             id: listView
             clip: true
             implicitHeight: contentHeight

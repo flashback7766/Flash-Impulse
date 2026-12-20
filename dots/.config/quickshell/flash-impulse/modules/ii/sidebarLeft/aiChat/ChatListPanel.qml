@@ -278,6 +278,8 @@ print(json.dumps(hits))
                 }
 
                 ListView {
+                    id: chatList
+                    ScrollEdgeFade { target: chatList; color: Appearance.colors.colLayer1Base }
                     boundsBehavior: Flickable.StopAtBounds
                     ScrollBar.vertical: StyledScrollBar { implicitWidth: 10 }
                     Layout.fillWidth: true

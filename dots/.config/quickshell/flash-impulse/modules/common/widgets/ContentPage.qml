@@ -14,6 +14,7 @@ import qs.modules.common.widgets
  */
 StyledFlickable {
     id: root
+    readonly property ScrollEdgeFade edgeFade: ScrollEdgeFade { target: root; color: root.settingsWindow ? Impulse.base : Appearance.colors.colLayer0Base }
     readonly property bool settingsWindow: Window.window?.objectName === "flashImpulseSettings"
     property real baseWidth: settingsWindow ? 0 : 600
     property real maxWidth: settingsWindow ? 1060 : 880

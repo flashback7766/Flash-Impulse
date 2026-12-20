@@ -159,6 +159,8 @@ MouseArea {
                         text: Translation.tr("Pick a wallpaper")
                     }
                     ListView {
+                        id: directories
+                        ScrollEdgeFade { target: directories; color: Appearance.colors.colLayer1 }
                         // Quick dirs
                         Layout.fillHeight: true
                         Layout.margins: 4
@@ -285,6 +287,7 @@ MouseArea {
 
                     GridView {
                         id: grid
+                        ScrollEdgeFade { target: grid; color: Appearance.colors.colLayer0 }
                         visible: Wallpapers.folderModel.count > 0
 
                         readonly property int columns: root.columns
