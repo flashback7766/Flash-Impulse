@@ -6,7 +6,7 @@ import QtQuick.Layouts
 
 RippleButton {
     id: root
-    required property ListView target
+    required property var target
 
     anchors {
         bottom: parent.bottom
@@ -14,7 +14,7 @@ RippleButton {
         bottomMargin: 10
     }
 
-    opacity: !target.atYEnd ? 1 : 0
+    opacity: !target.following && !target.atYEnd ? 1 : 0
     scale: !target.atYEnd ? 1 : 0.7
     visible: opacity > 0
     Behavior on opacity {
@@ -32,9 +32,7 @@ RippleButton {
     colRipple: Appearance.colors.colSecondaryActive
     buttonRadius: Appearance.rounding.verysmall
 
-    downAction: () => {
-        target.positionViewAtEnd()
-    }
+    onClicked: target.resume()
 
     contentItem: Row {
         id: contentItem

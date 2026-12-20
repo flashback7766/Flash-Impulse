@@ -277,7 +277,9 @@ print(json.dumps(hits))
                     }
                 }
 
-                StyledListView {
+                ListView {
+                    boundsBehavior: Flickable.StopAtBounds
+                    ScrollBar.vertical: StyledScrollBar { implicitWidth: 10 }
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true

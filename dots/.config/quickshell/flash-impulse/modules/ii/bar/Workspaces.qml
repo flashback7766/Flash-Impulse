@@ -30,7 +30,7 @@ ButtonMouseArea {
     property real workspaceIconSizeShrinked: workspaceButtonWidth * 0.55
     property real workspaceIconOpacityShrinked: 1
     property real workspaceIconMarginShrinked: -4
-    property int workspaceIndexInGroup: (monitor?.activeWorkspace?.id - 1) % wsModel.shownCount
+    property int workspaceIndexInGroup: (wsModel.activeWorkspace - 1) % wsModel.shownCount
     property real specialTextSize: workspaceButtonWidth * 0.5
 
     Layout.alignment: vertical ? Qt.AlignHCenter : Qt.AlignVCenter
@@ -50,7 +50,7 @@ ButtonMouseArea {
     hoverEnabled: true
     property int hoverIndex: {
         const position = root.vertical ? mouseY : mouseX;
-        return Math.floor(position / root.workspaceButtonWidth);
+        return Math.max(0, Math.min(wsModel.shownCount - 1, Math.floor(position / root.workspaceButtonWidth)));
     }
 
     function switchWorkspaceToHovered() {
@@ -59,7 +59,7 @@ ButtonMouseArea {
     onPressed: mouse => {
         if (mouse.button == Qt.LeftButton) {
             if (wsModel.specialWorkspaceActive) {
-                Hyprland.dispatch(`hl.dsp.workspace.toggle_special("${wsModel.specialWorkspaceName}")`);
+                Hyprland.dispatch(`hl.dsp.workspace.toggle_special(${JSON.stringify(wsModel.specialWorkspaceName)})`);
             } else {
                 switchWorkspaceToHovered();
             }

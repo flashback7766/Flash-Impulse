@@ -3,6 +3,7 @@ import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.services
 import QtQuick
+import Quickshell.Bluetooth
 import QtQuick.Layouts
 
 DialogListItem {
@@ -10,6 +11,11 @@ DialogListItem {
     required property var device
     property bool inlineList: false
     readonly property color rowInk: inlineList ? (device?.connected ? Impulse.blue : Impulse.ink) : Appearance.colors.colOnSurfaceVariant
+    readonly property bool connecting: device?.state === BluetoothDeviceState.Connecting
+    readonly property bool disconnecting: device?.state === BluetoothDeviceState.Disconnecting
+    readonly property bool busy: connecting || disconnecting || !!device?.pairing
+    readonly property string progress: device?.pairing ? Translation.tr("Pairing…")
+        : connecting ? Translation.tr("Connecting…") : Translation.tr("Disconnecting…")
     property bool expanded: false
     pointingHandCursor: !expanded
 
@@ -55,13 +61,13 @@ DialogListItem {
                     textFormat: Text.PlainText
                 }
                 StyledText {
-                    visible: (root.device?.connected || root.device?.paired) ?? false
+                    visible: root.busy || !!root.device?.connected || !!root.device?.paired
                     Layout.fillWidth: true
                     font.pixelSize: Appearance.font.pixelSize.smaller
                     color: root.inlineList ? Impulse.muted : Appearance.colors.colSubtext
                     elide: Text.ElideRight
                     text: {
-                        if (!root.device?.paired) return "";
+                        if (root.busy) return root.progress;
                         let statusText = root.device?.connected ? Translation.tr("Connected") : Translation.tr("Paired");
                         if (!root.device?.batteryAvailable) return statusText;
                         statusText += ` • ${Math.round(root.device?.battery * 100)}%`;
@@ -99,6 +105,7 @@ DialogListItem {
 
         RowLayout {
             id: deviceActionsRow
+            enabled: !!root.device && !root.busy
             anchors {
                 left: parent.left
                 right: parent.right
@@ -114,7 +121,7 @@ DialogListItem {
                 colRipple: p ? Appearance.colors.colErrorActive : Appearance.colors.colLayer3Hover
                 colText: p ? Appearance.colors.colOnError : Appearance.colors.colPrimary
 
-                buttonText: p ? Translation.tr("Forget") : Translation.tr("Always connect")
+                buttonText: p ? Translation.tr("Forget") : Translation.tr("Pair")
                 onClicked: {
                     if (root.device?.paired) {
                         root.device?.forget();
@@ -124,10 +131,11 @@ DialogListItem {
                 }
             }
             ActionButton {
-                buttonText: root.device?.connected ? Translation.tr("Disconnect") : Translation.tr("Connect")
+                buttonText: root.busy ? root.progress : root.device?.connected ? Translation.tr("Disconnect") : Translation.tr("Connect")
 
                 onClicked: {
-                    if (root.device?.connected) {
+                    if (!root.device || root.busy) return;
+                    if (root.device.connected) {
                         root.device.disconnect();
                     } else {
                         root.device.connect();

@@ -58,7 +58,8 @@ MouseArea {
 
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Escape) {
-            GlobalStates.wallpaperSelectorOpen = false;
+            if (filterField.text.length) filterField.clear();
+            else GlobalStates.wallpaperSelectorOpen = false;
             event.accepted = true;
         } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_V) { // Intercept Ctrl+V to handle "paste to go to" in pickers
             root.handleFilePasting(event);
@@ -275,13 +276,19 @@ MouseArea {
                         anchors.fill: indeterminateProgressBar
                     }
 
+                    ImpulseText {
+                        anchors.centerIn: parent
+                        visible: grid.count === 0
+                        text: filterField.text ? Translation.tr("No matching wallpapers") : Translation.tr("No wallpapers in this folder")
+                        color: Impulse.muted
+                    }
+
                     GridView {
                         id: grid
                         visible: Wallpapers.folderModel.count > 0
 
                         readonly property int columns: root.columns
                         readonly property int rows: Math.max(1, Math.ceil(count / columns))
-                        property int currentIndex: 0
 
                         anchors.fill: parent
                         cellWidth: width / root.columns
@@ -298,6 +305,7 @@ MouseArea {
                         }
 
                         function moveSelection(delta) {
+                            if (!count) return;
                             currentIndex = Math.max(0, Math.min(grid.model.count - 1, currentIndex + delta));
                             positionViewAtIndex(currentIndex, GridView.Contain);
                         }
@@ -397,6 +405,8 @@ MouseArea {
                                 // Search
                                 onTextChanged: {
                                     Wallpapers.searchQuery = text;
+                                    grid.currentIndex = grid.count ? 0 : -1;
+                                    grid.positionViewAtBeginning();
                                 }
 
                                 Keys.onPressed: event => {
@@ -434,14 +444,8 @@ MouseArea {
         }
     }
 
-    Connections {
-        target: GlobalStates
-        function onWallpaperSelectorOpenChanged() {
-            if (GlobalStates.wallpaperSelectorOpen && monitorIsFocused) {
-                filterField.forceActiveFocus();
-            }
-        }
-    }
+    Component.onCompleted: filterField.forceActiveFocus()
+    Component.onDestruction: Wallpapers.searchQuery = ""
 
     Connections {
         target: Wallpapers

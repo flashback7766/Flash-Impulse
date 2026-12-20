@@ -669,7 +669,7 @@
   "Google Lens": "Google Lens",
   "Circle": "Круговое",
   "Hide clipboard images copied from sussy sources": "Скрывать изображения из подозрительных источников",
-  "Scroll to Bottom": "В конец",
+  "Scroll to Bottom": "К последнему сообщению",
   "Enabled": "Вкл.",
   "Nothing": "Тут пусто!",
   "Audio input": "Аудиовход",
@@ -926,5 +926,11 @@
   "Use a language code such as en or ru. \"auto\" detects it from the text.": "Укажите код языка, например en или ru. Параметр auto включает автоопределение.",
   "\"auto\" uses your interface language": "Параметр auto использует язык интерфейса",
   "Account": "Учётная запись",
-  "Pinned apps": "Закреплённые приложения"
+  "Pinned apps": "Закреплённые приложения",
+  "Pair": "Сопряжение",
+  "Pairing…": "Сопряжение…",
+  "Connecting…": "Подключение…",
+  "Disconnecting…": "Отключение…",
+  "No matching wallpapers": "По запросу ничего не найдено",
+  "No wallpapers in this folder": "В этой папке нет обоев"
 }

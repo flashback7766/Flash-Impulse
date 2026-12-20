@@ -149,11 +149,8 @@ Item {
         if (chatListPanel.shown || chatSettingsPanel.shown) return; // A sheet owns the keyboard while it's up
         messageInputField.forceActiveFocus();
         if (event.modifiers === Qt.NoModifier) {
-            if (event.key === Qt.Key_PageUp) {
-                messageListView.contentY = Math.max(0, messageListView.contentY - messageListView.height / 2);
-                event.accepted = true;
-            } else if (event.key === Qt.Key_PageDown) {
-                messageListView.contentY = Math.min(messageListView.contentHeight - messageListView.height / 2, messageListView.contentY + messageListView.height / 2);
+            if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
+                messageListView.page(event.key);
                 event.accepted = true;
             }
         }
@@ -485,11 +482,12 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
         }
 
         // Always scroll to bottom when user sends a message
-        if (messageListView.isNearBottom) messageListView.positionViewAtEnd();
+        messageListView.resume();
     }
 
     Connections {
         target: Ai
+        function onCurrentChatIdChanged() { messageListView.resume() }
         function onCommandRequested(text) {
             root.handleInput(text);
         }
@@ -675,17 +673,8 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
             flickDeceleration: 1500
             maximumFlickVelocity: 1500
 
-            // Smooth scroll animation for wheel input
-            Behavior on contentY {
-                id: scrollBehavior
-                enabled: false
-                SmoothedAnimation {
-                    duration: 200
-                    velocity: -1
-                }
-            }
+            ScrollBar.vertical: StyledScrollBar { implicitWidth: 10 }
 
-            // Scroll bar
             // Says there's more below, rather than leaving the last row sliced in
             // half against the popup's edge. Parented past the Flickable on
             // purpose — declared as its child it becomes content and scrolls away
@@ -696,47 +685,6 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 vertical: true
                 color: Appearance.colors.colLayer2Base
                 z: 9
-            }
-
-            Rectangle {
-                id: modelPickerScrollbar
-                parent: modelPickerFlickable
-                visible: modelPickerFlickable.contentHeight > modelPickerFlickable.height
-                anchors.right: parent.right
-                anchors.rightMargin: -2
-                width: 3
-                radius: 1.5
-                color: Appearance.colors.colSubtext
-                opacity: modelPickerFlickable.moving ? 0.5 : 0.15
-                Behavior on opacity {
-                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                }
-                y: modelPickerFlickable.contentY / modelPickerFlickable.contentHeight * modelPickerFlickable.height
-                height: Math.max(20, modelPickerFlickable.height / modelPickerFlickable.contentHeight * modelPickerFlickable.height)
-                z: 10
-            }
-
-            // Mouse wheel support with smooth scrolling
-            MouseArea {
-                anchors.fill: parent
-                propagateComposedEvents: true
-                onWheel: (wheel) => {
-                    scrollBehavior.enabled = true;
-                    const step = wheel.angleDelta.y * 1.2;
-                    modelPickerFlickable.contentY = Math.max(0,
-                        Math.min(modelPickerFlickable.contentHeight - modelPickerFlickable.height,
-                            modelPickerFlickable.contentY - step));
-                    wheel.accepted = true;
-                    scrollResetTimer.restart();
-                }
-                Timer {
-                    id: scrollResetTimer
-                    interval: 300
-                    onTriggered: scrollBehavior.enabled = false
-                }
-                onClicked: (mouse) => mouse.accepted = false
-                onPressed: (mouse) => mouse.accepted = false
-                onReleased: (mouse) => mouse.accepted = false
             }
 
             ColumnLayout {
@@ -1218,7 +1166,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 vertical: true
             }
 
-            StyledListView { // Message list
+            ChatTranscript { // Message list
                 id: messageListView
                 z: 0
                 // Starts below the status capsule rather than under it. The capsule
@@ -1240,61 +1188,24 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 }
                 clip: true
                 spacing: 0
-                popin: false
 
                 // Pre-render off-screen items for smoother scrolling
                 cacheBuffer: 600
                 reuseItems: true
-
-                touchpadScrollFactor: Config.options.interactions.scrolling.touchpadScrollFactor * 1.4
-                mouseScrollFactor: Config.options.interactions.scrolling.mouseScrollFactor * 1.4
-
-                property int lastResponseLength: 0
-                property bool userScrolledUp: false
-                property bool initialLoadDone: false
-                // Only auto-scroll if user is near the bottom (within 150px)
-                property bool isNearBottom: (contentHeight - contentY - height) < 150
-                onContentYChanged: isNearBottom = (contentHeight - contentY - height) < 150
-
-                Component.onCompleted: Qt.callLater(() => { initialLoadDone = true; })
-
-                onContentHeightChanged: {
-                    if (isNearBottom && !userScrolledUp)
-                        Qt.callLater(positionViewAtEnd);
-                }
-                onCountChanged: {
-                    if (initialLoadDone && !userScrolledUp)
-                        Qt.callLater(positionViewAtEnd);
-                }
-                onMovementStarted: {
-                    if (verticalVelocity < 0)
-                        userScrolledUp = true;
-                }
-                onAtYEndChanged: {
-                    if (atYEnd) userScrolledUp = false;
-                }
 
                 // Smooth fade-in for new messages — no y animation: ListView's `from: 14`
                 // is a literal content-y, which made the new delegate fly from the top of
                 // the chat down to its natural position, momentarily overlaying every
                 // message it passed through.
                 add: Transition {
-                    NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 220; easing.type: Easing.OutCubic }
+                    NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Impulse.ms(190); easing.type: Easing.OutCubic }
                 }
 
                 // A deleted message fades rather than vanishing, and the ones
                 // below close the gap instead of snapping up into it.
                 remove: Transition {
-                    NumberAnimation { property: "opacity"; to: 0; duration: 160; easing.type: Easing.InQuad }
+                    NumberAnimation { property: "opacity"; to: 0; duration: Impulse.ms(140); easing.type: Easing.InQuad }
                 }
-                displaced: Transition {
-                    NumberAnimation {
-                        properties: "y"
-                        duration: Appearance.animation.elementMoveFast.duration
-                        easing.type: Easing.OutCubic
-                    }
-                }
-
                 model: ScriptModel {
                     values: Ai.messageIDs.filter(id => {
                         const message = Ai.messageByID[id];
@@ -1668,7 +1579,10 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         }
 
                         Keys.onPressed: event => {
-                            if (event.key === Qt.Key_Tab) {
+                            if (event.modifiers === Qt.NoModifier && (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown)) {
+                                messageListView.page(event.key);
+                                event.accepted = true;
+                            } else if (event.key === Qt.Key_Tab) {
                                 suggestions.acceptSelectedWord();
                                 event.accepted = true;
                             } else if (event.key === Qt.Key_Up && suggestions.visible) {
