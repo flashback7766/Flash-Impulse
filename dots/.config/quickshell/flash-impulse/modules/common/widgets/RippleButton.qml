@@ -58,18 +58,20 @@ Button {
         (root.hovered ? colBackgroundHover : 
             colBackground), root.enabled ? 0 : 1)
     property color rippleColor: root.toggled ? colRippleToggled : colRipple
+    property bool _rippleRequested: false
+    onRippleEnabledChanged: if (root.rippleEnabled) root._rippleRequested = true
 
     function startRipple(x, y) {
+        root._rippleRequested = true;
+        const item = rippleLoader.item;
+        if (!item) return;
         const stateY = buttonBackground.y;
-        rippleAnim.x = x;
-        rippleAnim.y = y - stateY;
 
         const dist = (ox,oy) => ox*ox + oy*oy
         const stateEndY = stateY + buttonBackground.height
-        rippleAnim.radius = Math.sqrt(Math.max(dist(0, stateY), dist(0, stateEndY), dist(width, stateY), dist(width, stateEndY)))
+        const radius = Math.sqrt(Math.max(dist(0, stateY), dist(0, stateEndY), dist(width, stateY), dist(width, stateEndY)))
 
-        rippleFadeAnim.complete();
-        rippleAnim.restart();
+        item.startRipple(x, y - stateY, radius);
     }
 
     component RippleAnim: NumberAnimation {
@@ -86,10 +88,10 @@ Button {
         if (root.downAction) root.downAction()
     }
     onReleased: {
-        if (root.rippleEnabled) rippleFadeAnim.restart()
+        if (root.rippleEnabled && rippleLoader.item) rippleLoader.item.fadeRipple()
         if (root.releaseAction) root.releaseAction()
     }
-    onCanceled: if (root.rippleEnabled) rippleFadeAnim.restart()
+    onCanceled: if (root.rippleEnabled && rippleLoader.item) rippleLoader.item.fadeRipple()
 
     MouseArea {
         anchors.fill: parent
@@ -102,42 +104,98 @@ Button {
         }
     }
 
-    RippleAnim {
-        id: rippleFadeAnim
-        duration: Impulse.ms(215)
-        target: ripple
-        property: "opacity"
-        to: 0
-    }
+    // The ripple layer, its animations and the rounded-clip effect are only
+    // constructed for buttons that actually enable or request a ripple. The
+    // default is disabled, so keeping them out of every RippleButton instance
+    // avoids a large number of dormant effect buffers and animation objects.
+    Component {
+        id: rippleComponent
 
-    SequentialAnimation {
-        id: rippleAnim
+        Item {
+            id: rippleHost
+            anchors.fill: parent
 
-        property real x
-        property real y
-        property real radius
+            layer.enabled: ripple.opacity > 0
+            layer.effect: OpacityMask {
+                maskSource: Rectangle {
+                    width: buttonBackground.width
+                    height: buttonBackground.height
+                    radius: root.buttonEffectiveRadius
+                }
+            }
 
-        PropertyAction {
-            target: ripple
-            property: "x"
-            value: rippleAnim.x
-        }
-        PropertyAction {
-            target: ripple
-            property: "y"
-            value: rippleAnim.y
-        }
-        PropertyAction {
-            target: ripple
-            property: "opacity"
-            value: 1
-        }
-        ParallelAnimation {
+            function startRipple(x, y, radius) {
+                rippleAnim.x = x;
+                rippleAnim.y = y;
+                rippleAnim.radius = radius;
+                rippleFadeAnim.complete();
+                rippleAnim.restart();
+            }
+            function fadeRipple() { rippleFadeAnim.restart() }
+
             RippleAnim {
+                id: rippleFadeAnim
+                duration: Impulse.ms(215)
                 target: ripple
-                properties: "implicitWidth,implicitHeight"
-                from: 0
-                to: rippleAnim.radius * 2
+                property: "opacity"
+                to: 0
+            }
+
+            SequentialAnimation {
+                id: rippleAnim
+
+                property real x
+                property real y
+                property real radius
+
+                PropertyAction {
+                    target: ripple
+                    property: "x"
+                    value: rippleAnim.x
+                }
+                PropertyAction {
+                    target: ripple
+                    property: "y"
+                    value: rippleAnim.y
+                }
+                PropertyAction {
+                    target: ripple
+                    property: "opacity"
+                    value: 1
+                }
+                ParallelAnimation {
+                    RippleAnim {
+                        target: ripple
+                        properties: "implicitWidth,implicitHeight"
+                        from: 0
+                        to: rippleAnim.radius * 2
+                    }
+                }
+            }
+
+            Item {
+                id: ripple
+                width: ripple.implicitWidth
+                height: ripple.implicitHeight
+                opacity: 0
+                visible: width > 0 && height > 0
+
+                property real implicitWidth: 0
+                property real implicitHeight: 0
+
+                RadialGradient {
+                    anchors.fill: parent
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: root.rippleColor }
+                        GradientStop { position: 0.3; color: root.rippleColor }
+                        GradientStop { position: 0.5; color: Qt.rgba(root.rippleColor.r, root.rippleColor.g, root.rippleColor.b, 0) }
+                    }
+                }
+
+                transform: Translate {
+                    x: -ripple.width / 2
+                    y: -ripple.height / 2
+                }
             }
         }
     }
@@ -156,54 +214,12 @@ Button {
             ColorAnimation { duration: Impulse.ms(root.down ? 55 : root.hovered ? 105 : 165); easing.type: Easing.OutCubic }
         }
 
-        // Only while there is a ripple to clip.
-        //
-        // This was unconditionally true, so every RippleButton in the shell —
-        // 122 call sites, many instantiated per item in a list and again per
-        // monitor — held its own framebuffer for as long as it existed, purely
-        // to round off a ripple that is on screen for a fraction of a second
-        // and absent the rest of the session. Measured at 6 MB of VRAM across
-        // the shell at rest (561768 KiB -> 555660 KiB), plus the per-button
-        // render-to-texture pass that came with it.
-        //
-        // Safe to switch off in between: the mask exists only to keep the
-        // expanding circle inside the button's corners, and at opacity 0 there
-        // is no circle to escape. The PropertyAction that starts a ripple sets
-        // opacity to 1 before the animation runs, and QML bindings evaluate
-        // synchronously, so the layer is back on in the same frame the ripple
-        // becomes visible.
-        layer.enabled: ripple.opacity > 0
-        layer.effect: OpacityMask {
-            maskSource: Rectangle {
-                width: buttonBackground.width
-                height: buttonBackground.height
-                radius: root.buttonEffectiveRadius
-            }
-        }
-
-        Item {
-            id: ripple
-            width: ripple.implicitWidth
-            height: ripple.implicitHeight
-            opacity: 0
-            visible: width > 0 && height > 0
-
-            property real implicitWidth: 0
-            property real implicitHeight: 0
-
-            RadialGradient {
-                anchors.fill: parent
-                gradient: Gradient {
-                    GradientStop { position: 0.0; color: root.rippleColor }
-                    GradientStop { position: 0.3; color: root.rippleColor }
-                    GradientStop { position: 0.5; color: Qt.rgba(root.rippleColor.r, root.rippleColor.g, root.rippleColor.b, 0) }
-                }
-            }
-
-            transform: Translate {
-                x: -ripple.width / 2
-                y: -ripple.height / 2
-            }
+        // Constructed only when a ripple is actually enabled or requested.
+        Loader {
+            id: rippleLoader
+            anchors.fill: parent
+            active: root.rippleEnabled || root._rippleRequested
+            sourceComponent: rippleComponent
         }
     }
 

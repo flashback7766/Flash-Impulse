@@ -44,17 +44,22 @@ Variants {
         property string wallpaperPath: wallpaperIsVideo ? Config.options.background.thumbnailPath : Config.options.background.wallpaperPath
         property bool wallpaperSafetyTriggered: {
             const enabled = Config.options.workSafety.enable.wallpaper;
-            const sensitiveWallpaper = (CF.StringUtils.stringListContainsSubstring(wallpaperPath.toLowerCase(), Config.options.workSafety.triggerCondition.fileKeywords));
+            // During sizing the previous image can still be on screen.
+            const keywords = Config.options.workSafety.triggerCondition.fileKeywords;
+            const sensitiveWallpaper = CF.StringUtils.stringListContainsSubstring(wallpaperPath.toLowerCase(), keywords)
+                || (activeWallpaperPath !== wallpaperPath && CF.StringUtils.stringListContainsSubstring(activeWallpaperPath.toLowerCase(), keywords));
             const sensitiveNetwork = (CF.StringUtils.stringListContainsSubstring(Network.networkName.toLowerCase(), Config.options.workSafety.triggerCondition.networkNameKeywords));
             return enabled && sensitiveWallpaper && sensitiveNetwork;
         }
         readonly property real parallaxRation: Config.options.background.parallax.workspaceZoom
-        readonly property real minSuitableScale: Math.max(modelData.width / wallpaperWidth, modelData.height / wallpaperHeight)
+        property string activeWallpaperPath: ""
+        property size wallpaperNativeSize: Qt.size(modelData.width, modelData.height)
+        readonly property int wallpaperWidth: wallpaperNativeSize.width
+        readonly property int wallpaperHeight: wallpaperNativeSize.height
+        readonly property real minSuitableScale: Math.max(modelData.width / wallpaperNativeSize.width, modelData.height / wallpaperNativeSize.height)
         property real effectiveWallpaperScale: minSuitableScale * parallaxRation
-        property int wallpaperWidth: modelData.width // Some reasonable init value, to be updated
-        property int wallpaperHeight: modelData.height // Some reasonable init value, to be updated
-        property real scaledWallpaperWidth: wallpaperWidth * effectiveWallpaperScale
-        property real scaledWallpaperHeight: wallpaperHeight * effectiveWallpaperScale
+        property real scaledWallpaperWidth: wallpaperNativeSize.width * effectiveWallpaperScale
+        property real scaledWallpaperHeight: wallpaperNativeSize.height * effectiveWallpaperScale
         property real parallaxTotalPixelsX: Math.max(0, scaledWallpaperWidth - screen.width)
         property real parallaxTotalPixelsY: Math.max(0, scaledWallpaperHeight - screen.height)
         readonly property bool verticalParallax: (Config.options.background.parallax.autoVertical && wallpaperHeight > wallpaperWidth) || Config.options.background.parallax.vertical
@@ -92,29 +97,68 @@ Variants {
             animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
         }
 
+        Component.onCompleted: {
+            if (bgRoot.wallpaperPath !== "" && getWallpaperSizeProc.path !== bgRoot.wallpaperPath)
+                bgRoot.updateZoomScale();
+        }
+
         onWallpaperPathChanged: {
             bgRoot.updateZoomScale();
             // Clock position gets updated after zoom scale is updated
         }
 
         // Wallpaper zoom scale
+        function applyFallbackWallpaperSize() {
+            wallpaperSizeFallbackTimer.stop();
+            if (bgRoot.wallpaperPath === "" || bgRoot.activeWallpaperPath === bgRoot.wallpaperPath) return;
+            bgRoot.wallpaperNativeSize = Qt.size(bgRoot.modelData.width, bgRoot.modelData.height);
+            bgRoot.activeWallpaperPath = bgRoot.wallpaperPath;
+        }
         function updateZoomScale() {
+            wallpaperSizeFallbackTimer.stop();
+            getWallpaperSizeProc.path = "";
+            getWallpaperSizeProc.running = false;
+            if (bgRoot.wallpaperPath === "") {
+                bgRoot.activeWallpaperPath = "";
+                return;
+            }
             getWallpaperSizeProc.path = bgRoot.wallpaperPath;
             getWallpaperSizeProc.running = true;
+            if (!getWallpaperSizeProc.running) {
+                bgRoot.applyFallbackWallpaperSize();
+            } else {
+                wallpaperSizeFallbackTimer.restart();
+            }
+        }
+        Timer {
+            id: wallpaperSizeFallbackTimer
+            interval: 250
+            repeat: false
+            onTriggered: bgRoot.applyFallbackWallpaperSize()
         }
         Process {
             id: getWallpaperSizeProc
-            property string path: bgRoot.wallpaperPath
+            property string path: ""
             command: ["magick", "identify", "-format", "%w %h", path]
             stdout: StdioCollector {
                 id: wallpaperSizeOutputCollector
                 onStreamFinished: {
-                    const output = wallpaperSizeOutputCollector.text;
-                    const [width, height] = output.split(" ").map(Number);
-                    if (!(width > 0 && height > 0)) return;
-                    bgRoot.wallpaperWidth = width;
-                    bgRoot.wallpaperHeight = height;
+                    const targetPath = getWallpaperSizeProc.path;
+                    if (targetPath === "" || targetPath !== bgRoot.wallpaperPath) return;
+                    wallpaperSizeFallbackTimer.stop();
+                    const output = wallpaperSizeOutputCollector.text.trim();
+                    const [width, height] = output.split(/\s+/).map(Number);
+                    if (width > 0 && height > 0) {
+                        bgRoot.wallpaperNativeSize = Qt.size(width, height);
+                        bgRoot.activeWallpaperPath = targetPath;
+                    } else {
+                        bgRoot.applyFallbackWallpaperSize();
+                    }
                 }
+            }
+            onRunningChanged: {
+                if (!running && getWallpaperSizeProc.path === bgRoot.wallpaperPath && bgRoot.activeWallpaperPath !== bgRoot.wallpaperPath)
+                    Qt.callLater(bgRoot.applyFallbackWallpaperSize);
             }
         }
 
@@ -174,7 +218,7 @@ Variants {
                     return - bgRoot.parallaxTotalPixelsY * usedFractionY;
                 }
 
-                source: bgRoot.wallpaperSafetyTriggered ? "" : bgRoot.wallpaperPath
+                source: bgRoot.wallpaperSafetyTriggered ? "" : bgRoot.activeWallpaperPath
                 fillMode: Image.PreserveAspectCrop
                 Behavior on x {
                     NumberAnimation {
@@ -193,8 +237,10 @@ Variants {
                 // Decoding above native resolution wastes a second, larger bitmap.
                 sourceSize: {
                     const dpr = (QsWindow.window as QsWindow)?.devicePixelRatio ?? 1;
-                    return Qt.size(Math.min(bgRoot.wallpaperWidth, Math.ceil(width * dpr)),
-                                   Math.min(bgRoot.wallpaperHeight, Math.ceil(height * dpr)));
+                    const nat = bgRoot.wallpaperNativeSize;
+                    const scale = Math.max(bgRoot.modelData.width / nat.width, bgRoot.modelData.height / nat.height) * bgRoot.parallaxRation;
+                    return Qt.size(Math.min(nat.width, Math.ceil(nat.width * scale * dpr)),
+                                   Math.min(nat.height, Math.ceil(nat.height * scale * dpr)));
                 }
             }
 
