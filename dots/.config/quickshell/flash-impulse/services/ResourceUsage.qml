@@ -5,6 +5,7 @@ import qs.modules.common
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "resources/NetworkTraffic.js" as Traffic
 
 /**
  * Polled resource usage: RAM, swap, CPU (aggregate + per-core sum), CPU
@@ -86,6 +87,7 @@ Singleton {
     readonly property int historyLength: Config?.options.resources.historyLength ?? 60
     property list<real> cpuUsageHistory: []
     property list<real> gpuUsageHistory: []
+    property list<real> vramUsageHistory: []
     property list<real> memoryUsageHistory: []
     property list<real> swapUsageHistory: []
 
@@ -101,6 +103,55 @@ Singleton {
         cpuUsageHistory = [...cpuUsageHistory, cpuUsage].slice(-limit)
         if (gpuDetected)
             gpuUsageHistory = [...gpuUsageHistory, gpuUsage / 100].slice(-limit)
+        if (gpuDetected && vramTotal > 0)
+            vramUsageHistory = [...vramUsageHistory, vramUsedPercentage].slice(-limit)
+    }
+
+    // Interface bytes per second, using the same sampling cadence as the bar.
+    property var networkSample: null
+    property string networkLabel: "NET"
+    FileView { id: wireless; path: "/proc/net/wireless"; printErrors: false }
+    function rate(bytes) {
+        if (!Number.isFinite(bytes)) return "—";
+        const units = [Translation.tr("B/s"), Translation.tr("KB/s"), Translation.tr("MB/s"), Translation.tr("GB/s")];
+        let unit = 0;
+        while (bytes >= 1000 && unit < units.length - 1) {
+            bytes /= 1000;
+            unit++;
+        }
+        return bytes.toFixed(unit && bytes < 100 ? 1 : 0) + " " + units[unit];
+    }
+    property list<real> downloadHistory: []
+    property list<real> uploadHistory: []
+    FileView { id: routes; path: "/proc/net/route"; printErrors: false }
+    FileView { id: routes6; path: "/proc/net/ipv6_route"; printErrors: false }
+    FileView { id: netDev; path: "/proc/net/dev"; printErrors: false }
+
+    function updateTraffic() {
+        routes.reload();
+        netDev.reload();
+        let device = Traffic.defaultDevice(routes.text(), false);
+        if (!device) {
+            routes6.reload();
+            device = Traffic.defaultDevice(routes6.text(), true);
+        }
+        if (!device) {
+            networkLabel = "NET";
+        } else if (device !== networkSample?.device) {
+            wireless.reload();
+            networkLabel = Traffic.linkLabel(device, wireless.text());
+        }
+        const counters = Traffic.parseCounters(netDev.text(), device);
+        const gap = Math.max(1500, (Config.options?.resources?.updateInterval ?? 1000) * 4);
+        networkSample = Traffic.sample(networkSample, device, counters, Date.now(), gap);
+        if (networkSample?.down === undefined) {
+            if (downloadHistory.length) downloadHistory = [];
+            if (uploadHistory.length) uploadHistory = [];
+            return;
+        }
+        const limit = Math.max(1, historyLength);
+        downloadHistory = [...downloadHistory, networkSample.down].slice(-limit);
+        uploadHistory = [...uploadHistory, networkSample.up].slice(-limit);
     }
 
     // --- Sensor paths, filled in once by the discovery script
@@ -353,6 +404,7 @@ Singleton {
             root.updatePerCoreUsage(textStat)
             root.readSensors()
             root.updateHistories()
+            root.updateTraffic()
 
             // Slow tier: values that never move at the bar's cadence — swap
             // type, zram ratio, the governor, the DRAM rate, the VRAM
@@ -465,7 +517,8 @@ Singleton {
         stdout: StdioCollector {
             id: outputCollector
             onStreamFinished: {
-                root.maxAvailableCpuString = (parseFloat(outputCollector.text) / 1000).toFixed(0) + " GHz"
+                const mhz = parseFloat(outputCollector.text);
+                if (mhz > 0) root.maxAvailableCpuString = (mhz / 1000).toFixed(1) + " GHz";
             }
         }
     }
@@ -477,11 +530,11 @@ Singleton {
      * on the development machine.
      */
     Timer {
-        running: root.sensorsReady && !root.gpuDetected
+        running: root.sensorsReady && (!root.gpuDetected || root.gpuType === "nvidia")
         interval: 5000
         repeat: true
         triggeredOnStart: true
-        onTriggered: nvidiaProc.running = true
+        onTriggered: if (!nvidiaProc.running) nvidiaProc.running = true
     }
 
     Process {

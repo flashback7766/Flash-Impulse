@@ -6,12 +6,6 @@ import qs.modules.common
 Singleton {
     id: root
 
-    function closeAllWindows() {
-        HyprlandData.windowList.map(w => w.pid).forEach(pid => {
-            Quickshell.execDetached(["kill", pid]);
-        });
-    }
-
     function manageUser() {
         Quickshell.execDetached(["bash", "-c", Config.options.apps.manageUser]);
     }
@@ -29,8 +23,7 @@ Singleton {
     }
 
     function logout() {
-        closeAllWindows();
-        Quickshell.execDetached(["pkill", "-i", "Hyprland"]);
+        Quickshell.execDetached(["hyprctl", "dispatch", "hl.dsp.exit()"]);
     }
 
     function launchTaskManager() {
@@ -42,17 +35,14 @@ Singleton {
     }
 
     function poweroff() {
-        closeAllWindows();
         Quickshell.execDetached(["bash", "-c", `systemctl poweroff || loginctl poweroff`]);
     }
 
     function reboot() {
-        closeAllWindows();
-        Quickshell.execDetached(["bash", "-c", `reboot || loginctl reboot`]);
+        Quickshell.execDetached(["bash", "-c", `systemctl reboot || loginctl reboot`]);
     }
 
     function rebootToFirmware() {
-        closeAllWindows();
         Quickshell.execDetached(["bash", "-c", `systemctl reboot --firmware-setup || loginctl reboot --firmware-setup`]);
     }
 }

@@ -10,11 +10,11 @@ MouseArea {
     required property bool graphs
     required property real available
     readonly property var prefs: Config.options.bar.resources
-    readonly property bool extraMemory: available >= 365 && prefs.showVram && ResourceUsage.gpuDetected && ResourceUsage.vramTotal > 0
-    readonly property bool extraSwap: available >= (extraMemory ? 458 : 365) && prefs.alwaysShowSwap && ResourceUsage.swapTotal > 0
-    readonly property bool showGraphs: graphs && available >= (430 + (extraMemory ? 95 : 0) + (extraSwap ? 140 : 0))
+    readonly property bool extraMemory: available >= (prefs.showNetworkSpeed ? 405 : 365) && prefs.showVram && ResourceUsage.gpuDetected && ResourceUsage.vramTotal > 0
+    readonly property bool showGraphs: graphs && available >= (430 + (extraMemory ? 148 : 0) + (prefs.showNetworkSpeed ? 143 : 0))
+    readonly property bool compact: dense || (prefs.showNetworkSpeed && available < (extraMemory ? 490 : 390))
     required property bool dense
-    implicitWidth: meters.implicitWidth
+    implicitWidth: outer.implicitWidth
     implicitHeight: 36
     hoverEnabled: !Config.options.bar.tooltips.clickToShow
 
@@ -29,11 +29,11 @@ MouseArea {
         required property color tint
         property real displayed: percent
         Behavior on displayed { enabled: Impulse.continuous && reading.visible; ImpulseMove { time: 220 } }
-        spacing: root.dense ? 3 : 5
+        spacing: root.compact ? 3 : 5
         ImpulseText {
             text: reading.label
             color: Impulse.muted
-            font.pixelSize: root.dense ? 11 : 12
+            font.pixelSize: root.compact ? 11 : 12
             font.letterSpacing: 0.32
             weight: 650
         }
@@ -83,55 +83,57 @@ MouseArea {
             text: Math.round(reading.displayed) + "%"
             color: reading.warning ? Appearance.colors.colError : Impulse.ink
             // Keep the tray still as utilization crosses a digit boundary.
-            Layout.minimumWidth: reading.label === "CPU" && Config.options.bar.resources.cpuPerCoreSum ? (root.dense ? 40 : 46) : (root.dense ? 32 : 37)
+            Layout.minimumWidth: reading.label === "CPU" && Config.options.bar.resources.cpuPerCoreSum ? (root.compact ? 40 : 46) : (root.compact ? 32 : 37)
             horizontalAlignment: Text.AlignLeft
             font.pixelSize: 13
             weight: 650
         }
     }
     RowLayout {
-        id: meters
+        id: outer
         anchors.centerIn: parent
-        spacing: root.dense ? 9 : 16
-        Reading {
-            label: "CPU"
-            visible: root.prefs.alwaysShowCpu || !MprisController.activePlayer?.trackTitle
-            load: 100 * ResourceUsage.cpuUsage
-            threshold: root.prefs.cpuWarningThreshold
-            percent: 100 * (Config.options.bar.resources.cpuPerCoreSum ? ResourceUsage.cpuUsageSum : ResourceUsage.cpuUsage)
-            samples: ResourceUsage.cpuUsageHistory
-            tint: Impulse.accent
+        spacing: root.compact ? 9 : 16
+        BarNetworkRate {
+            readonly property real room: root.available - meters.implicitWidth - outer.spacing
+            compact: root.compact
+            visible: root.prefs.showNetworkSpeed && room >= (compact ? 103 : 119)
+            both: room >= (compact ? 180 : 208)
         }
-        Reading {
-            visible: ResourceUsage.gpuDetected && Config.options.bar.resources.showGpu
-            label: "GPU"
-            threshold: root.prefs.gpuWarningThreshold
-            percent: ResourceUsage.gpuUsage
-            samples: ResourceUsage.gpuUsageHistory
-            tint: Impulse.blue
-        }
-        Reading {
-            label: "VRAM"
-            visible: root.extraMemory
-            threshold: root.prefs.vramWarningThreshold
-            percent: 100 * ResourceUsage.vramUsedPercentage
-            samples: []
-            tint: Impulse.blue
-        }
-        Reading {
-            label: "SWAP"
-            visible: root.extraSwap
-            threshold: root.prefs.swapWarningThreshold
-            percent: 100 * ResourceUsage.swapUsedPercentage
-            samples: ResourceUsage.swapUsageHistory
-            tint: Impulse.blue
-        }
-        Reading {
-            label: "RAM"
-            threshold: root.prefs.memoryWarningThreshold
-            percent: 100 * ResourceUsage.memoryUsedPercentage
-            samples: ResourceUsage.memoryUsageHistory
-            tint: Impulse.dark ? "#b1d8bc" : "#427654"
+        RowLayout {
+            id: meters
+            spacing: root.compact ? 9 : 16
+            Reading {
+                label: "CPU"
+                visible: root.prefs.alwaysShowCpu || !MprisController.activePlayer?.trackTitle
+                load: 100 * ResourceUsage.cpuUsage
+                threshold: root.prefs.cpuWarningThreshold
+                percent: 100 * (Config.options.bar.resources.cpuPerCoreSum ? ResourceUsage.cpuUsageSum : ResourceUsage.cpuUsage)
+                samples: ResourceUsage.cpuUsageHistory
+                tint: Impulse.accent
+            }
+            Reading {
+                label: "RAM"
+                threshold: root.prefs.memoryWarningThreshold
+                percent: 100 * ResourceUsage.memoryUsedPercentage
+                samples: ResourceUsage.memoryUsageHistory
+                tint: Impulse.dark ? "#b1d8bc" : "#427654"
+            }
+            Reading {
+                visible: ResourceUsage.gpuDetected && Config.options.bar.resources.showGpu
+                label: "GPU"
+                threshold: root.prefs.gpuWarningThreshold
+                percent: ResourceUsage.gpuUsage
+                samples: ResourceUsage.gpuUsageHistory
+                tint: Impulse.blue
+            }
+            Reading {
+                label: "VRAM"
+                visible: root.extraMemory
+                threshold: root.prefs.vramWarningThreshold
+                percent: 100 * ResourceUsage.vramUsedPercentage
+                samples: ResourceUsage.vramUsageHistory
+                tint: Impulse.blue
+            }
         }
     }
     ResourcesPopup { hoverTarget: root }

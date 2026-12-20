@@ -1,51 +1,49 @@
 import QtQuick
 import qs.modules.common
-import qs.modules.common.functions
 
-/*
- * Simple one value line graph
- */
 Canvas {
     id: root
-
     enum Alignment { Left, Right }
 
     required property list<real> values
     property int points: values.length
-    property color color: Appearance.colors.colPrimary
-    property real fillOpacity: 0.5
+    property color color: Impulse.accent
+    property real fillOpacity: 0.26
     property var alignment: Graph.Alignment.Left
 
-    onValuesChanged: root.requestPaint()
+    onValuesChanged: requestPaint()
+    onPointsChanged: requestPaint()
+    onColorChanged: requestPaint()
+    onAlignmentChanged: requestPaint()
+    onFillOpacityChanged: requestPaint()
     onPaint: {
-        var ctx = getContext("2d")
-        ctx.clearRect(0, 0, width, height)
-        if (!root.values || root.values.length < 2)
-            return
-
-        var n = root.points
-        var dx = width / (n - 1)
-        ctx.strokeStyle = root.color
-        ctx.fillStyle = ColorUtils.transparentize(root.color, 1 - root.fillOpacity)
-        ctx.lineWidth = 2
-        ctx.beginPath()
-        for (var i = 0; i < n; ++i) {
-            var valueIndex = (root.alignment === Graph.Alignment.Right) ? root.values.length - n + i : i
-            if (valueIndex < 0 || valueIndex >= root.values.length) {
-                continue; // No data for this point
-            }
-            var x = i * dx
-            var norm = root.values[valueIndex] // already in 0-1 range
-            var y = height - norm * height
-            if (valueIndex === 0) {
-                ctx.moveTo(x, height)
-                ctx.lineTo(x, y)
-            } else {
-                ctx.lineTo(x, y)
-            }
+        const ctx = getContext("2d");
+        ctx.clearRect(0, 0, width, height);
+        const n = Math.min(points, values.length);
+        if (!n || width < 2 || height < 2) return;
+        const dx = (width - 2) / Math.max(1, points - 1);
+        const right = alignment === Graph.Alignment.Right;
+        const start = right ? values.length - n : 0;
+        const firstX = 1 + (right ? points - n : 0) * dx;
+        const lastX = firstX + (n - 1) * dx;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        for (let i = 0; i < n; i++) {
+            const value = Math.min(1, Math.max(0, values[start + i]));
+            const y = height - 1 - value * (height - 2);
+            if (!i) ctx.moveTo(firstX, y);
+            else ctx.lineTo(firstX + i * dx, y);
+            if (n === 1) ctx.lineTo(firstX + (right ? -3 : 3), y);
         }
-        ctx.stroke()
-        ctx.lineTo(width, height)
-        ctx.fill()
+        // Close only the fill. A vertical stroke at the oldest point
+        // would imply a jump from zero before the first measurement.
+        ctx.stroke();
+        ctx.lineTo(lastX, height);
+        ctx.lineTo(firstX, height);
+        ctx.closePath();
+        ctx.fillStyle = Qt.alpha(color, fillOpacity);
+        ctx.fill();
     }
 }

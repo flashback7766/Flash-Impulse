@@ -27,50 +27,38 @@ OverlayBackground {
     }
 
     function applyLimit() {
-        var fpsValue = parseInt(fpsField.text);
-        if (isNaN(fpsValue) || fpsValue < 0) {
-            root.currentState = FpsLimiterContent.State.Error;
+        if (fpsSetter.running) return;
+        const value = fpsField.text.trim();
+        if (!/^[0-9]{1,5}$/.test(value)) {
+            currentState = FpsLimiterContent.State.Error;
             iconResetTimer.restart();
-            fpsField.text = "";
             return;
         }
-
-        var cfgPaths = [
-            "~/.config/MangoHud/MangoHud.conf",
-        ]; // MangoHud config files
-
-        var updateCommands = cfgPaths.map(path => {
-            return "if grep -q '^fps_limit=' " + path + "; " +
-            "then sed -i 's/^fps_limit=.*/fps_limit=" + fpsValue + "/' " + path + "; " +
-            "else echo 'fps_limit=" + fpsValue + "' >> " + path + "; fi";
-        }).join("; ");
-
-        var cmd = updateCommands + "; pkill -SIGUSR2 mangohud";
-
-        fpsSetter.command = ["bash", "-c", cmd];
-        fpsSetter.startDetached();
-
-        root.currentState = FpsLimiterContent.State.Success;
-        iconResetTimer.restart();
-
-        // Clear the field after applying
-        fpsField.text = "";
+        fpsSetter.exec(["bash", Quickshell.shellPath("scripts/desktop/set-fps-limit.sh"), value]);
     }
 
     Process {
         id: fpsSetter
+        onExited: code => {
+            root.currentState = code === 0 ? FpsLimiterContent.State.Success : FpsLimiterContent.State.Error;
+            iconResetTimer.restart();
+        }
     }
 
     RowLayout {
         id: content
-        anchors.centerIn: parent
+        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 14 }
         spacing: 4
 
         ToolbarTextField {
             id: fpsField
             Layout.fillWidth: true
             Layout.preferredWidth: 200
-            placeholderText: root.currentState === FpsLimiterContent.State.Error ? Translation.tr("Enter a valid number") : Translation.tr("Set FPS limit")
+            placeholderText: Translation.tr("Set FPS limit")
+            readOnly: fpsSetter.running
+            Layout.preferredHeight: 44
+            onTextEdited: root.currentState = FpsLimiterContent.State.Normal
+            colBackground: Impulse.base
             inputMethodHints: Qt.ImhDigitsOnly
             focus: true
 
@@ -79,18 +67,29 @@ OverlayBackground {
             }
         }
 
-        IconToolbarButton {
+        ImpulseButton {
             id: applyButton
-            text: switch (root.currentState) {
-                case FpsLimiterContent.State.Error: return "close";
-                case FpsLimiterContent.State.Success: return "check";
-                case FpsLimiterContent.State.Normal:
-                default: return "save";
-            }
-            enabled: root.currentState === FpsLimiterContent.State.Normal && fpsField.text.length > 0
-            onClicked: {
-                root.applyLimit();
+            implicitWidth: 44
+            implicitHeight: 44
+            enabled: !fpsSetter.running && fpsField.text.length > 0
+            Accessible.name: Translation.tr("Save")
+            toggled: enabled
+            onClicked: root.applyLimit()
+            contentItem: MaterialSymbol {
+                anchors.centerIn: parent
+                text: root.currentState === FpsLimiterContent.State.Error ? "error"
+                    : root.currentState === FpsLimiterContent.State.Success ? "check" : "save"
+                iconSize: 21
+                color: root.currentState === FpsLimiterContent.State.Error ? Appearance.colors.colError : Impulse.accent
             }
         }
+    }
+    ImpulseText {
+        anchors { horizontalCenter: parent.horizontalCenter; top: content.bottom; topMargin: 4 }
+        font.pixelSize: 12
+        color: Impulse.muted
+        text: root.currentState === FpsLimiterContent.State.Error
+            ? (/^[0-9]{1,5}$/.test(fpsField.text.trim()) ? Translation.tr("Save failed") : Translation.tr("Enter a valid number"))
+            : root.currentState === FpsLimiterContent.State.Success ? Translation.tr("Saved") : Translation.tr("0 removes the limit")
     }
 }

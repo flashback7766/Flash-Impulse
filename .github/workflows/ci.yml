@@ -20,6 +20,7 @@ jobs:
       - run: python3 -m unittest discover -s tests -v
       - run: lua5.4 tests/touchpad.lua
       - run: TZ=America/New_York node tests/calendar.cjs
+      - run: node tests/resources.cjs
 
   shellcheck:
     name: shellcheck installer
@@ -32,7 +33,7 @@ jobs:
       # upstream and lints dirty, so including it would make CI red for
       # reasons no change here can fix.
       - name: Lint installer
-        run: shellcheck tests/notifications.sh install.sh sdata/lib/tui.sh dots/.config/hypr/hyprland/scripts/toggle_dropdown_terminal.sh
+        run: shellcheck tests/notifications.sh tests/surfaces.sh dots/.config/quickshell/flash-impulse/scripts/desktop/set-fps-limit.sh install.sh sdata/lib/tui.sh dots/.config/hypr/hyprland/scripts/toggle_dropdown_terminal.sh
 
   qml-parse:
     name: QML parse gate

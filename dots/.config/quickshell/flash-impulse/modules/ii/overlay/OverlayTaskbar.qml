@@ -12,19 +12,19 @@ import qs.modules.common.widgets.widgetCanvas
 Rectangle {
     id: root
 
-    property real padding: 8
-
-    opacity: GlobalStates.overlayOpen ? 1 : 0
-    implicitWidth: contentRow.implicitWidth + (padding * 2)
-    implicitHeight: contentRow.implicitHeight + (padding * 2)
-    color: Appearance.colors.colLayer2Base
-    radius: Appearance.rounding.large
-    border.color: Appearance.colors.colOutlineVariant
-    border.width: 1
-
-    Behavior on opacity {
-        animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-    }
+    readonly property int padding: 6
+    readonly property bool compact: parent.width < 530
+    readonly property int buttonSize: Math.min(44, Math.floor((parent.width - 44) / OverlayContext.availableWidgets.length))
+    opacity: OverlayContext.reveal
+    enabled: GlobalStates.overlayOpen
+    visible: opacity > 0
+    transform: Translate { y: -10 * (1 - root.opacity) }
+    scale: Config.options.overlay.openingZoomAnimation ? 0.965 + opacity * 0.035 : 1
+    implicitWidth: contentRow.implicitWidth + padding * 2
+    implicitHeight: contentRow.implicitHeight + padding * 2
+    color: Impulse.base
+    radius: Impulse.panelRadius
+    border.color: Impulse.line
 
     RowLayout {
         id: contentRow
@@ -35,7 +35,7 @@ Rectangle {
         spacing: 6
 
         Row {
-            spacing: 4
+            spacing: 2
             Repeater {
                 model: ScriptModel {
                     values: OverlayContext.availableWidgets
@@ -43,24 +43,25 @@ Rectangle {
                 delegate: WidgetButton {
                     required property var modelData
                     identifier: modelData.identifier
+                    label: modelData.title
                     materialSymbol: modelData.materialSymbol
                 }
             }
         }
 
-        Separator {}
-        TimeWidget {}
+        Separator { visible: !root.compact }
+        TimeWidget { visible: !root.compact }
         Separator {
-            visible: Battery.available
+            visible: !root.compact && Battery.available
         }
         BatteryWidget {
-            visible: Battery.available
+            visible: !root.compact && Battery.available
         }
     }
 
     component Separator: Rectangle {
         implicitWidth: 1
-        color: Appearance.colors.colOutlineVariant
+        color: Impulse.line
         Layout.fillHeight: true
         Layout.topMargin: 10
         Layout.bottomMargin: 10
@@ -72,11 +73,11 @@ Rectangle {
         Layout.rightMargin: 6
 
         text: DateTime.time
-        color: Appearance.colors.colOnSurface
+        color: Impulse.ink
         font {
             family: Appearance.font.family.numbers
             variableAxes: Appearance.font.variableAxes.numbers
-            pixelSize: 22
+            pixelSize: 17
         }
     }
     
@@ -86,7 +87,7 @@ Rectangle {
         Layout.leftMargin: 6
         Layout.rightMargin: 6
         spacing: 2
-        property color colText: Battery.isLowAndNotCharging ? Appearance.colors.colError : Appearance.colors.colOnSurface
+        property color colText: Battery.isLowAndNotCharging ? Appearance.colors.colError : Impulse.ink
 
         MaterialSymbol {
             id: boltIcon
@@ -94,7 +95,7 @@ Rectangle {
             fill: 1
             text: Battery.isCharging ? "bolt" : "battery_android_full"
             color: batteryWidget.colText
-            iconSize: 24
+            iconSize: 21
             animateChange: true
         }
         
@@ -106,13 +107,15 @@ Rectangle {
             font {
                 family: Appearance.font.family.numbers
                 variableAxes: Appearance.font.variableAxes.numbers
-                pixelSize: 18
+                pixelSize: 15
             }
         }
     }
 
-    component WidgetButton: RippleButton {
+    component WidgetButton: ImpulseButton {
         id: widgetButton
+        required property string label
+        Accessible.name: label
         required property string identifier
         required property string materialSymbol
 
@@ -128,24 +131,30 @@ Rectangle {
                 Persistent.states.overlay.open.push(identifier);
             }
         }
-        implicitWidth: implicitHeight
-
-        colBackgroundToggled: Appearance.colors.colSecondaryContainer
-        colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
-        colRippleToggled: Appearance.colors.colSecondaryContainerActive
-
-        buttonRadius: root.radius - (root.height - height) / 2
-
+        implicitWidth: root.buttonSize
+        implicitHeight: 44
+        padding: 0
+        StyledToolTip {
+            text: widgetButton.label + (widgetButton.toggled ? "\n" + Translation.tr("Hold to center") : "")
+        }
         contentItem: Item {
-            anchors.centerIn: parent
-            implicitWidth: 32
-            implicitHeight: 32
             MaterialSymbol {
-                id: iconWidget
                 anchors.centerIn: parent
-                iconSize: 24
+                iconSize: 22
                 text: widgetButton.materialSymbol
-                color: widgetButton.toggled ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnSurfaceVariant
+                color: widgetButton.toggled || widgetButton.visualFocus ? Impulse.accent : Impulse.muted
+                transform: Translate {
+                    y: widgetButton.down ? 1 : widgetButton.hovered ? -1 : 0
+                    Behavior on y { ImpulseMove { time: 135 } }
+                }
+            }
+            Rectangle {
+                anchors { bottom: parent.bottom; bottomMargin: 3; horizontalCenter: parent.horizontalCenter }
+                width: widgetButton.toggled ? 12 : 0
+                height: 2
+                radius: 1
+                color: Impulse.accent
+                Behavior on width { ImpulseMove { time: 165 } }
             }
         }
     }

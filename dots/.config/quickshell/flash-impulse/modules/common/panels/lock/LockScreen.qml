@@ -20,10 +20,6 @@ Scope {
         Loader {
             active: GlobalStates.screenLocked
             anchors.fill: parent
-            opacity: active ? 1 : 0
-            Behavior on opacity {
-                animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
-            }
             sourceComponent: root.lockSurface
         }
     }
@@ -59,7 +55,15 @@ Scope {
         }
 
         onUnlocked: (targetAction) => {
-            // Perform the target action if it's not just unlocking
+            // Power requests can be refused by logind. Leave the lock ready
+            // for another attempt, without retaining a password or action.
+            if (targetAction !== LockContext.ActionEnum.Unlock) {
+                lockContext.clearText();
+                lockContext.resetTargetAction();
+                lockContext.unlockInProgress = false;
+                lockContext.alsoInhibitIdle = false;
+                lockContext.resetClearTimer();
+            }
             if (targetAction == LockContext.ActionEnum.Poweroff) {
                 Session.poweroff();
                 return;

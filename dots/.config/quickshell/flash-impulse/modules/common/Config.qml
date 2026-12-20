@@ -323,7 +323,7 @@ Singleton {
                 // itself it would either take the whole screen or nothing.
                 property int mediaTitleWidth: 190
                 property JsonObject resources: JsonObject {
-                    property bool alwaysShowSwap: true
+                    property bool showNetworkSpeed: true
                     property bool alwaysShowCpu: true
                     property bool showGpu: true // Only appears when a GPU sensor is actually found
                     property bool showVram: true // Same, and only when the driver reports a VRAM size

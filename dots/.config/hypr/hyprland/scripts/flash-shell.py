@@ -78,7 +78,12 @@ def supervise():
         polkit("stop")
         start = time.monotonic()
         try:
-            proc = sp.Popen(["qs", "-n", *config])
+            # The bundled qs uses jemalloc. With a render thread per surface,
+            # idle arenas otherwise hold old image and scene buffers indefinitely.
+            # Background decay keeps reclamation off Qt's render path.
+            shell_env = os.environ.copy()
+            shell_env.setdefault("MALLOC_CONF", "background_thread:true,dirty_decay_ms:1200,muzzy_decay_ms:0,narenas:4")
+            proc = sp.Popen(["qs", "-n", *config], env=shell_env)
         except OSError:
             polkit("start")
             raise

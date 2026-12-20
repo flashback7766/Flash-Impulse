@@ -260,12 +260,10 @@ ContentPage {
         ConfigRow {
             uniform: true
             ConfigSwitch {
-                buttonIcon: "memory_alt"
-                text: Translation.tr("Always show swap")
-                checked: Config.options.bar.resources.alwaysShowSwap
-                onCheckedChanged: {
-                    Config.options.bar.resources.alwaysShowSwap = checked;
-                }
+                buttonIcon: "lan"
+                text: Translation.tr("Network speed")
+                checked: Config.options.bar.resources.showNetworkSpeed
+                onCheckedChanged: Config.options.bar.resources.showNetworkSpeed = checked
             }
             ConfigSwitch {
                 buttonIcon: "developer_board"

@@ -7,10 +7,11 @@ ImpulseButton {
     id: button
 
     property string buttonIcon
-    property bool keyboardDown: false
+    property bool pointerInGroup: false
+    property bool keyboardActivation: false
     property real size: 144
     property real appear: 1
-    readonly property bool emphasized: focus || hovered || keyboardDown
+    readonly property bool emphasized: (focus && !pointerInGroup) || hovered || down
     opacity: appear * (enabled ? 1 : 0.4)
     transform: Translate { y: (1 - button.appear) * 14 }
     Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
@@ -30,28 +31,28 @@ ImpulseButton {
         Behavior on border.color { ColorAnimation { duration: Impulse.ms(175) } }
     }
 
-    Keys.onPressed: (event) => {
-        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-            if (event.isAutoRepeat) { event.accepted = true; return }
-            keyboardDown = true
-            button.clicked()
-            event.accepted = true;
+    Keys.onPressed: event => {
+        if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key)) {
+            event.accepted = true
+            if (!event.isAutoRepeat) {
+                button.keyboardActivation = true
+                button.clicked()
+                button.keyboardActivation = false
+            }
         }
     }
-    Keys.onReleased: (event) => {
-        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-            keyboardDown = false
-            event.accepted = true;
-        }
+    Keys.onReleased: event => {
+        if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key))
+            event.accepted = true
     }
 
     contentItem: ColumnLayout {
-        spacing: 6
+        spacing: button.height < 84 ? 2 : 6
         Item { Layout.fillHeight: true }
         MaterialSymbol {
             Layout.alignment: Qt.AlignHCenter
             text: button.buttonIcon
-            iconSize: 29
+            iconSize: button.height < 84 ? 22 : 29
             color: button.emphasized ? Impulse.accent : Impulse.ink
             transform: Translate {
                 y: button.emphasized ? -2 : 0
@@ -61,6 +62,7 @@ ImpulseButton {
         ImpulseText {
             Layout.fillWidth: true
             Layout.preferredHeight: 34
+            verticalAlignment: Text.AlignVCenter
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
             maximumLineCount: 2
@@ -69,5 +71,4 @@ ImpulseButton {
         }
         Item { Layout.fillHeight: true }
     }
-    StyledToolTip { text: buttonText }
 }

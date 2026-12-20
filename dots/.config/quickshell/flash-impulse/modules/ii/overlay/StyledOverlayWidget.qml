@@ -2,7 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Qt5Compat.GraphicalEffects
+import qs.services
 import qs
 import qs.modules.common
 import qs.modules.common.functions
@@ -30,137 +30,110 @@ AbstractOverlayWidget {
     required property var modelData
     readonly property string identifier: modelData.identifier
     readonly property string materialSymbol: modelData.materialSymbol ?? "widgets"
-    property string title: identifier.replace(/([A-Z])/g, " $1").replace(/^./, function(str){ return str.toUpperCase(); })
+    property string title: modelData.title
     property var persistentStateEntry: Persistent.states.overlay[identifier]
-    property real radius: Appearance.rounding.windowRounding
+    property real radius: Impulse.panelRadius
     property real minimumWidth: contentItem.implicitWidth
     property real minimumHeight: contentItem.implicitHeight
     property real resizeMargin: 8
     property real padding: 6
     property real contentRadius: radius - padding
 
-    // Resizing
-    function getXResizeDirection(x) {
-        return (x < root.resizeMargin) ? -1 : (x > root.width - root.resizeMargin) ? 1 : 0
-    }
-    function getYResizeDirection(y) {
-        return (y < root.resizeMargin) ? -1 : (y > root.height - root.resizeMargin) ? 1 : 0
-    }
-    hoverEnabled: true
-    property bool resizable: true
-    property bool resizing: false
-    property int resizeXDirection: getXResizeDirection(mouseX)
-    property int resizeYDirection: getYResizeDirection(mouseY)
-    draggable: GlobalStates.overlayOpen
-    drag.target: undefined
-    animateXPos: !dragHandler.active
-    animateYPos: !dragHandler.active
-    z: dragHandler.active ? 2 : 1
-    cursorShape: {
-        if (dragHandler.active) return root.resizing ? cursorShape : Qt.ArrowCursor;
-        if (resizeMargin < mouseX && mouseX < width - resizeMargin &&
-            resizeMargin < mouseY && mouseY < height - resizeMargin) {
-            return Qt.ArrowCursor;
-        } else {
-            if (!root.resizable) return Qt.ArrowCursor;
-            const dragIsLeft = mouseX < width / 2
-            const dragIsTop = mouseY < height / 2
-            if ((dragIsLeft && dragIsTop) || (!dragIsLeft && !dragIsTop)) {
-                return Qt.SizeFDiagCursor
-            } else {
-                return Qt.SizeBDiagCursor
-            }
-        }
-    }
+    readonly property bool open: Persistent.states.overlay.open.includes(identifier)
+    readonly property bool actuallyPinned: pinned && open
+    readonly property bool actuallyClickable: !clickthrough && actuallyPinned
+    readonly property Region inputRegion: Region { item: root.contentItem }
+    onActuallyClickableChanged: if (inputRegion) OverlayContext.registerRegion(inputRegion, actuallyClickable)
+    Component.onCompleted: OverlayContext.registerRegion(inputRegion, actuallyClickable)
+    Component.onDestruction: OverlayContext.registerRegion(inputRegion, false)
 
-    // Positioning & sizing
-    x: Math.round(persistentStateEntry.x) // Round or it'll be blurry
-    y: Math.round(persistentStateEntry.y) // Round or it'll be blurry
     pinned: persistentStateEntry.pinned
     clickthrough: persistentStateEntry.clickthrough
-    drag {
-        minimumX: 0
-        minimumY: 0
-        maximumX: root.parent?.width - root.width
-        maximumY: root.parent?.height - root.height
-    }
-    opacity: (GlobalStates.overlayOpen || !clickthrough) ? 1.0 : Config.options.overlay.clickthroughOpacity
+    visible: actuallyPinned || OverlayContext.reveal > 0
+    opacity: !actuallyPinned ? OverlayContext.reveal : !clickthrough ? 1
+        : Config.options.overlay.clickthroughOpacity + (1 - Config.options.overlay.clickthroughOpacity) * OverlayContext.reveal
 
-    // Guarded states & registration funcs
-    property bool open: Persistent.states.overlay.open
-    property bool actuallyPinned: pinned && open
-    property bool actuallyClickable: !clickthrough && actuallyPinned && open
-    onActuallyPinnedChanged: reportPinnedState();
-    onActuallyClickableChanged: reportClickableState();
-    function reportPinnedState() {
-        OverlayContext.pin(identifier, actuallyPinned);
+    // Only the frame owns move/resize gestures. Sliders and text selection
+    // inside the widget keep their entire pointer sequence.
+    property bool resizable: true
+    property int edgeX: 0
+    property int edgeY: 0
+    property point origin
+    property rect initial
+    property rect preview
+    property bool moving: false
+    readonly property bool resizing: moving && (edgeX !== 0 || edgeY !== 0)
+    draggable: GlobalStates.overlayOpen
+    drag.target: undefined
+    hoverEnabled: draggable
+    preventStealing: true
+    animateXPos: !moving
+    animateYPos: !moving
+    z: moving ? 3 : 1
+    function edge(value, extent) {
+        return !resizable ? 0 : value < resizeMargin ? -1 : value > extent - resizeMargin ? 1 : 0;
     }
-    function reportClickableState() {
-        OverlayContext.registerClickableWidget(contentItem, actuallyClickable);
+    cursorShape: {
+        if (!draggable) return Qt.ArrowCursor;
+        const dx = moving ? edgeX : edge(mouseX, width);
+        const dy = moving ? edgeY : edge(mouseY, height);
+        if (dx && dy) return dx === dy ? Qt.SizeFDiagCursor : Qt.SizeBDiagCursor;
+        if (dx) return Qt.SizeHorCursor;
+        if (dy) return Qt.SizeVerCursor;
+        if (moving) return Qt.ClosedHandCursor;
+        return mouseY <= titleBar.height + resizeMargin ? Qt.OpenHandCursor : Qt.ArrowCursor;
     }
 
-    // Self-registeration with OverlayContext
-    Component.onCompleted: {
-        reportPinnedState();
-        reportClickableState();
+    function bounded(value, limit) {
+        return Math.round(Math.max(0, Math.min(value, limit)));
     }
+    x: bounded(moving ? preview.x : persistentStateEntry.x, (parent?.width ?? width) - width)
+    y: bounded(moving ? preview.y : persistentStateEntry.y, (parent?.height ?? height) - height)
+    implicitWidth: Math.min(contentColumn.implicitWidth + resizeMargin * 2, parent?.width ?? Infinity)
+    implicitHeight: Math.min(contentColumn.implicitHeight + resizeMargin * 2, parent?.height ?? Infinity)
 
     Connections {
         target: OverlayContext
         function onRequestCenter(identifier) {
-            if (identifier === root.identifier) {
-                root.center()
-            }
+            if (identifier === root.identifier) root.center();
         }
     }
 
-    // Hooks
-    onPressed: (event) => {
-        // We're only interested in handling resize here
-        // Early returns
-        if (!root.resizable) return;
-        if (root.resizeMargin < event.x && event.x < root.width - root.resizeMargin &&
-            root.resizeMargin < event.y && event.y < root.height - root.resizeMargin) {
+    onPressed: event => {
+        if (!draggable) return;
+        edgeX = edge(event.x, width);
+        edgeY = edge(event.y, height);
+        if (!edgeX && !edgeY && event.y > titleBar.height + resizeMargin) return;
+        origin = mapToItem(parent, event.x, event.y);
+        initial = Qt.rect(x, y, contentContainer.width, contentContainer.height);
+        preview = initial;
+        moving = true;
+    }
+    onPositionChanged: event => {
+        if (!moving) return;
+        const pt = mapToItem(parent, event.x, event.y);
+        const dx = pt.x - origin.x;
+        const dy = pt.y - origin.y;
+        if (!resizing) {
+            preview = Qt.rect(initial.x + dx, initial.y + dy, initial.width, initial.height);
             return;
         }
-        // Resizing setup
-        root.resizing = true;
-        root.resizeXDirection = getXResizeDirection(event.x);
-        root.resizeYDirection = getYResizeDirection(event.y);
-        if (root.resizeYDirection !== 0 && root.resizeXDirection === 0) {
-            root.resizeXDirection = event.x < root.width / 2 ? -1 : 1;
-        } else if (root.resizeXDirection !== 0 && root.resizeYDirection === 0) {
-            root.resizeYDirection = event.y < root.height / 2 ? -1 : 1;
-        }
+        const frameWidth = width - contentContainer.width;
+        const frameHeight = height - contentContainer.height;
+        const maxWidth = edgeX < 0 ? initial.x + initial.width : parent.width - initial.x - frameWidth;
+        const maxHeight = edgeY < 0 ? initial.y + initial.height : parent.height - initial.y - frameHeight;
+        const w = edgeX ? Math.min(maxWidth, Math.max(minimumWidth, initial.width + edgeX * dx)) : initial.width;
+        const h = edgeY ? Math.min(maxHeight, Math.max(minimumHeight, initial.height + edgeY * dy)) : initial.height;
+        preview = Qt.rect(initial.x + (edgeX < 0 ? initial.width - w : 0),
+            initial.y + (edgeY < 0 ? initial.height - h : 0), w, h);
     }
-    onPositionChanged: (event) => {
-        if (!resizing) return;
-        contentContainer.implicitWidth = Math.max(root.persistentStateEntry.width + dragHandler.xAxis.activeValue * root.resizeXDirection, root.minimumWidth);
-        contentContainer.implicitHeight = Math.max(root.persistentStateEntry.height + dragHandler.yAxis.activeValue * root.resizeYDirection, root.minimumHeight);
-        const negativeXDrag = root.resizeXDirection === -1;
-        const negativeYDrag = root.resizeYDirection === -1;
-        const wantedX = root.persistentStateEntry.x + (negativeXDrag ? dragHandler.xAxis.activeValue : 0)
-        const wantedY = root.persistentStateEntry.y + (negativeYDrag ? dragHandler.yAxis.activeValue : 0)
-        const negativeXDragLimit = root.persistentStateEntry.x + root.persistentStateEntry.width - contentContainer.implicitWidth;
-        const negativeYDragLimit = root.persistentStateEntry.y + root.persistentStateEntry.height - contentContainer.implicitHeight;
-        root.x = negativeXDrag ? Math.min(wantedX, negativeXDragLimit) : wantedX;
-        root.y = negativeYDrag ? Math.min(wantedY, negativeYDragLimit) : wantedY;
+    onReleased: {
+        if (!moving) return;
+        savePosition();
+        moving = false;
     }
-    DragHandler {
-        id: dragHandler
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
-        target: (root.draggable && !root.resizing) ? root : null
-        onActiveChanged: { // Handle drag release
-            if (!active) {
-                root.resizing = false;
-                root.savePosition();
-            }
-        }
-        xAxis.minimum: 0
-        xAxis.maximum: root.parent?.width - root.width
-        yAxis.minimum: 0
-        yAxis.maximum: root.parent?.height - root.height
-    }
+    onCanceled: moving = false
+    onDraggableChanged: if (!draggable) moving = false
 
     function close() {
         Persistent.states.overlay.open = Persistent.states.overlay.open.filter(type => type !== root.identifier);
@@ -174,7 +147,7 @@ AbstractOverlayWidget {
         persistentStateEntry.clickthrough = !persistentStateEntry.clickthrough;
     }
 
-    function savePosition(xPos = root.x, yPos = root.y, width = contentContainer.implicitWidth, height = contentContainer.implicitHeight) {
+    function savePosition(xPos = root.x, yPos = root.y, width = contentContainer.width, height = contentContainer.height) {
         persistentStateEntry.x = Math.round(xPos);
         persistentStateEntry.y = Math.round(yPos);
         persistentStateEntry.width = Math.round(width);
@@ -184,14 +157,8 @@ AbstractOverlayWidget {
     function center() {
         const targetX = (root.parent.width - contentColumn.width) / 2 - root.resizeMargin
         const targetY = (root.parent.height - contentContainer.height) / 2 - titleBar.implicitHeight + border.border.width - root.resizeMargin
-        root.x = targetX
-        root.y = targetY
-        root.savePosition(targetX, targetY)
+        root.savePosition(targetX, targetY);
     }
-
-    visible: GlobalStates.overlayOpen || actuallyPinned
-    implicitWidth: contentColumn.implicitWidth + resizeMargin * 2
-    implicitHeight: contentColumn.implicitHeight + resizeMargin * 2
 
     Rectangle {
         id: border
@@ -199,19 +166,9 @@ AbstractOverlayWidget {
             fill: parent
             margins: root.resizeMargin
         }
-        color: ColorUtils.transparentize(Appearance.colors.colLayer1Base, (root.fancyBorders && GlobalStates.overlayOpen) ? 0 : 1)
+        color: Qt.alpha(Impulse.base, root.fancyBorders ? OverlayContext.reveal : 0)
         radius: root.radius
-        border.color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, GlobalStates.overlayOpen ? 0 : 1)
-        border.width: 1
-
-        layer.enabled: GlobalStates.overlayOpen
-        layer.effect: OpacityMask {
-            maskSource: Rectangle {
-                width: border.width
-                height: border.height
-                radius: root.radius
-            }
-        }
+        border.color: Qt.alpha(Impulse.line, Impulse.line.a * OverlayContext.reveal)
 
         ColumnLayout {
             id: contentColumn
@@ -222,14 +179,14 @@ AbstractOverlayWidget {
             // Title bar
             Rectangle {
                 id: titleBar
-                opacity: GlobalStates.overlayOpen ? 1 : 0
+                opacity: OverlayContext.reveal
+                enabled: GlobalStates.overlayOpen
                 Layout.fillWidth: true
                 implicitWidth: titleBarRow.implicitWidth + root.padding * 2
                 implicitHeight: titleBarRow.implicitHeight + root.padding * 2
-                color: root.fancyBorders ? "transparent" : Appearance.colors.colLayer1Base
-                // border.color: Appearance.colors.colOutlineVariant
-                // border.width: 1
-                
+                color: root.fancyBorders ? "transparent" : Impulse.base
+                radius: root.radius
+
                 RowLayout {
                     id: titleBarRow
                     anchors {
@@ -240,13 +197,14 @@ AbstractOverlayWidget {
 
                     MaterialSymbol {
                         text: root.materialSymbol
+                        color: Impulse.accent
                         Layout.leftMargin: 6
                         iconSize: 20
                         Layout.alignment: Qt.AlignVCenter
                         Layout.rightMargin: 4
                     }
-                    
-                    StyledText {
+
+                    ImpulseText {
                         Layout.fillWidth: true
                         text: root.title
                         elide: Text.ElideRight
@@ -256,9 +214,7 @@ AbstractOverlayWidget {
                         visible: root.showCenterButton
                         materialSymbol: "recenter"
                         onClicked: root.center()
-                        StyledToolTip {
-                            text: "Center"
-                        }
+                        label: Translation.tr("Center")
                     }
 
                     TitlebarButton {
@@ -266,26 +222,20 @@ AbstractOverlayWidget {
                         materialSymbol: "mouse"
                         toggled: !root.clickthrough
                         onClicked: root.toggleClickthrough()
-                        StyledToolTip {
-                            text: "Clickable when pinned"
-                        }
+                        label: Translation.tr("Clickable when pinned")
                     }
 
                     TitlebarButton {
                         materialSymbol: "keep"
                         toggled: root.pinned
                         onClicked: root.togglePinned()
-                        StyledToolTip {
-                            text: "Pin"
-                        }
+                        label: (root.pinned ? Translation.tr("Unpin") : Translation.tr("Pin"))
                     }
 
                     TitlebarButton {
                         materialSymbol: "close"
                         onClicked: root.close()
-                        StyledToolTip {
-                            text: "Close"
-                        }
+                        label: Translation.tr("Close")
                     }
                 }
             }
@@ -298,30 +248,28 @@ AbstractOverlayWidget {
                 Layout.margins: root.fancyBorders ? root.padding : 0
                 Layout.topMargin: -border.border.width // Border of a rectangle is drawn inside its bounds, so we do this to make the gap not too big
                 Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
-                implicitWidth: Math.max(root.persistentStateEntry.width, root.minimumWidth)
-                implicitHeight: Math.max(root.persistentStateEntry.height, root.minimumHeight)
+                implicitWidth: root.resizing ? root.preview.width : Math.max(root.persistentStateEntry.width, root.minimumWidth)
+                implicitHeight: root.resizing ? root.preview.height : Math.max(root.persistentStateEntry.height, root.minimumHeight)
                 children: [root.contentItem]
             }
         }
     }
 
 
-    component TitlebarButton: RippleButton {
+    component TitlebarButton: ImpulseButton {
         id: titlebarButton
         required property string materialSymbol
-        buttonRadius: Appearance.rounding.small
+        required property string label
+        Accessible.name: label
+        StyledToolTip { text: titlebarButton.label }
         implicitHeight: contentItem.implicitHeight
         implicitWidth: implicitHeight
         padding: 0
 
-        colBackgroundToggled: Appearance.colors.colSecondaryContainer
-        colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
-        colRippleToggled: Appearance.colors.colSecondaryContainerActive
-
         contentItem: Item {
             anchors.centerIn: parent
-            implicitWidth: 30
-            implicitHeight: 30
+            implicitWidth: 38
+            implicitHeight: 38
 
             MaterialSymbol {
                 id: iconWidget
@@ -329,7 +277,7 @@ AbstractOverlayWidget {
                 iconSize: 20
                 text: titlebarButton.materialSymbol
                 fill: titlebarButton.toggled
-                color: titlebarButton.toggled ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnSurface
+                color: titlebarButton.toggled ? Impulse.accent : Impulse.muted
             }
         }
     }

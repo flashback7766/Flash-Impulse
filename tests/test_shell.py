@@ -43,3 +43,20 @@ class ShellChecks(unittest.TestCase):
                 continue
             words.update(re.findall(r'\w+', p.read_text()))
         self.assertFalse([key for key in sorted(keys) if key.split(".")[-1] not in words])
+
+    def test_resource_meter_order(self):
+        bar = SHELL / "modules/ii/bar"
+        meters = (bar / "BarMeters.qml").read_text()
+        self.assertEqual(re.findall(r'label: "([A-Z]+)"', meters), ["CPU", "RAM", "GPU", "VRAM"])
+        for layout in [bar, bar.parent / "verticalBar"]:
+            source = (layout / "Resources.qml").read_text()
+            readings = re.findall(r'percentage: ResourceUsage\.(\w+)', source)
+            self.assertEqual(readings, ["cpuUsage", "memoryUsedPercentage", "gpuUsage", "vramUsedPercentage"])
+        self.assertIn("ResourceUsage.swapUsed", (bar / "ResourcesPopup.qml").read_text())
+
+    def test_power_actions_do_not_kill_apps(self):
+        session = (SHELL / "modules/common/functions/Session.qml").read_text()
+        self.assertNotRegex(session, r'\b(pkill|kill|killall)\b')
+        menu = (SHELL / "modules/ii/sessionScreen/SessionScreen.qml").read_text()
+        for action in ("logout", "poweroff", "reboot", "rebootToFirmware"):
+            self.assertRegex(menu, rf'confirm: true, run: \(\) => Session\.{action}\(\)')

@@ -1,11 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
-import Quickshell
-import Quickshell.Hyprland
-import Qt5Compat.GraphicalEffects
-import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
@@ -15,116 +10,173 @@ StyledOverlayWidget {
     id: root
     minimumWidth: 300
     minimumHeight: 200
-    property list<var> resources: [
-        {
-            "icon": "planner_review",
-            "name": Translation.tr("CPU"),
-            "history": ResourceUsage.cpuUsageHistory,
-            "maxAvailableString": ResourceUsage.maxAvailableCpuString
-        },
-        {
-            "icon": "memory",
-            "name": Translation.tr("RAM"),
-            "history": ResourceUsage.memoryUsageHistory,
-            "maxAvailableString": ResourceUsage.maxAvailableMemoryString
-        },
-        {
-            "icon": "swap_horiz",
-            "name": Translation.tr("Swap"),
-            "history": ResourceUsage.swapUsageHistory,
-            "maxAvailableString": ResourceUsage.maxAvailableSwapString
-        },
+
+    // Keep the three existing tab indices stable for saved layouts.
+    readonly property var tabs: [
+        { icon: "memory", name: Translation.tr("CPU") },
+        { icon: "planner_review", name: Translation.tr("RAM") },
+        { icon: "swap_horiz", name: Translation.tr("Swap") },
+        { icon: "developer_board", name: "GPU" },
+        { icon: "lan", name: Translation.tr("Network") }
     ]
-
+    readonly property int selected: tabBar.currentIndex
+    readonly property bool network: selected === 4
+    readonly property var samples: {
+        switch (selected) {
+        case 0: return ResourceUsage.cpuUsageHistory;
+        case 1: return ResourceUsage.memoryUsageHistory;
+        case 2: return ResourceUsage.swapUsageHistory;
+        case 3: return ResourceUsage.gpuUsageHistory;
+        case 4: return ResourceUsage.downloadHistory;
+        default: return [];
+        }
+    }
+    readonly property var sent: network ? ResourceUsage.uploadHistory : []
+    readonly property real peak: network ? Math.max(1000, ...samples, ...sent) : 1
+    readonly property string detail: {
+        switch (selected) {
+        case 0: return ResourceUsage.maxAvailableCpuString === "--" ? "" : Translation.tr("of %1").arg(ResourceUsage.maxAvailableCpuString);
+        case 1: return Translation.tr("of %1").arg(ResourceUsage.maxAvailableMemoryString);
+        case 2: return Translation.tr("of %1").arg(ResourceUsage.maxAvailableSwapString);
+        case 3: return [
+            ResourceUsage.gpuTemp > 0 ? ResourceUsage.gpuTemp + " °C" : "",
+            ResourceUsage.gpuFreqMhz > 0 ? Math.round(ResourceUsage.gpuFreqMhz) + " MHz" : ""
+        ].filter(Boolean).join("\n");
+        default: return "";
+        }
+    }
     contentItem: OverlayBackground {
-        id: contentItem
         radius: root.contentRadius
-        property real padding: 4
         ColumnLayout {
-            id: contentColumn
-            anchors {
-                fill: parent
-                margins: parent.padding
-            }
-            spacing: 8
-
+            anchors.fill: parent
+            anchors.margins: 4
+            spacing: 0
             SecondaryTabBar {
                 id: tabBar
-
-                currentIndex: Persistent.states.overlay.resources.tabIndex
+                currentIndex: Math.max(0, Math.min(root.tabs.length - 1, root.persistentStateEntry.tabIndex))
                 onCurrentIndexChanged: {
-                    Persistent.states.overlay.resources.tabIndex = tabBar.currentIndex;
+                    if (count === root.tabs.length && currentIndex >= 0)
+                        root.persistentStateEntry.tabIndex = currentIndex;
                 }
-
                 Repeater {
-                    model: root.resources.length
+                    model: root.tabs
                     delegate: SecondaryTabButton {
-                        required property int index
-                        property var modelData: root.resources[index]
-                        buttonIcon: modelData.icon
+                        required property var modelData
+                        buttonIcon: tabBar.width >= 450 ? modelData.icon : ""
                         buttonText: modelData.name
                     }
                 }
             }
 
-            ResourceSummary {
-                Layout.margins: 8
-                history: root.resources[tabBar.currentIndex]?.history ?? []
-                maxAvailableString: root.resources[tabBar.currentIndex]?.maxAvailableString ?? "--"
-            }
-        }
-    }
-
-    component ResourceSummary: RowLayout {
-        id: resourceSummary
-        required property list<real> history
-        required property string maxAvailableString
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        spacing: 12
-
-        ColumnLayout {
-            spacing: 2
-            StyledText {
-                text: (resourceSummary.history[resourceSummary.history.length - 1] * 100).toFixed(1) + "%"
-                font {
-                    family: Appearance.font.family.numbers
-                    variableAxes: Appearance.font.variableAxes.numbers
-                    pixelSize: Appearance.font.pixelSize.huge
-                }
-            }
-            StyledText {
-                text: Translation.tr("of %1").arg(resourceSummary.maxAvailableString)
-                font {
-                    // family: Appearance.font.family.numbers
-                    // variableAxes: Appearance.font.variableAxes.numbers
-                    pixelSize: Appearance.font.pixelSize.smallie
-                }
-                color: Appearance.colors.colSubtext
-            }
-            Item {
+            RowLayout {
+                Layout.fillWidth: true
                 Layout.fillHeight: true
-            }
-        }
-        Rectangle {
-            id: graphBg
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            radius: Appearance.rounding.small
-            color: Appearance.colors.colSecondaryContainer
-            layer.enabled: true
-            layer.effect: OpacityMask {
-                maskSource: Rectangle {
-                    width: graphBg.width
-                    height: graphBg.height
-                    radius: graphBg.radius
+                Layout.margins: 10
+                spacing: 12
+                ColumnLayout {
+                    visible: !root.network
+                    Layout.preferredWidth: 90
+                    Layout.alignment: Qt.AlignTop
+                    spacing: 4
+                    ImpulseText {
+                        text: root.samples.length ? (root.samples[root.samples.length - 1] * 100).toFixed(1) + "%" : "—"
+                        Layout.maximumWidth: 90
+                        font.pixelSize: 21
+                        weight: 620
+                        font.features: ({ "tnum": 1 })
+                    }
+                    ImpulseText {
+                        text: root.detail
+                        color: Impulse.muted
+                        font.pixelSize: 13
+                    }
                 }
-            }
-            Graph {
-                anchors.fill: parent
-                values: root.resources[tabBar.currentIndex]?.history ?? []
-                points: ResourceUsage.historyLength
-                alignment: Graph.Alignment.Right
+                ColumnLayout {
+                    visible: root.network
+                    Layout.preferredWidth: 101
+                    spacing: 6
+                    Repeater {
+                        model: 2
+                        ColumnLayout {
+                            id: flow
+                            required property int index
+                            readonly property bool incoming: index === 0
+                            readonly property var speed: !root.network ? undefined :
+                                incoming ? ResourceUsage.networkSample?.down : ResourceUsage.networkSample?.up
+                            spacing: 1
+                            ImpulseText {
+                                text: flow.incoming ? Translation.tr("↓ Receive") : Translation.tr("↑ Send")
+                                color: flow.incoming ? Impulse.accent : Impulse.blue
+                                font.pixelSize: 12
+                            }
+                            ImpulseText {
+                                text: ResourceUsage.rate(flow.speed)
+                                font.pixelSize: 16
+                                weight: 630
+                                font.features: ({ "tnum": 1 })
+                            }
+                        }
+                    }
+                    Item { Layout.fillHeight: true }
+                    ImpulseText {
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 108
+                        text: root.network ? ResourceUsage.networkSample?.device ?? "—" : ""
+                        color: Impulse.muted
+                        font.pixelSize: 12
+                    }
+                }
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    color: Impulse.raised
+                    radius: Impulse.controlRadius
+                    Repeater {
+                        model: 3
+                        Rectangle {
+                            required property int index
+                            width: parent.width
+                            height: 1
+                            color: Impulse.line
+                            opacity: 0.5
+                            y: Math.round(parent.height * (index + 1) / 4)
+                        }
+                    }
+                    Graph {
+                        anchors.fill: parent
+                        anchors.margins: 3
+                        anchors.topMargin: root.network ? 24 : 3
+                        points: Math.max(2, ResourceUsage.historyLength)
+                        fillOpacity: root.network ? 0.15 : 0.26
+                        alignment: Graph.Alignment.Right
+                        values: root.network ? root.samples.map(v => v / root.peak) : root.samples
+                        color: Impulse.accent
+                    }
+                    Graph {
+                        anchors.fill: parent
+                        anchors.margins: 3
+                        anchors.topMargin: 24
+                        points: Math.max(2, ResourceUsage.historyLength)
+                        fillOpacity: 0.15
+                        alignment: Graph.Alignment.Right
+                        visible: root.network
+                        values: root.sent.map(v => v / root.peak)
+                        color: Impulse.blue
+                    }
+                    ImpulseText {
+                        anchors.centerIn: parent
+                        visible: !root.samples.length
+                        color: Impulse.muted
+                        text: root.network && ResourceUsage.networkSample ? "…" : Translation.tr("No data")
+                    }
+                    ImpulseText {
+                        anchors { right: parent.right; top: parent.top; margins: 6 }
+                        visible: root.network && root.samples.length > 0
+                        text: ResourceUsage.rate(root.peak)
+                        color: Impulse.muted
+                        font.pixelSize: 11
+                    }
+                }
             }
         }
     }

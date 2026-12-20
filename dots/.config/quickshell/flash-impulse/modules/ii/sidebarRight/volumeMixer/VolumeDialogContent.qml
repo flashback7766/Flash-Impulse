@@ -32,7 +32,7 @@ ColumnLayout {
         }
         PagePlaceholder {
             icon: "widgets"
-            title: Translation.tr("No applications")
+            title: root.devices.length ? Translation.tr("No applications") : Translation.tr("No devices found")
             shown: !root.hasApps
             shape: MaterialShape.Shape.Cookie7Sided
         }
@@ -40,6 +40,7 @@ ColumnLayout {
 
     StyledComboBox {
         id: deviceSelector
+        visible: root.devices.length > 0
         Layout.fillHeight: false
         Layout.fillWidth: true
         Layout.bottomMargin: 6
@@ -52,8 +53,8 @@ ColumnLayout {
             }
         })
         onActivated: (index) => {
-            print(index)
             const item = root.devices[index]
+            if (!item) return
             if (root.isSink) {
                 Audio.setDefaultSink(item)
             } else {
@@ -76,10 +77,5 @@ ColumnLayout {
         clip: true
         spacing: 4
         animateAppearance: false
-    }
-
-    Component {
-        id: listElementComp
-        ListElement {}
     }
 }

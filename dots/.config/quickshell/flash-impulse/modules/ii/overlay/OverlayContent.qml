@@ -11,32 +11,33 @@ import qs.modules.common.widgets.widgetCanvas
 Item {
     id: root
     focus: true
-    readonly property bool usePasswordChars: !PolkitService.flow?.responseVisible ?? true
 
-    Keys.onPressed: (event) => { // Esc to close
-        if (event.key === Qt.Key_Escape) {
-            GlobalStates.overlayOpen = false;
+    // A pinned widget keeps this window alive. Let the other graphs and
+    // animated images go after a short grace period, preserving editors.
+    property bool warm: false
+    Timer {
+        running: !GlobalStates.overlayOpen && root.warm
+        interval: 8000
+        onTriggered: root.warm = false
+    }
+    Connections {
+        target: GlobalStates
+        function onOverlayOpenChanged() {
+            if (GlobalStates.overlayOpen) root.warm = true;
         }
     }
+    Component.onCompleted: warm = GlobalStates.overlayOpen
 
-    property real initScale: Config.options.overlay.openingZoomAnimation ? 1.08 : 1.000001
-    scale: initScale
-    Component.onCompleted: {
-        scale = 1
-    }
-    Behavior on scale {
-        animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
+    Keys.onEscapePressed: event => {
+        if (GlobalStates.overlayOpen) GlobalStates.overlayOpen = false;
+        else event.accepted = false;
     }
 
     Rectangle {
-        id: bg
         anchors.fill: parent
         color: Appearance.colors.colScrim
         visible: Config.options.overlay.darkenScreen && opacity > 0
-        opacity: (GlobalStates.overlayOpen && root.scale !== initScale) ? 1 : 0
-        Behavior on opacity {
-            animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-        }
+        opacity: OverlayContext.reveal
     }
 
     WidgetCanvas {
@@ -44,23 +45,22 @@ Item {
         onClicked: GlobalStates.overlayOpen = false
 
         OverlayTaskbar {
+            z: 5
             anchors {
                 horizontalCenter: parent.horizontalCenter
                 top: parent.top
-                topMargin: 50
+                topMargin: Math.min(50, Math.round(parent.height * 0.05))
             }
         }
 
         Repeater {
             model: ScriptModel {
-                values: Persistent.states.overlay.open.map(identifier => {
-                    return OverlayContext.availableWidgets.find(w => w.identifier === identifier);
-                })
+                values: root.warm || GlobalStates.overlayOpen ? OverlayContext.openWidgets
+                    : OverlayContext.openWidgets.filter(w => Persistent.states.overlay[w.identifier]?.pinned
+                        || w.identifier === "notes" || w.identifier === "fpsLimiter")
                 objectProp: "identifier"
             }
-            delegate: OverlayWidgetDelegateChooser {
-                
-            }
+            delegate: OverlayWidgetDelegateChooser {}
         }
     }
 }

@@ -1,10 +1,9 @@
+pragma ComponentBehavior: Bound
 import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
-import QtQuick.Controls
-import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -12,226 +11,131 @@ import Quickshell.Hyprland
 
 Scope {
     id: root
-    property string protectionMessage: ""
-    property var focusedScreen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name)
-
+    readonly property var focusedScreen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
     property string currentIndicator: "volume"
-    property var indicators: [
-        {
-            id: "volume",
-            sourceUrl: "indicators/VolumeIndicator.qml"
-        },
-        {
-            id: "brightness",
-            sourceUrl: "indicators/BrightnessIndicator.qml"
-        },
-        {
-            id: "gamma",
-            sourceUrl: "indicators/GammaIndicator.qml"
-        },
-    ]
+    property string protectionMessage: ""
+    readonly property bool shown: GlobalStates.osdVolumeOpen || GlobalStates.osdBrightnessOpen
+    property real reveal: shown ? 1 : 0
+    Behavior on reveal { ImpulseMove { time: root.shown ? 190 : 145 } }
 
-    function triggerOsd() {
-        GlobalStates.osdVolumeOpen = true;
-        osdTimeout.restart();
+    function hide() {
+        GlobalStates.osdVolumeOpen = false
+        GlobalStates.osdBrightnessOpen = false
     }
+    function triggerOsd(kind = "volume", warning = "") {
+        currentIndicator = kind
+        protectionMessage = warning
+        // Open the new channel before releasing the old one so that a
+        // volume/brightness switch never unmaps the layer.
+        if (kind === "volume") {
+            GlobalStates.osdVolumeOpen = true
+            GlobalStates.osdBrightnessOpen = false
+        } else {
+            GlobalStates.osdBrightnessOpen = true
+            GlobalStates.osdVolumeOpen = false
+        }
+        osdTimeout.restart()
+    }
+    onShownChanged: if (!shown) osdTimeout.stop()
+    onRevealChanged: if (!shown && reveal === 0) protectionMessage = ""
 
     Timer {
         id: osdTimeout
-        interval: Config.options.osd.timeout
-        repeat: false
-        running: false
-        onTriggered: {
-            GlobalStates.osdVolumeOpen = false;
-            root.protectionMessage = "";
-        }
+        interval: Math.max(root.protectionMessage ? 1800 : 100, Config.options.osd.timeout)
+        onTriggered: root.hide()
     }
 
     Connections {
         target: Brightness
-        function onBrightnessChanged() {
-            root.protectionMessage = "";
-            root.currentIndicator = "brightness";
-            root.triggerOsd();
-        }
+        function onBrightnessChanged() { root.triggerOsd("brightness") }
     }
-
     Connections {
         target: Hyprsunset
-        function onGammaChangeAttempt() {
-            root.protectionMessage = "";
-            root.currentIndicator = "gamma";
-            root.triggerOsd();
-        }
+        function onGammaChangeAttempt() { root.triggerOsd("gamma") }
     }
-
+    // Protection clamps the volume and can emit a second change in the
+    // same event loop. Give the warning priority over that feedback.
+    property string pendingWarning: ""
+    function flushVolume() {
+        root.triggerOsd("volume", pendingWarning)
+        pendingWarning = ""
+    }
     Connections {
-        // Listen to volume changes
         target: Audio.sink?.audio ?? null
-        function onVolumeChanged() {
-            if (!Audio.ready)
-                return;
-            root.currentIndicator = "volume";
-            root.triggerOsd();
-        }
-        function onMutedChanged() {
-            if (!Audio.ready)
-                return;
-            root.currentIndicator = "volume";
-            root.triggerOsd();
-        }
+        function onVolumeChanged() { if (Audio.ready) Qt.callLater(root.flushVolume) }
+        function onMutedChanged() { if (Audio.ready) Qt.callLater(root.flushVolume) }
     }
-
     Connections {
-        // Listen to protection triggers
         target: Audio
         function onSinkProtectionTriggered(reason) {
-            root.protectionMessage = reason;
-            root.currentIndicator = "volume";
-            root.triggerOsd();
+            root.pendingWarning = reason
+            Qt.callLater(root.flushVolume)
         }
     }
 
     Loader {
         id: osdLoader
-        active: GlobalStates.osdVolumeOpen
-
+        active: !!root.focusedScreen && (root.shown || root.reveal > 0)
         sourceComponent: PanelWindow {
-            id: osdRoot
+            id: panel
+            screen: root.focusedScreen
             color: "transparent"
-
-            Connections {
-                target: root
-                function onFocusedScreenChanged() {
-                    osdRoot.screen = root.focusedScreen;
-                }
-            }
-
             WlrLayershell.namespace: "quickshell:onScreenDisplay"
             WlrLayershell.layer: WlrLayer.Overlay
-            anchors {
-                top: !Config.options.bar.bottom
-                bottom: Config.options.bar.bottom
-            }
-            mask: Region {
-                item: osdValuesWrapper
-            }
-
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
             exclusionMode: ExclusionMode.Ignore
-            exclusiveZone: 0
-            margins {
-                top: Appearance.sizes.barHeight
-                bottom: Appearance.sizes.barHeight
-            }
+            mask: Region {}
+            readonly property bool above: !Config.options.bar.bottom || Config.options.bar.vertical
+            readonly property int inset: (Config.options.bar.vertical ? 0 : Appearance.sizes.barHeight) + 10
+            anchors { top: above; bottom: !above }
+            margins { top: inset; bottom: inset }
+            implicitWidth: Math.min(Appearance.sizes.osdWidth + 28, Math.max(1, (screen?.width ?? 320) - 24))
+            implicitHeight: body.implicitHeight + 12
 
-            implicitWidth: columnLayout.implicitWidth
-            implicitHeight: columnLayout.implicitHeight
-            visible: osdLoader.active
-
-            ColumnLayout {
-                id: columnLayout
-                anchors.horizontalCenter: parent.horizontalCenter
-
-                Item {
-                    id: osdValuesWrapper
-                    // Extra space for shadow
-                    implicitHeight: contentColumnLayout.implicitHeight
-                    implicitWidth: contentColumnLayout.implicitWidth
-                    clip: true
-
-                    MouseArea {
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        onEntered: GlobalStates.osdVolumeOpen = false
-                    }
-
-                    Column {
-                        id: contentColumnLayout
-                        anchors {
-                            top: parent.top
-                            left: parent.left
-                            right: parent.right
-                        }
-                        spacing: 0
-
-                        Loader {
-                            id: osdIndicatorLoader
-                            source: root.indicators.find(i => i.id === root.currentIndicator)?.sourceUrl
-                        }
-
-                        Item {
-                            id: protectionMessageWrapper
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            implicitHeight: protectionMessageBackground.implicitHeight
-                            implicitWidth: protectionMessageBackground.implicitWidth
-                            opacity: root.protectionMessage !== "" ? 1 : 0
-
-                            StyledRectangularShadow {
-                                target: protectionMessageBackground
-                            }
-                            Rectangle {
-                                id: protectionMessageBackground
-                                anchors.centerIn: parent
-                                color: Appearance.m3colors.m3error
-                                property real padding: 10
-                                implicitHeight: protectionMessageRowLayout.implicitHeight + padding * 2
-                                implicitWidth: protectionMessageRowLayout.implicitWidth + padding * 2
-                                radius: Appearance.rounding.normal
-
-                                RowLayout {
-                                    id: protectionMessageRowLayout
-                                    anchors.centerIn: parent
-                                    MaterialSymbol {
-                                        id: protectionMessageIcon
-                                        text: "dangerous"
-                                        iconSize: Appearance.font.pixelSize.hugeass
-                                        color: Appearance.m3colors.m3onError
-                                    }
-                                    StyledText {
-                                        id: protectionMessageTextWidget
-                                        horizontalAlignment: Text.AlignHCenter
-                                        color: Appearance.m3colors.m3onError
-                                        wrapMode: Text.Wrap
-                                        text: root.protectionMessage
-                                    }
-                                }
-                            }
-                        }
+            Column {
+                id: body
+                width: parent.width
+                y: 6 + (panel.above ? -6 : 6) * (1 - root.reveal)
+                opacity: root.reveal
+                spacing: 5
+                Loader {
+                    width: parent.width
+                    source: root.currentIndicator === "brightness" ? "indicators/BrightnessIndicator.qml"
+                        : root.currentIndicator === "gamma" ? "indicators/GammaIndicator.qml" : "indicators/VolumeIndicator.qml"
+                }
+                Rectangle {
+                    visible: !!root.protectionMessage
+                    width: parent.width
+                    implicitHeight: warning.implicitHeight + 18
+                    radius: Impulse.controlRadius
+                    color: Impulse.warmTint
+                    ImpulseText {
+                        id: warning
+                        anchors.centerIn: parent
+                        width: parent.width - 24
+                        wrapMode: Text.Wrap
+                        font.pixelSize: 13
+                        color: Impulse.accent
+                        text: root.protectionMessage
                     }
                 }
             }
         }
     }
-
     IpcHandler {
         target: "osdVolume"
-
-        function trigger() {
-            root.triggerOsd();
-        }
-
-        function hide() {
-            GlobalStates.osdVolumeOpen = false;
-        }
-
-        function toggle() {
-            GlobalStates.osdVolumeOpen = !GlobalStates.osdVolumeOpen;
-        }
+        function trigger(): void { root.triggerOsd() }
+        function hide(): void { root.hide() }
+        function toggle(): void { if (root.shown) root.hide(); else root.triggerOsd() }
     }
     GlobalShortcut {
         name: "osdVolumeTrigger"
         description: "Triggers volume OSD on press"
-
-        onPressed: {
-            root.triggerOsd();
-        }
+        onPressed: root.triggerOsd()
     }
     GlobalShortcut {
         name: "osdVolumeHide"
         description: "Hides volume OSD on press"
-
-        onPressed: {
-            GlobalStates.osdVolumeOpen = false;
-        }
+        onPressed: root.hide()
     }
 }

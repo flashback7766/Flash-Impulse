@@ -26,87 +26,6 @@ StyledPopup {
 
             StyledPopupHeaderRow {
                 icon: "memory"
-                label: "RAM"
-            }
-            Column {
-                spacing: 4
-                StyledPopupValueRow {
-                    icon: "clock_loader_60"
-                    label: Translation.tr("Used:")
-                    value: root.formatKB(ResourceUsage.memoryUsed)
-                }
-                StyledPopupValueRow {
-                    icon: "check_circle"
-                    label: Translation.tr("Free:")
-                    value: root.formatKB(ResourceUsage.memoryFree)
-                }
-                StyledPopupValueRow {
-                    icon: "empty_dashboard"
-                    label: Translation.tr("Total:")
-                    value: root.formatKB(ResourceUsage.memoryTotal)
-                }
-                StyledPopupValueRow {
-                    visible: ResourceUsage.memoryType.length > 0
-                    icon: "label"
-                    label: Translation.tr("Type:")
-                    value: ResourceUsage.memoryType
-                }
-                StyledPopupValueRow {
-                    visible: ResourceUsage.memorySpeedMts > 0
-                    icon: "speed"
-                    label: Translation.tr("Speed:")
-                    value: `${ResourceUsage.memorySpeedMts} MT/s`
-                }
-            }
-        }
-
-        Column {
-            visible: ResourceUsage.swapTotal > 0
-            anchors.top: parent.top
-            spacing: 8
-
-            StyledPopupHeaderRow {
-                icon: "swap_horiz"
-                label: "Swap"
-            }
-            Column {
-                spacing: 4
-                StyledPopupValueRow {
-                    icon: "clock_loader_60"
-                    label: Translation.tr("Used:")
-                    value: root.formatKB(ResourceUsage.swapUsed)
-                }
-                StyledPopupValueRow {
-                    icon: "check_circle"
-                    label: Translation.tr("Free:")
-                    value: root.formatKB(ResourceUsage.swapFree)
-                }
-                StyledPopupValueRow {
-                    icon: "empty_dashboard"
-                    label: Translation.tr("Total:")
-                    value: root.formatKB(ResourceUsage.swapTotal)
-                }
-                StyledPopupValueRow {
-                    visible: ResourceUsage.swapType.length > 0
-                    icon: "label"
-                    label: Translation.tr("Type:")
-                    value: ResourceUsage.swapType
-                }
-                StyledPopupValueRow {
-                    visible: ResourceUsage.swapCompressionRatio > 0
-                    icon: "compress"
-                    label: Translation.tr("Ratio:")
-                    value: `${ResourceUsage.swapCompressionRatio.toFixed(1)}x`
-                }
-            }
-        }
-
-        Column {
-            anchors.top: parent.top
-            spacing: 8
-
-            StyledPopupHeaderRow {
-                icon: "memory"
                 label: "CPU"
             }
             Column {
@@ -151,6 +70,46 @@ StyledPopup {
                     icon: "tune"
                     label: Translation.tr("Mode:")
                     value: ResourceUsage.cpuGovernor
+                }
+            }
+        }
+
+        Column {
+            anchors.top: parent.top
+            spacing: 8
+
+            StyledPopupHeaderRow {
+                icon: "memory"
+                label: "RAM"
+            }
+            Column {
+                spacing: 4
+                StyledPopupValueRow {
+                    icon: "clock_loader_60"
+                    label: Translation.tr("Used:")
+                    value: root.formatKB(ResourceUsage.memoryUsed)
+                }
+                StyledPopupValueRow {
+                    icon: "check_circle"
+                    label: Translation.tr("Free:")
+                    value: root.formatKB(ResourceUsage.memoryFree)
+                }
+                StyledPopupValueRow {
+                    icon: "empty_dashboard"
+                    label: Translation.tr("Total:")
+                    value: root.formatKB(ResourceUsage.memoryTotal)
+                }
+                StyledPopupValueRow {
+                    visible: ResourceUsage.memoryType.length > 0
+                    icon: "label"
+                    label: Translation.tr("Type:")
+                    value: ResourceUsage.memoryType
+                }
+                StyledPopupValueRow {
+                    visible: ResourceUsage.memorySpeedMts > 0
+                    icon: "speed"
+                    label: Translation.tr("Speed:")
+                    value: `${ResourceUsage.memorySpeedMts} MT/s`
                 }
             }
         }
@@ -240,6 +199,68 @@ StyledPopup {
                     label: Translation.tr("Freq:")
                     value: `${Math.round(ResourceUsage.vramFreqMhz)} MHz`
                 }
+            }
+        }
+
+        Column {
+            visible: ResourceUsage.swapTotal > 0
+            anchors.top: parent.top
+            spacing: 8
+
+            StyledPopupHeaderRow {
+                icon: "swap_horiz"
+                label: "Swap"
+            }
+            Column {
+                spacing: 4
+                StyledPopupValueRow {
+                    icon: "clock_loader_60"
+                    label: Translation.tr("Used:")
+                    value: root.formatKB(ResourceUsage.swapUsed) + " · " + Math.round(ResourceUsage.swapUsedPercentage * 100) + "%"
+                    warning: ResourceUsage.swapUsedPercentage * 100 >= Config.options.bar.resources.swapWarningThreshold
+                }
+                StyledPopupValueRow {
+                    icon: "check_circle"
+                    label: Translation.tr("Free:")
+                    value: root.formatKB(ResourceUsage.swapFree)
+                }
+                StyledPopupValueRow {
+                    icon: "empty_dashboard"
+                    label: Translation.tr("Total:")
+                    value: root.formatKB(ResourceUsage.swapTotal)
+                }
+                StyledPopupValueRow {
+                    visible: ResourceUsage.swapType.length > 0
+                    icon: "label"
+                    label: Translation.tr("Type:")
+                    value: ResourceUsage.swapType
+                }
+                StyledPopupValueRow {
+                    visible: ResourceUsage.swapCompressionRatio > 0
+                    icon: "compress"
+                    label: Translation.tr("Ratio:")
+                    value: `${ResourceUsage.swapCompressionRatio.toFixed(1)}x`
+                }
+            }
+        }
+
+        Column {
+            anchors.top: parent.top
+            spacing: 8
+            visible: Config.options.bar.resources.showNetworkSpeed
+            StyledPopupHeaderRow {
+                icon: "lan"
+                label: ResourceUsage.networkLabel
+            }
+            StyledPopupValueRow {
+                icon: "arrow_downward"
+                label: Translation.tr("Receive")
+                value: ResourceUsage.rate(ResourceUsage.networkSample?.down)
+            }
+            StyledPopupValueRow {
+                icon: "arrow_upward"
+                label: Translation.tr("Send")
+                value: ResourceUsage.rate(ResourceUsage.networkSample?.up)
             }
         }
     }

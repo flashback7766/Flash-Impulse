@@ -53,7 +53,8 @@ Scope {
         id: passwordClearTimer
         interval: 10000
         onTriggered: {
-            root.reset();
+            if (!root.unlockInProgress)
+                root.reset();
         }
     }
 
@@ -67,6 +68,7 @@ Scope {
     }
 
     function tryUnlock(alsoInhibitIdle = false) {
+        if (root.unlockInProgress) return;
         root.alsoInhibitIdle = alsoInhibitIdle;
         root.unlockInProgress = true;
         pam.start();

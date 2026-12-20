@@ -12,6 +12,11 @@ import Quickshell.Services.Notifications
 Item { // Notification item area
     id: root
     property var notificationObject
+    // Models can drop the notification before its exit delegate goes away.
+    readonly property var record: notificationObject ?? ({
+        summary: "", body: "", appName: "", image: "", actions: [], urgency: NotificationUrgency.Normal
+    })
+    enabled: !!notificationObject
     property bool expanded: false
     property bool onlyNotification: false
     property real fontSize: Appearance.font.pixelSize.small
@@ -41,7 +46,7 @@ Item { // Notification item area
     TextMetrics {
         id: summaryTextMetrics
         font.pixelSize: root.fontSize
-        text: root.notificationObject.summary || ""
+        text: root.record.summary || ""
     }
 
     SequentialAnimation { // Drag finish animation
@@ -58,7 +63,7 @@ Item { // Notification item area
             easing.bezierCurve: Appearance.animation.elementMove.bezierCurve
         }
         onFinished: () => {
-            Notifications.discardNotification(notificationObject.notificationId);
+            if (root.notificationObject) Notifications.discardNotification(root.record.notificationId);
         }
     }
 
@@ -96,14 +101,14 @@ Item { // Notification item area
 
     NotificationAppIcon { // App icon
         id: notificationIcon
-        opacity: (!onlyNotification && notificationObject.image != "" && expanded) ? 1 : 0
+        opacity: (!onlyNotification && root.record.image != "" && expanded) ? 1 : 0
         visible: opacity > 0
 
         Behavior on opacity {
             animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
         }
 
-        image: notificationObject.image
+        image: root.record.image
         anchors.right: background.left
         anchors.top: background.top
         anchors.rightMargin: 10
@@ -126,7 +131,7 @@ Item { // Notification item area
         }
 
         color: (expanded && !onlyNotification) ? 
-            (notificationObject.urgency == NotificationUrgency.Critical) ? 
+            (root.record.urgency == NotificationUrgency.Critical) ?
                 ColorUtils.mix(Appearance.colors.colSecondaryContainer, Appearance.colors.colLayer2, 0.35) :
                 (Appearance.colors.colLayer3) :
             ColorUtils.transparentize(Appearance.colors.colLayer3)
@@ -158,7 +163,7 @@ Item { // Notification item area
                     font.pixelSize: root.fontSize
                     color: Appearance.colors.colOnLayer3
                     elide: Text.ElideRight
-                    text: root.notificationObject.summary || ""
+                    text: root.record.summary || ""
                 }
                 StyledText {
                     opacity: !root.expanded ? 1 : 0
@@ -174,7 +179,7 @@ Item { // Notification item area
                     maximumLineCount: 1
                     textFormat: Text.StyledText
                     text: {
-                        return NotificationUtils.processNotificationBody(notificationObject.body, notificationObject.appName || notificationObject.summary).replace(/\n/g, "<br/>")
+                        return NotificationUtils.processNotificationBody(root.record.body, root.record.appName || root.record.summary).replace(/\n/g, "<br/>")
                     }
                 }
             }
@@ -198,7 +203,7 @@ Item { // Notification item area
                     textFormat: Text.RichText
                     text: {
                         return `<style>img{max-width:${expandedContentColumn.width}px;}</style>` + 
-                            `${NotificationUtils.processNotificationBody(notificationObject.body, notificationObject.appName || notificationObject.summary).replace(/\n/g, "<br/>")}`
+                            `${NotificationUtils.processNotificationBody(root.record.body, root.record.appName || root.record.summary).replace(/\n/g, "<br/>")}`
                     }
 
                     onLinkActivated: (link) => {
@@ -251,8 +256,8 @@ Item { // Notification item area
                             NotificationActionButton {
                                 Layout.fillWidth: true
                                 buttonText: Translation.tr("Close")
-                                urgency: notificationObject.urgency
-                                implicitWidth: (notificationObject.actions.length == 0) ? ((actionsFlickable.width - actionRowLayout.spacing) / 2) : 
+                                urgency: root.record.urgency
+                                implicitWidth: (root.record.actions.length == 0) ? ((actionsFlickable.width - actionRowLayout.spacing) / 2) :
                                     (contentItem.implicitWidth + leftPadding + rightPadding)
 
                                 onClicked: {
@@ -262,7 +267,7 @@ Item { // Notification item area
                                 contentItem: MaterialSymbol {
                                     iconSize: Appearance.font.pixelSize.larger
                                     horizontalAlignment: Text.AlignHCenter
-                                    color: (notificationObject.urgency == NotificationUrgency.Critical) ? 
+                                    color: (root.record.urgency == NotificationUrgency.Critical) ?
                                         Appearance.colors.colOnSurfaceVariant : Appearance.colors.colOnSurface
                                     text: "close"
                                 }
@@ -270,27 +275,27 @@ Item { // Notification item area
 
                             Repeater {
                                 id: actionRepeater
-                                model: notificationObject.actions
+                                model: root.record.actions
                                 NotificationActionButton {
                                     id: notifAction
                                     required property var modelData
                                     Layout.fillWidth: true
                                     buttonText: modelData.text
-                                    urgency: notificationObject.urgency
+                                    urgency: root.record.urgency
                                     onClicked: {
-                                        Notifications.attemptInvokeAction(notificationObject.notificationId, modelData.identifier);
+                                        Notifications.attemptInvokeAction(root.record.notificationId, modelData.identifier);
                                     }
                                 }
                             }
 
                             NotificationActionButton {
                                 Layout.fillWidth: true
-                                urgency: notificationObject.urgency
-                                implicitWidth: (notificationObject.actions.length == 0) ? ((actionsFlickable.width - actionRowLayout.spacing) / 2) : 
+                                urgency: root.record.urgency
+                                implicitWidth: (root.record.actions.length == 0) ? ((actionsFlickable.width - actionRowLayout.spacing) / 2) :
                                     (contentItem.implicitWidth + leftPadding + rightPadding)
 
                                 onClicked: {
-                                    Quickshell.clipboardText = notificationObject.body
+                                    Quickshell.clipboardText = root.record.body
                                     copyIcon.text = "inventory"
                                     copyIconTimer.restart()
                                 }
@@ -308,7 +313,7 @@ Item { // Notification item area
                                     id: copyIcon
                                     iconSize: Appearance.font.pixelSize.larger
                                     horizontalAlignment: Text.AlignHCenter
-                                    color: (notificationObject.urgency == NotificationUrgency.Critical) ? 
+                                    color: (root.record.urgency == NotificationUrgency.Critical) ?
                                         Appearance.colors.colOnSurfaceVariant : Appearance.colors.colOnSurface
                                     text: "content_copy"
                                 }

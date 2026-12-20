@@ -57,7 +57,7 @@ Scope {
 
     Loader {
         id: sessionLoader
-        active: root.reveal > 0.001
+        active: GlobalStates.sessionOpen || root.reveal > 0.001
         onActiveChanged: {
             if (sessionLoader.active)
                 SessionWarnings.refresh();
@@ -83,7 +83,8 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.namespace: "quickshell:session"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+            WlrLayershell.keyboardFocus: GlobalStates.sessionOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            mask: Region { item: GlobalStates.sessionOpen ? sessionMouseArea : null }
             // Nothing here: the dim is a shape below, so that the compositor's
             // blur — which it applies wherever this surface is opaque enough —
             // grows with the shape instead of hitting the whole screen at once.
@@ -98,20 +99,9 @@ Scope {
             readonly property real originX: hasOrigin ? GlobalStates.sessionOriginX : width / 2
             readonly property real originY: hasOrigin ? GlobalStates.sessionOriginY : height / 2
 
-            /**
-             * Where each button is in the cascade.
-             *
-             * One shared progress value read at eight offsets, rather than eight
-             * timers: the grid fills in from the top-left instead of every
-             * button landing on the same frame. Only on the way in — leaving,
-             * they go together, because a cascade in reverse reads as the menu
-             * struggling to close rather than as choreography.
-             */
             function appearAt(index) {
-                if (!GlobalStates.sessionOpen)
-                    return root.decel(root.reveal);
-                const start = (index / 7) * 0.45;
-                return root.decel((root.reveal - start) / 0.55);
+                const start = index * 0.04;
+                return root.decel((root.reveal - start) / 0.72);
             }
 
             anchors {
@@ -160,220 +150,201 @@ Scope {
                 }
             }
 
-            ColumnLayout { // Content column
-                id: contentColumn
+            readonly property var actions: [
+                { title: Translation.tr("Lock"), icon: "lock", run: () => Session.lock() },
+                { title: Translation.tr("Sleep"), icon: "dark_mode", run: () => Session.suspend() },
+                { title: Translation.tr("Logout"), icon: "logout", confirm: true, run: () => Session.logout() },
+                { title: Translation.tr("Task Manager"), icon: "browse_activity", run: () => Session.launchTaskManager() },
+                { title: Translation.tr("Hibernate"), icon: "downloading", run: () => Session.hibernate() },
+                { title: Translation.tr("Shutdown"), icon: "power_settings_new", confirm: true, run: () => Session.poweroff() },
+                { title: Translation.tr("Reboot"), icon: "restart_alt", confirm: true, run: () => Session.reboot() },
+                { title: Translation.tr("Reboot to firmware settings"), icon: "settings_applications", confirm: true, run: () => Session.rebootToFirmware() }
+            ]
+            property int pending: -1
+            property int lastChoice: 0
+            readonly property bool confirming: pending >= 0
+
+            function select(index) {
+                if (!GlobalStates.sessionOpen || GlobalStates.screenLocked || confirming)
+                    return;
+                if (actions[index].confirm) {
+                    confirmationGuard.restart();
+                    lastChoice = index;
+                    pending = index;
+                    cancel.forceActiveFocus(Qt.TabFocusReason);
+                } else {
+                    hide();
+                    actions[index].run();
+                }
+            }
+            Timer { id: confirmationGuard; interval: 260 }
+            function restore(index) {
+                pending = -1;
+                buttons.itemAt(index)?.forceActiveFocus(Qt.TabFocusReason);
+            }
+            Component.onCompleted: restore(0)
+            Connections {
+                target: GlobalStates
+                function onSessionOpenChanged() {
+                    if (GlobalStates.sessionOpen)
+                        sessionRoot.restore(0);
+                }
+            }
+
+            Rectangle {
+                id: panel
                 anchors.centerIn: parent
-                spacing: 15
-
-                // A beat behind the dim, so the panel arrives onto a surface that
-                // is already there rather than racing it.
-                readonly property real progress: GlobalStates.sessionOpen ? root.decel((root.reveal - 0.12) / 0.88) : root.decel(root.reveal)
-
-                opacity: progress
-                transform: Translate { y: (1 - contentColumn.progress) * 18 }
-
-                Keys.onPressed: event => {
-                    if (event.key === Qt.Key_Escape) {
-                        sessionRoot.hide();
+                width: Math.min(664, parent.width - 28)
+                height: column.implicitHeight + 32
+                radius: Impulse.panelRadius
+                color: Impulse.base
+                border.color: Impulse.line
+                opacity: sessionRoot.shapeProgress
+                transform: Translate { y: 12 * (1 - sessionRoot.shapeProgress) }
+                MouseArea { anchors.fill: parent }
+                Keys.onEscapePressed: event => {
+                    if (!event.isAutoRepeat) {
+                        if (sessionRoot.confirming)
+                            sessionRoot.restore(sessionRoot.pending);
+                        else
+                            sessionRoot.hide();
                     }
                 }
 
                 ColumnLayout {
-                    Layout.alignment: Qt.AlignHCenter
-                    spacing: 0
-                    StyledText {
-                        // Title
-                        Layout.alignment: Qt.AlignHCenter
-                        horizontalAlignment: Text.AlignHCenter
-                        font {
-                            family: Appearance.font.family.title
-                            pixelSize: Appearance.font.pixelSize.title
-                            variableAxes: Appearance.font.variableAxes.title
+                    id: column
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
+                    spacing: 12
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 10
+                        MaterialSymbol { text: "power_settings_new"; color: Impulse.accent; iconSize: 23 }
+                        ImpulseText {
+                            Layout.fillWidth: true
+                            text: Translation.tr("Session")
+                            font.pixelSize: 18
+                            weight: 680
                         }
-                        text: Translation.tr("Session")
-                    }
-
-                    StyledText {
-                        // Small instruction
-                        Layout.alignment: Qt.AlignHCenter
-                        horizontalAlignment: Text.AlignHCenter
-                        font.pixelSize: Appearance.font.pixelSize.normal
-                        text: Translation.tr("Arrow keys to navigate, Enter to select\nEsc or click anywhere to cancel")
-                    }
-                }
-
-                GridLayout {
-                    columns: 4
-                    Layout.alignment: Qt.AlignHCenter
-                    columnSpacing: 10
-                    rowSpacing: 10
-
-                    SessionActionButton {
-                        id: sessionLock
-                        size: Math.min(150, (sessionRoot.width - 70) / 4)
-                        appear: sessionRoot.appearAt(0)
-                        Component.onCompleted: forceActiveFocus()
-                        buttonIcon: "lock"
-                        buttonText: Translation.tr("Lock")
-                        onClicked: {
-                            Session.lock();
-                            sessionRoot.hide();
+                        ImpulseButton {
+                            Layout.preferredWidth: 40
+                            Layout.preferredHeight: 40
+                            Accessible.name: Translation.tr("Close")
+                            toggled: visualFocus
+                            contentItem: MaterialSymbol {
+                                text: "close"
+                                iconSize: 21
+                                color: Impulse.muted
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            onClicked: sessionRoot.hide()
                         }
-                        KeyNavigation.right: sessionSleep
-                        KeyNavigation.down: sessionHibernate
                     }
-                    SessionActionButton {
-                        id: sessionSleep
-                        size: Math.min(150, (sessionRoot.width - 70) / 4)
-                        appear: sessionRoot.appearAt(1)
-                        buttonIcon: "dark_mode"
-                        buttonText: Translation.tr("Sleep")
-                        onClicked: {
-                            Session.suspend();
-                            sessionRoot.hide();
+                    Item {
+                        Layout.fillWidth: true
+                        readonly property int gridHeight: grid.rows * grid.cellHeight + (grid.rows - 1) * 8
+                        property real bodyHeight: sessionRoot.confirming ? Math.min(gridHeight, 206) : gridHeight
+                        Behavior on bodyHeight { ImpulseMove { time: 205 } }
+                        Layout.preferredHeight: bodyHeight
+                        clip: true
+                        GridLayout {
+                            id: grid
+                            HoverHandler { id: onGrid; acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad }
+                            width: parent.width
+                            height: parent.gridHeight
+                            columns: panel.width < 570 && sessionRoot.height > 480 ? 2 : 4
+                            rows: 8 / columns
+                            columnSpacing: 8
+                            rowSpacing: 8
+                            readonly property int cellHeight: Math.min(110, Math.max(62, Math.floor((sessionRoot.height - 148 - warnings.implicitHeight) / rows)))
+                            enabled: !sessionRoot.confirming
+                            opacity: enabled ? 1 : 0
+                            visible: enabled || opacity > 0
+                            Behavior on opacity { ImpulseMove { time: 115 } }
+                            Repeater {
+                                id: buttons
+                                model: sessionRoot.actions
+                                delegate: SessionActionButton {
+                                    required property var modelData
+                                    required property int index
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    Layout.preferredHeight: grid.cellHeight
+                                    Layout.minimumWidth: 0
+                                    buttonText: modelData.title
+                                    buttonIcon: modelData.icon
+                                    pointerInGroup: onGrid.hovered && !visualFocus
+                                    appear: sessionRoot.appearAt(index)
+                                    onClicked: sessionRoot.select(index)
+                                    KeyNavigation.right: index % grid.columns < grid.columns - 1 ? buttons.itemAt(index + 1) : null
+                                    KeyNavigation.left: index % grid.columns ? buttons.itemAt(index - 1) : null
+                                    KeyNavigation.up: index >= grid.columns ? buttons.itemAt(index - grid.columns) : null
+                                    KeyNavigation.down: index < 8 - grid.columns ? buttons.itemAt(index + grid.columns) : null
+                                }
+                            }
                         }
-                        KeyNavigation.left: sessionLock
-                        KeyNavigation.right: sessionLogout
-                        KeyNavigation.down: sessionShutdown
-                    }
-                    SessionActionButton {
-                        id: sessionLogout
-                        size: Math.min(150, (sessionRoot.width - 70) / 4)
-                        appear: sessionRoot.appearAt(2)
-                        buttonIcon: "logout"
-                        buttonText: Translation.tr("Logout")
-                        onClicked: {
-                            Session.logout();
-                            sessionRoot.hide();
+                        ColumnLayout {
+                            anchors.centerIn: parent
+                            width: Math.min(400, parent.width)
+                            enabled: sessionRoot.confirming
+                            opacity: enabled ? 1 : 0
+                            visible: enabled || opacity > 0
+                            Behavior on opacity { ImpulseMove { time: 160 } }
+                            spacing: 12
+                            ImpulseText {
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                color: Impulse.muted
+                                text: Translation.tr("Unsaved changes may be lost.")
+                                wrapMode: Text.Wrap
+                            }
+                            RowLayout {
+                                spacing: 8
+                                HoverHandler { id: onConfirmation; acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad }
+                                SessionActionButton {
+                                    id: cancel
+                                    pointerInGroup: onConfirmation.hovered && !visualFocus
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: grid.cellHeight
+                                    buttonIcon: "close"
+                                    buttonText: Translation.tr("Cancel")
+                                    KeyNavigation.right: confirm
+                                    onClicked: sessionRoot.restore(sessionRoot.pending)
+                                }
+                                SessionActionButton {
+                                    id: confirm
+                                    pointerInGroup: onConfirmation.hovered && !visualFocus
+                                    property bool rejectTap: false
+                                    onPressed: rejectTap = confirmationGuard.running
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: grid.cellHeight
+                                    buttonIcon: sessionRoot.actions[sessionRoot.lastChoice]?.icon ?? ""
+                                    buttonText: sessionRoot.actions[sessionRoot.lastChoice]?.title ?? ""
+                                    KeyNavigation.left: cancel
+                                    onClicked: {
+                                        if ((!keyboardActivation && rejectTap) || !GlobalStates.sessionOpen || !sessionRoot.confirming || GlobalStates.screenLocked)
+                                            return;
+                                        const action = sessionRoot.actions[sessionRoot.pending];
+                                        sessionRoot.hide();
+                                        action.run();
+                                    }
+                                }
+                            }
                         }
-                        KeyNavigation.left: sessionSleep
-                        KeyNavigation.right: sessionTaskManager
-                        KeyNavigation.down: sessionReboot
                     }
-                    SessionActionButton {
-                        id: sessionTaskManager
-                        size: Math.min(150, (sessionRoot.width - 70) / 4)
-                        appear: sessionRoot.appearAt(3)
-                        buttonIcon: "browse_activity"
-                        buttonText: Translation.tr("Task Manager")
-                        onClicked: {
-                            Session.launchTaskManager();
-                            sessionRoot.hide();
-                        }
-                        KeyNavigation.left: sessionLogout
-                        KeyNavigation.down: sessionFirmwareReboot
-                    }
-
-                    SessionActionButton {
-                        id: sessionHibernate
-                        size: Math.min(150, (sessionRoot.width - 70) / 4)
-                        appear: sessionRoot.appearAt(4)
-                        buttonIcon: "downloading"
-                        buttonText: Translation.tr("Hibernate")
-                        onClicked: {
-                            Session.hibernate();
-                            sessionRoot.hide();
-                        }
-                        KeyNavigation.up: sessionLock
-                        KeyNavigation.right: sessionShutdown
-                    }
-                    SessionActionButton {
-                        id: sessionShutdown
-                        size: Math.min(150, (sessionRoot.width - 70) / 4)
-                        appear: sessionRoot.appearAt(5)
-                        buttonIcon: "power_settings_new"
-                        buttonText: Translation.tr("Shutdown")
-                        onClicked: {
-                            Session.poweroff();
-                            sessionRoot.hide();
-                        }
-                        KeyNavigation.left: sessionHibernate
-                        KeyNavigation.right: sessionReboot
-                        KeyNavigation.up: sessionSleep
-                    }
-                    SessionActionButton {
-                        id: sessionReboot
-                        size: Math.min(150, (sessionRoot.width - 70) / 4)
-                        appear: sessionRoot.appearAt(6)
-                        buttonIcon: "restart_alt"
-                        buttonText: Translation.tr("Reboot")
-                        onClicked: {
-                            Session.reboot();
-                            sessionRoot.hide();
-                        }
-                        KeyNavigation.left: sessionShutdown
-                        KeyNavigation.right: sessionFirmwareReboot
-                        KeyNavigation.up: sessionLogout
-                    }
-                    SessionActionButton {
-                        id: sessionFirmwareReboot
-                        size: Math.min(150, (sessionRoot.width - 70) / 4)
-                        appear: sessionRoot.appearAt(7)
-                        buttonIcon: "settings_applications"
-                        buttonText: Translation.tr("Reboot to firmware settings")
-                        onClicked: {
-                            Session.rebootToFirmware();
-                            sessionRoot.hide();
-                        }
-                        KeyNavigation.up: sessionTaskManager
-                        KeyNavigation.left: sessionReboot
-                    }
-                }
-
-            }
-
-            ColumnLayout {
-                anchors {
-                    top: contentColumn.bottom
-                    topMargin: 10
-                    horizontalCenter: contentColumn.horizontalCenter
-                }
-                spacing: 10
-
-                Loader {
-                    Layout.alignment: Qt.AlignHCenter
-                    active: SessionWarnings.downloadRunning
-                    visible: active
-                    sourceComponent: DescriptionLabel {
-                        text: Translation.tr("There might be a download in progress. Check your Downloads folder.")
-                        textColor: Appearance.m3colors.m3onErrorContainer
-                        color: Appearance.m3colors.m3errorContainer
-                    }
-                }
-
-                Loader {
-                    Layout.alignment: Qt.AlignHCenter
-                    active: SessionWarnings.packageManagerRunning
-                    visible: active
-                    sourceComponent: DescriptionLabel {
-                        text: Translation.tr("Your package manager is running")
-                        textColor: Appearance.m3colors.m3onErrorContainer
-                        color: Appearance.m3colors.m3errorContainer
+                    ImpulseText {
+                        id: warnings
+                        Layout.fillWidth: true
+                        color: Impulse.accent
+                        wrapMode: Text.Wrap
+                        visible: text.length > 0
+                        text: [
+                            SessionWarnings.downloadRunning ? Translation.tr("There might be a download in progress. Check your Downloads folder.") : "",
+                            SessionWarnings.packageManagerRunning ? Translation.tr("Your package manager is running") : ""
+                        ].filter(Boolean).join("\n")
                     }
                 }
             }
-        }
-    }
-
-    component DescriptionLabel: Rectangle {
-        id: descriptionLabel
-        property string text
-        property color textColor: Appearance.colors.colOnTooltip
-        color: Appearance.colors.colTooltip
-        clip: true
-        radius: Appearance.rounding.normal
-        implicitHeight: descriptionLabelText.implicitHeight + 10 * 2
-        implicitWidth: descriptionLabelText.implicitWidth + 15 * 2
-
-        Behavior on implicitWidth {
-            animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
-        }
-
-        StyledText {
-            id: descriptionLabelText
-            anchors.centerIn: parent
-            color: descriptionLabel.textColor
-            text: descriptionLabel.text
         }
     }
 

@@ -8,7 +8,7 @@ StyledOverlayWidget {
     id: root
     fancyBorders: false // Crosshair should be see-through
     showCenterButton: true
-    opacity: 1 // The crosshair itself already has transparency if configured
+    opacity: actuallyPinned ? 1 : OverlayContext.reveal
     showClickabilityButton: false
     clickthrough: true
     resizable: false

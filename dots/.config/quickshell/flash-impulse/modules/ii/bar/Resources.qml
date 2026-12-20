@@ -19,25 +19,14 @@ MouseArea {
         anchors.leftMargin: 4
         anchors.rightMargin: 4
 
-        Resource {
-            // "memory" is the chip glyph, which reads as CPU — RAM takes the
-            // stacked-layers one instead.
-            iconName: "planner_review"
-            percentage: ResourceUsage.memoryUsedPercentage
-            warningThreshold: Config.options.bar.resources.memoryWarningThreshold
+        BarNetworkRate {
+            visible: Config.options.bar.resources.showNetworkSpeed && !root.alwaysShowAllResources
+            compact: true
+            Layout.rightMargin: 6
         }
 
         Resource {
-            iconName: "swap_horiz"
-            percentage: ResourceUsage.swapUsedPercentage
-            shown: (Config.options.bar.resources.alwaysShowSwap && percentage > 0) || 
-                (MprisController.activePlayer?.trackTitle == null) ||
-                root.alwaysShowAllResources
-            Layout.leftMargin: shown ? 6 : 0
-            warningThreshold: Config.options.bar.resources.swapWarningThreshold
-        }
-
-        Resource {
+            id: cpuMeter
             iconName: "memory"
             percentage: ResourceUsage.cpuUsage
             // Optionally show the htop-style aggregate (sum over all threads,
@@ -49,8 +38,16 @@ MouseArea {
             shown: Config.options.bar.resources.alwaysShowCpu ||
                 !(MprisController.activePlayer?.trackTitle?.length > 0) ||
                 root.alwaysShowAllResources
-            Layout.leftMargin: shown ? 6 : 0
             warningThreshold: Config.options.bar.resources.cpuWarningThreshold
+        }
+
+        Resource {
+            // "memory" is the chip glyph, which reads as CPU — RAM takes the
+            // stacked-layers one instead.
+            iconName: "planner_review"
+            Layout.leftMargin: cpuMeter.shown ? 6 : 0
+            percentage: ResourceUsage.memoryUsedPercentage
+            warningThreshold: Config.options.bar.resources.memoryWarningThreshold
         }
 
         Resource {
