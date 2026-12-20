@@ -11,7 +11,6 @@ import qs.modules.common.functions
 StyledImage {
     id: root
     required property var fileModelData
-    asynchronous: true
     fillMode: Image.PreserveAspectFit
 
     /**

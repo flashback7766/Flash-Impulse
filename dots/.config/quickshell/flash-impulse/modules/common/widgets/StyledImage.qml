@@ -6,7 +6,9 @@ import qs.modules.common.widgets
 import qs.modules.common.functions
 
 Image {
-    asynchronous: true
+    // The icon provider calls QIcon::fromTheme. KDE reloads its shared
+    // loader on theme changes, so keep those requests on the GUI thread.
+    asynchronous: !source.toString().startsWith("image://icon/")
     retainWhileLoading: true
     visible: opacity > 0
     opacity: (status === Image.Ready) ? 1 : 0

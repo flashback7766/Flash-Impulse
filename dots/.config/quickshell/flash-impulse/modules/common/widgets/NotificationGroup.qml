@@ -174,7 +174,6 @@ MouseArea { // Notification group area
                             height: 27
                             sourceSize: Qt.size(54, 54)
                             source: root.notificationGroup?.appIcon ? Quickshell.iconPath(root.notificationGroup.appIcon, "") : ""
-                            asynchronous: true
                         }
                         MaterialSymbol {
                             anchors.centerIn: parent
