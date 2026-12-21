@@ -38,3 +38,92 @@ assert.equal(setting("window_gap"), metric("groupGap"))
 assert.equal(setting("gaps_out"), metric("panelInset"))
 assert.equal(setting("monitor_gap"), metric("panelInset"))
 assert.doesNotMatch(rules, /dropdown-terminal.*rounding\s*=/)
+
+// Style helpers: per-monitor settings separate from geometry.
+vm.runInNewContext(fs.readFileSync("dots/.config/quickshell/flash-impulse/modules/ii/background/desktop/styles.js", "utf8"), layout)
+const styleCatalog = {
+    clock: {minW: 240, minH: 110},
+    terminal: {minW: 300, minH: 180, minOpacity: 35}
+}
+assert.equal(layout.percent(0, 50), 0)
+assert.equal(layout.percent(35.6, 50), 36)
+assert.equal(layout.percent(-7, 50), 0)
+assert.equal(layout.percent(140, 50), 100)
+assert.equal(layout.percent(NaN, 50), 50)
+assert.equal(layout.percent(Infinity, 50), 50)
+assert.equal(layout.percent("50", 50), 50)
+assert.equal(layout.percent(undefined, 50), 50)
+
+const rawStyles = {
+    clock: {opacity: 42.6, blur: 120},
+    terminal: {opacity: 10, blur: -3},
+    unknown: {opacity: 50, blur: 10}
+}
+const plain = value => JSON.parse(JSON.stringify(value))
+const cleanStyles = layout.restoreStyles(rawStyles, styleCatalog)
+assert.deepEqual(plain(cleanStyles), {
+    clock: {opacity: 43, blur: 100},
+    terminal: {opacity: 35, blur: 0}
+})
+assert.notEqual(cleanStyles, rawStyles)
+assert.notEqual(cleanStyles.clock, rawStyles.clock)
+assert.deepEqual(plain(layout.restoreStyles({
+    clock: {opacity: NaN, blur: "bad"},
+    terminal: {},
+    unknown: {opacity: 1}
+}, styleCatalog)), {})
+assert.deepEqual(plain(layout.restoreStyles(null, styleCatalog)), {})
+assert.deepEqual(plain(layout.restoreStyles({clock: {opacity: 0, blur: 0}}, styleCatalog)), {
+    clock: {opacity: 0, blur: 0}
+})
+assert.deepEqual(plain(layout.restoreStyles(cleanStyles, styleCatalog)), plain(cleanStyles))
+
+const baseStyles = {clock: {opacity: 40, blur: 15}, terminal: {blur: 8}}
+const withZero = layout.setStyle(baseStyles, "clock", "opacity", 0)
+assert.deepEqual(plain(withZero.clock), {opacity: 0, blur: 15})
+assert.deepEqual(plain(withZero.terminal), {blur: 8})
+assert.deepEqual({...baseStyles.clock}, {opacity: 40, blur: 15})
+assert.notEqual(withZero, baseStyles)
+assert.notEqual(withZero.clock, baseStyles.clock)
+
+const resetOne = layout.setStyle(withZero, "clock", "opacity", null)
+assert.deepEqual(plain(resetOne.clock), {blur: 15})
+assert.deepEqual(plain(resetOne.terminal), {blur: 8})
+assert.deepEqual(plain(withZero.clock), {opacity: 0, blur: 15})
+const resetAll = layout.setStyle(resetOne, "clock", "blur", null)
+assert.deepEqual(plain(resetAll), {terminal: {blur: 8}})
+const resetTerminal = layout.setStyle(resetAll, "terminal", "blur", null)
+assert.deepEqual(plain(resetTerminal), {})
+
+const ignoredField = layout.setStyle(baseStyles, "clock", "volume", 5)
+assert.deepEqual(plain(ignoredField), plain(baseStyles))
+const ignoredValue = layout.setStyle(baseStyles, "clock", "blur", NaN)
+assert.deepEqual(plain(ignoredValue), plain(baseStyles))
+const terminalMin = layout.restoreStyles(
+    layout.setStyle({}, "terminal", "opacity", 10), styleCatalog)
+assert.deepEqual(plain(terminalMin), {terminal: {opacity: 35}})
+assert.equal(layout.setStyle({}, "clock", "blur", 48.7).clock.blur, 49)
+
+// Every option in the editor must round-trip independently of the geometry.
+for (const key of Object.keys(layout.content)) {
+    const fields = layout.sections(key).flat()
+    assert.equal(new Set(fields.map(f => f.name)).size, fields.length, key)
+    assert.deepEqual(plain(layout.resolve(key)), plain(layout.defaults[key]))
+    for (const field of fields) {
+        const value = {flag: false, range: field.max, font: "Roboto", pattern: "dd MMMM",
+            color: "#aa7F2F", choice: 1}[field.type]
+        const draft = layout.setStyle({}, key, field.name, value)
+        const restored = layout.restoreStyles(plain(draft), {[key]: spec})
+        assert.deepEqual(plain(restored), {[key]: {[field.name]: value}})
+        assert.equal(layout.resolve(key, restored[key])[field.name], value)
+        assert.deepEqual(plain(layout.setStyle(draft, key, field.name, null)), {})
+    }
+}
+assert.deepEqual(plain(layout.restoreStyles({
+    clock: {font: " Roboto ", dateFont: "a\nb", accent: "#abc", seconds: "false",
+        timeMode: 20, dateMode: -1, datePattern: "x".repeat(61), weight: 679, header: true},
+    terminal: {fontSize: -8, images: false, scrollSpeed: 1150, weight: 500}
+}, styleCatalog)), {
+    clock: {font: "Roboto", weight: 700},
+    terminal: {fontSize: 9, images: false, scrollSpeed: 300}
+})

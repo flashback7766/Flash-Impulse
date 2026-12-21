@@ -57,3 +57,7 @@ function insert(items, key, catalog, width, height) {
     }
     return Object.assign({}, items, { [key]: store(best.x, best.y, best.w, best.h, width, height) })
 }
+
+function percent(value, fallback) {
+    return Number.isFinite(value) ? Math.round(clamp(value, 0, 100)) : fallback
+}

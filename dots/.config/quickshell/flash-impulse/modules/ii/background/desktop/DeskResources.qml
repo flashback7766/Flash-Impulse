@@ -1,109 +1,155 @@
+pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Layouts
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
 
-Item {
+DeskSurface {
     id: root
-    required property bool editing
-
     implicitWidth: 230
     implicitHeight: 144
 
-    readonly property real cpuPercent: Math.max(0, Math.min(100,
-        Math.round(ResourceUsage.cpuUsage * 100)))
-    readonly property real ramPercent: Math.max(0, Math.min(100,
-        Math.round(ResourceUsage.memoryUsedPercentage * 100)))
-    readonly property bool gpuAvailable: ResourceUsage.gpuDetected
-    readonly property real gpuPercent: gpuAvailable
-        ? Math.max(0, Math.min(100, Math.round(ResourceUsage.gpuUsage))) : 0
+    // Use the histories already sampled for the bar. No per-widget polling.
+    readonly property bool wantsVram: ResourceUsage.gpuDetected && ResourceUsage.vramTotal > 0
+    readonly property bool autoColumns: width >= 384 && width >= 1.95 * height
+    readonly property bool showVram: wantsVram && (settings.vram === 1
+        || !settings.vram && (autoColumns ? width >= 560 : height >= 256))
+    readonly property bool showCpu: settings.cpu
+    readonly property int count: Number(showCpu) + Number(settings.ram) + Number(settings.gpu) + Number(showVram)
+    readonly property bool columns: width >= count * 92 && (settings.arrangement === 2 || !settings.arrangement && autoColumns)
+    readonly property int spacing: columns ? inset : Math.min(gap, Math.round(height / Math.max(count, 1) / 5))
 
-    ColumnLayout {
+    DeskText {
+        widget: root
+        visible: !root.count
         anchors.fill: parent
-        anchors.margins: Impulse.cardInset
-        spacing: Impulse.gap
+        anchors.margins: root.inset
+        horizontalAlignment: Text.AlignHCenter
+        verticalAlignment: Text.AlignVCenter
+        text: Translation.tr("No fields selected")
+        color: root.muted
+    }
 
-        component MeterRow: ColumnLayout {
-            id: meter
-            property string label
-            property string symbol
-            property real percent: 0
-            property color tint: Impulse.warm
-            property bool available: true
+    component Metric: Item {
+        id: meter
+        required property int slot
+        required property string label
+        required property color tint
+        required property real level
+        required property list<real> history
+        property string detail
+        property bool available: true
 
-            spacing: 5
+        readonly property bool below: root.settings.charts && (root.columns || height >= 76)
+        readonly property int numberSize: Math.max(16, Math.min(44, Math.round(root.fitScale * (
+            below ? Math.min(height * 0.31, width * 0.21) : Math.min(height * 0.52, width * 0.21)))))
+        readonly property int labelSize: Math.max(root.captionSize, Math.round(numberSize * 0.49))
+        width: root.columns ? (parent.width - (root.count - 1) * root.spacing) / Math.max(root.count, 1) : parent.width
+        height: root.columns ? parent.height : (parent.height - (root.count - 1) * root.spacing) / Math.max(root.count, 1)
+        x: root.columns ? slot * (width + root.spacing) : 0
+        y: root.columns ? 0 : slot * (height + root.spacing)
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Impulse.iconGap
-
-                MaterialSymbol {
-                    text: meter.symbol
-                    iconSize: 16
-                    color: meter.available ? meter.tint : Impulse.muted
-                    Layout.alignment: Qt.AlignVCenter
-                }
-
-                ImpulseText {
-                    text: meter.label
-                    color: Impulse.muted
-                    font.pixelSize: 11
-                    font.letterSpacing: 0.6
-                    weight: 650
-                    Layout.fillWidth: true
-                }
-
-                ImpulseText {
-                    text: meter.available ? Math.round(meter.percent) + "%" : Translation.tr("N/A")
-                    color: meter.available ? Impulse.ink : Impulse.muted
-                    font.pixelSize: 13
-                    font.features: ({ "tnum": 1 })
-                    weight: 650
-                }
+        Item {
+            id: heading
+            width: parent.width
+            anchors.verticalCenter: meter.below ? undefined : parent.verticalCenter
+            height: meter.below ? Math.ceil(meter.numberSize * 1.26) : parent.height
+            DeskText {
+                widget: root
+                id: name
+                anchors.verticalCenter: parent.verticalCenter
+                text: meter.label
+                font.pixelSize: meter.labelSize
+                font.letterSpacing: 0.55
+                weight: 690
+                color: meter.available ? meter.tint : root.muted
             }
+            DeskText {
+                widget: root
+                id: info
+                anchors.left: name.right
+                anchors.leftMargin: root.gap
+                anchors.verticalCenter: parent.verticalCenter
+                visible: root.settings.detail && meter.available && !!text && (meter.below
+                    ? parent.width > meter.numberSize * 3 + root.captionSize * 9
+                    : parent.width >= 280)
+                text: meter.detail
+                font.pixelSize: root.captionSize
+                color: root.muted
+                font.features: ({ "tnum": 1 })
+            }
+            DeskText {
+                widget: root
+                id: value
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.right: parent.right
+                text: meter.available ? Math.round(100 * Math.max(0, Math.min(1, meter.level))) + "%" : "—"
+                font.pixelSize: meter.numberSize
+                weight: 660
+                font.features: ({ "tnum": 1 })
+            }
+        }
 
+        Item {
+            visible: meter.available && root.settings.charts
+            x: meter.below ? 0 : Math.round(meter.labelSize * 3.25) + (info.visible ? root.captionSize * 5 : 0) + root.gap
+            y: meter.below ? heading.height + Impulse.tightGap : Math.round(parent.height * 0.12)
+            width: meter.below ? parent.width : Math.max(0, parent.width - x - Math.ceil(meter.numberSize * 2.8) - root.gap)
+            height: Math.max(0, parent.height - y - (meter.below ? 0 : y))
             Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 5
-                radius: height / 2
-                color: Impulse.field
-
-                Rectangle {
-                    width: meter.available ? parent.width * Math.max(0, Math.min(1, meter.percent / 100)) : 0
-                    height: parent.height
-                    radius: parent.radius
-                    color: meter.tint
-                }
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: 1
+                color: Qt.alpha(root.ink, 0.12)
+            }
+            Graph {
+                anchors.fill: parent
+                values: visible ? meter.history : []
+                color: meter.tint
+                fillOpacity: 0.16
             }
         }
+    }
 
-        MeterRow {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
+    Item {
+        anchors.fill: parent
+        anchors.margins: root.inset
+        Metric {
+            visible: root.showCpu
+            slot: 0
             label: "CPU"
-            symbol: "memory"
-            percent: root.cpuPercent
-            tint: Impulse.warm
+            tint: root.accent
+            level: ResourceUsage.cpuUsage
+            history: ResourceUsage.cpuUsageHistory
+            detail: ResourceUsage.cpuTemp > 0 ? ResourceUsage.cpuTemp + "°C" : ""
         }
-
-        MeterRow {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
+        Metric {
+            visible: root.settings.ram
+            slot: Number(root.showCpu)
             label: "RAM"
-            symbol: "planner_review"
-            percent: root.ramPercent
-            tint: Impulse.dark ? "#b1d8bc" : "#427654"
+            tint: root.settings.ramColor || (Impulse.dark ? "#b1d8bc" : "#326646")
+            level: ResourceUsage.memoryUsedPercentage
+            history: ResourceUsage.memoryUsageHistory
+            detail: ResourceUsage.kbToGbString(ResourceUsage.memoryUsed)
         }
-
-        MeterRow {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
+        Metric {
+            visible: root.settings.gpu
+            slot: Number(root.showCpu) + Number(root.settings.ram)
             label: "GPU"
-            symbol: "developer_board"
-            percent: root.gpuPercent
-            tint: Impulse.blue
-            available: root.gpuAvailable
+            tint: root.settings.gpuColor || Impulse.blue
+            available: ResourceUsage.gpuDetected
+            level: ResourceUsage.gpuUsage / 100
+            history: ResourceUsage.gpuUsageHistory
+            detail: ResourceUsage.gpuTemp > 0 ? ResourceUsage.gpuTemp + "°C" : ""
+        }
+        Metric {
+            visible: root.showVram
+            slot: root.count - 1
+            label: "VRAM"
+            tint: root.settings.vramColor || (Impulse.dark ? "#d2b8fb" : "#694094")
+            level: ResourceUsage.vramUsedPercentage
+            history: visible ? ResourceUsage.vramUsageHistory : []
+            detail: (ResourceUsage.vramUsed / 1073741824).toFixed(1) + " GB"
         }
     }
 }

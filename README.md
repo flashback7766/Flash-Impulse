@@ -95,14 +95,24 @@ Right-click or long-press empty wallpaper on the monitor you want to edit.
 Choose a preset or toggle individual widgets. Drag a widget to move it, pull
 its lower-right corner to resize it, or use × to remove it. Collapse the
 gallery or move the toolbar to the opposite edge if it gets in the way.
-Grid snapping and card opacity are independent for each monitor.
+Each monitor has its own layout, grid snapping, opacity and blur defaults.
+
+Select a widget on the desktop or use its tune button in the gallery.
+**Surface** controls the background, text and accent colors, corners, padding,
+opacity and blur. Reset an individual slider to inherit the monitor setting.
+**Text** includes a searchable font picker and live sample. Clock digits and
+the date can use separate fonts. **Details** controls the content and layout
+of each widget, including clock formats, resource graphs and media controls.
+Use **Size** for precise position and dimensions. Widgets adapt to the space
+available and keep their settings when removed and added again.
 
 **Done** saves the layout for that output. **Cancel** discards the draft.
 Choose **Empty** and save to clear the board. The separate wallpaper clock and
 weather settings still take priority when enabled. The player hides without a
-media session. The optional Fastfetch widget uses the system `fastfetch`
-executable every ten seconds with a fixed set of local modules. It pauses on
-lock and fullscreen. Weather uses the shell’s existing location settings.
+media session unless **Show when idle** is on. The optional Fastfetch widget
+uses the system `fastfetch` executable and six local modules. Its refresh
+interval defaults to ten seconds. It pauses on lock and fullscreen.
+Weather uses the shell’s existing location settings.
 
 Notes are shared between outputs, saved locally as plain text
 and hidden on the lock screen. Removing the note widget keeps its text.
@@ -111,11 +121,12 @@ and hidden on the lock screen. Removing the note widget keeps its text.
 you save the layout. Install `tmux` and Python 3 on existing installations.
 Click inside to type. Drag to select, use Ctrl+Shift+C/V to copy and paste,
 and scroll with the wheel or Shift+PageUp/PageDown. Confirm multiline paste
-with the check mark. The card opacity slider changes the background alone.
-The terminal keeps at least 35% opacity over a blurred crop of the desktop
-wallpaper. Other widgets can still go down to 0%.
+with the check mark. Right-click for clipboard actions. The terminal keeps
+at least 35% background opacity. Other widgets can go down to 0%.
+Blur samples only the static wallpaper behind a translucent widget.
 Programs requesting mouse input receive clicks, drags, wheel events and
-motion in SGR or legacy format. Hold Shift to select text locally.
+motion in SGR or legacy format. Hold Shift to select text locally or to
+open the clipboard menu while an application uses the mouse.
 
 Removing the widget, locking the screen or reloading Quickshell detaches the
 view. Add it back on the same monitor to reconnect to running commands.

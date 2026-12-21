@@ -8,6 +8,7 @@ import qs.modules.common.widgets
 Shape {
     id: root
     required property bool playing
+    property color ink: Impulse.accent
     property real phase: playing ? 1 : 0
     width: 22
     height: 22
@@ -15,7 +16,7 @@ Shape {
     Behavior on phase { ImpulseMove { time: 275 } }
     ShapePath {
         strokeWidth: -1
-        fillColor: Impulse.accent
+        fillColor: root.ink
         startX: 5
         startY: 3
         PathLine { x: 12 - 3 * root.phase; y: 7 - 4 * root.phase }
@@ -25,7 +26,7 @@ Shape {
     }
     ShapePath {
         strokeWidth: -1
-        fillColor: Impulse.accent
+        fillColor: root.ink
         startX: 11.75 + 1.25 * root.phase
         startY: 6.86 - 3.86 * root.phase
         PathLine { x: 19 - 2 * root.phase; y: 11 - 8 * root.phase }

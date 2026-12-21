@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.services
 
 // Draggable and resizable frame for desktop widgets inside a pre-inset usable area.
 // Renders no card background; caller content fills `body` via the default `content` alias.
@@ -11,6 +12,7 @@ Item {
     required property var entry
     required property bool editing
     required property bool snap
+    required property bool selected
     required property string label
     required property int minW
     required property int minH
@@ -19,6 +21,7 @@ Item {
 
     signal placed(real px, real py, real pw, real ph)
     signal removeRequested()
+    signal customizeRequested()
 
     readonly property int _grid: 16
     readonly property int _magnet: 10
@@ -30,6 +33,7 @@ Item {
 
     // 0: idle, 1: dragging, 2: resizing
     property int _mode: 0
+    property bool _dragStarted: false
     readonly property bool _gesturing: _mode !== 0
     property point _origin: Qt.point(0, 0)
     property rect _initial: Qt.rect(0, 0, 0, 0)
@@ -109,6 +113,7 @@ Item {
         _origin = sourceItem.mapToItem(root.parent, mx, my)
         _initial = Qt.rect(root.x, root.y, root.width, root.height)
         _preview = _initial
+        _dragStarted = false
         _mode = mode
     }
 
@@ -118,6 +123,10 @@ Item {
         const dx = pt.x - _origin.x
         const dy = pt.y - _origin.y
         if (_mode === 1) {
+            // A slightly unsteady tap should open the inspector, never snap
+            // an off-grid widget to a different position.
+            if (!_dragStarted && Math.max(Math.abs(dx), Math.abs(dy)) < Qt.styleHints.startDragDistance) return
+            _dragStarted = true
             const nx = _snapPos(_initial.x + dx, _parentW, _initial.width)
             const ny = _snapPos(_initial.y + dy, _parentH, _initial.height)
             _preview = Qt.rect(nx, ny, _initial.width, _initial.height)
@@ -130,6 +139,11 @@ Item {
 
     function _commitGesture() {
         if (!_gesturing) return
+        if (_mode === 1 && !_dragStarted) {
+            _mode = 0
+            root.customizeRequested()
+            return
+        }
         const fx = root.x
         const fy = root.y
         const fw = root.width
@@ -191,7 +205,7 @@ Item {
             enabled: root.editing
             opacity: 1
             padding: 0
-            Accessible.name: root.label.length > 0 ? "Remove " + root.label : "Remove"
+            Accessible.name: Translation.tr("Remove %1").arg(root.label)
             onClicked: root.removeRequested()
 
             background: Item {}
@@ -247,7 +261,7 @@ Item {
                 width: 24
                 height: 24
                 radius: Impulse.controlRadius
-                color: root._mode === 2
+                color: root._mode === 2 || root.selected
                     ? Impulse.warmTint
                     : (resizeArea.containsMouse ? Impulse.surface : Qt.alpha(Impulse.card, 0.92))
                 Behavior on color { ColorAnimation { duration: Impulse.ms(110) } }
@@ -256,7 +270,7 @@ Item {
                     anchors.centerIn: parent
                     text: "south_east"
                     iconSize: 14
-                    color: (root._mode === 2 || resizeArea.containsMouse)
+                    color: (root._mode === 2 || root.selected || resizeArea.containsMouse)
                         ? Impulse.accent
                         : Impulse.muted
                 }

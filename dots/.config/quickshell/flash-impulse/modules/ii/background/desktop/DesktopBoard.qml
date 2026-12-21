@@ -6,6 +6,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
 import "layout.js" as Layout
+import "styles.js" as Styles
 
 Item {
     id: board
@@ -36,11 +37,50 @@ Item {
     property bool snap: true
     property bool toolsAbove: false
     property int backdrop: 90
+    property int blur: 60
+    property var styles: ({})
+    property string selected: ""
     property string raised: ""
+    readonly property int usableWidth: area.width
+    readonly property int usableHeight: area.height
+    readonly property var selectedBox: selected && draft[selected]
+        ? Layout.geometry(draft[selected], catalog[selected], area.width, area.height) : null
+    readonly property int defaultOpacity: editing ? backdrop : Layout.percent(saved?.backdrop, 90)
+    readonly property int defaultBlur: editing ? blur : Layout.percent(saved?.blur, 60)
+    readonly property var activeStyles: editing ? styles : Styles.restoreStyles(saved?.styles, catalog)
+    readonly property bool canBlur: !!wallpaperItem && !fullscreen && visible
+        && GraphicsInfo.api !== GraphicsInfo.Software && !(GameMode.active && Config.options.gameMode.disableBlur)
     readonly property var activeItems: editing ? draft : saved ? Layout.restore(saved.items, catalog) : preset(1)
     readonly property bool legacyClock: Config.options.background.widgets.clock.enable && !Config.options.background.widgets.clock.showOnlyWhenLocked
     readonly property bool legacyWeather: Config.options.background.widgets.weather.enable
 
+    function opacityFor(key) {
+        return Math.max(catalog[key]?.minOpacity ?? 0, activeStyles[key]?.opacity ?? defaultOpacity)
+    }
+    function blurFor(key) {
+        return activeStyles[key]?.blur ?? defaultBlur
+    }
+    function customize(key) {
+        selected = key
+        raised = key
+        toolbar.item.expanded = true
+    }
+    function setAppearance(field, value) {
+        if (selected) styles = Styles.setStyle(styles, selected, field, value)
+        else if (field === "opacity") backdrop = value
+        else blur = value
+    }
+    function place(key, x, y, w, h) {
+        draft = Object.assign({}, draft, {
+            [key]: Layout.store(x, y, w, h, area.width, area.height)
+        })
+        raised = key
+    }
+    function resetStyle() {
+        const next = Object.assign({}, styles)
+        delete next[selected]
+        styles = next
+    }
     function preset(index) {
         let result = {}
         for (const key of presets[index].keys) {
@@ -51,6 +91,7 @@ Item {
     }
     function toggle(key) {
         if (draft[key]) {
+            if (selected === key) selected = ""
             const updated = Object.assign({}, draft)
             delete updated[key]
             draft = updated
@@ -63,7 +104,7 @@ Item {
         if (!editing) return
         if (save) {
             const other = Persistent.states.desktopLayouts.filter(item => item?.output !== output)
-            Persistent.states.desktopLayouts = other.concat([{output, items: draft, snap, backdrop}])
+            Persistent.states.desktopLayouts = other.concat([{output, items: draft, snap, backdrop, blur, styles}])
         }
         GlobalStates.desktopEditor = ""
     }
@@ -72,9 +113,12 @@ Item {
             toolsAbove = false
             draft = saved ? Layout.restore(saved.items, catalog) : preset(1)
             snap = saved?.snap ?? true
-            backdrop = saved?.backdrop ?? 90
+            backdrop = Layout.percent(saved?.backdrop, 90)
+            blur = Layout.percent(saved?.blur, 60)
+            styles = Styles.restoreStyles(saved?.styles, catalog)
             forceActiveFocus()
         }
+        selected = ""
         raised = ""
     }
     Keys.onEscapePressed: finish(false)
@@ -117,6 +161,7 @@ Item {
                 required property string modelData
                 readonly property var spec: board.catalog[modelData]
                 readonly property var placement: board.activeItems[modelData]
+                readonly property var settings: Styles.resolve(modelData, board.activeStyles[modelData])
                 readonly property bool legacy: (modelData === "clock" && board.legacyClock) || (modelData === "weather" && board.legacyWeather)
                 active: !!placement && !legacy && (modelData !== "fastfetch" || !board.fullscreen) && board.visible && !GlobalStates.screenLocked
                 anchors.fill: parent
@@ -130,23 +175,21 @@ Item {
                         minH: slot.spec.minH
                         editing: board.editing
                         snap: board.snap
+                        selected: board.selected === slot.modelData
                         label: slot.spec.title
-                        visible: editing || slot.modelData !== "player" || (body.item?.available ?? false)
-                        onPlaced: (px,py,pw,ph) => {
-                            board.draft = Object.assign({}, board.draft, {
-                                [slot.modelData]: Layout.store(px,py,pw,ph,area.width,area.height)
-                            })
-                            board.raised = slot.modelData
-                        }
+                        visible: editing || slot.modelData !== "player" || slot.settings.keepIdle || (body.item?.available ?? false)
+                        onPlaced: (px, py, pw, ph) => board.place(slot.modelData, px, py, pw, ph)
+                        onCustomizeRequested: board.customize(slot.modelData)
                         onRemoveRequested: board.toggle(slot.modelData)
                         Loader {
+                            id: effect
                             anchors.fill: parent
-                            active: slot.modelData === "terminal" && tint.color.a < 1
-                                && !!board.wallpaperItem && !board.fullscreen
-                                && GraphicsInfo.api !== GraphicsInfo.Software
-                                && !(GameMode.active && Config.options.gameMode.disableBlur)
-                            sourceComponent: TerminalBackdrop {
+                            readonly property int amount: board.blurFor(slot.modelData)
+                            active: frame.visible && board.canBlur && amount > 0 && tint.color.a < 1
+                            sourceComponent: WidgetBackdrop {
                                 wallpaper: board.wallpaperItem
+                                strength: effect.amount
+                                cornerRadius: tint.radius
                                 // Area and frame offsets also change during drag and reflow.
                                 origin: Qt.point(area.x + frame.x, area.y + frame.y)
                             }
@@ -154,11 +197,12 @@ Item {
                         Rectangle {
                             id: tint
                             anchors.fill: parent
-                            visible: slot.modelData !== "clock"
-                            radius: Impulse.cardRadius
-                            readonly property int opacityPercent: board.editing ? board.backdrop : (board.saved?.backdrop ?? 90)
-                            color: Qt.alpha(Impulse.base, Math.max(slot.spec.minOpacity ?? 0, opacityPercent) / 100)
-                            Behavior on color { ColorAnimation { duration: Impulse.ms(145) } }
+                            radius: Math.min(slot.settings.radius, width / 2, height / 2)
+                            color: Qt.alpha(slot.settings.background || Impulse.base, board.opacityFor(slot.modelData) / 100)
+                            Behavior on color {
+                                enabled: !board.editing
+                                ColorAnimation { duration: Impulse.ms(145) }
+                            }
                         }
                         ImpulseText {
                             anchors.centerIn: parent
@@ -171,7 +215,10 @@ Item {
                             active: slot.modelData !== "weather" || !!board.saved?.items?.weather || Config.options.bar.weather.enable
                             anchors.fill: parent
                             Component.onCompleted: {
-                                const properties = { editing: Qt.binding(() => board.editing) }
+                                const properties = {
+                                    editing: Qt.binding(() => board.editing),
+                                    settings: Qt.binding(() => slot.settings)
+                                }
                                 if (slot.modelData === "terminal") {
                                     properties.output = board.output
                                     properties.committed = Qt.binding(() => !!board.saved?.items?.terminal)
@@ -184,13 +231,14 @@ Item {
             }
         }
         Loader {
+            id: toolbar
             anchors.horizontalCenter: parent.horizontalCenter
             // One positional binding avoids a transient top+bottom stretch.
             y: board.toolsAbove ? 0 : parent.height - height
             height: item?.implicitHeight ?? 0
             z: 5
             active: board.editing
-            sourceComponent: DesktopTools { target: board }
+            sourceComponent: DesktopTools { target: board; availableHeight: area.height }
         }
     }
 }

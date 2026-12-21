@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
@@ -11,6 +12,7 @@ import "keys.js" as TerminalKeys
 Item {
     id: root
     required property bool editing
+    required property var settings
     required property string output
     required property bool committed
     property bool missing: false
@@ -22,7 +24,7 @@ Item {
     property int tracking: 0
     property var pictures: []
     readonly property real cellWidth: Math.max(1, metrics.contentWidth / 8)
-    readonly property bool reporting: tracking > 0 && !editing && !offset && !pendingPaste && client.running
+    readonly property bool reporting: settings.mouse && tracking > 0 && !editing && !offset && !pendingPaste && client.running
 
     function report(action, button, px, py, mods, count = 1) {
         const x = Math.floor(px / cellWidth) + 1
@@ -61,9 +63,11 @@ Item {
     }
     onEditingChanged: {
         pendingPaste = ""
+        if (editing) contextMenu.close()
         if (!editing) resize.restart()
     }
     onCommittedChanged: if (committed) resize.restart()
+    onCellWidthChanged: resize.restart()
     onColsChanged: resize.restart()
     onRowsChanged: resize.restart()
     Component.onCompleted: resize.restart()
@@ -90,7 +94,7 @@ Item {
                 }
             }
         }
-        onExited: { root.pictures = []; root.tracking = 0; root.ended = true; root.screenHtml = ""; root.pendingPaste = "" }
+        onExited: { root.pendingPaste = ""; root.pictures = []; root.tracking = 0; root.ended = true; root.screenHtml = ""; root.pendingPaste = "" }
     }
     // RichText uses rounded QTextDocument line boxes. FontMetrics alone can
     // overestimate the number of rows and clip the bottom of a TUI.
@@ -103,70 +107,10 @@ Item {
         text: "<pre style='margin:0'>MMMMMMMM<br>MMMMMMMM</pre>"
         readonly property real rowHeight: Math.max(1, Math.ceil(contentHeight / 2))
     }
-    RowLayout {
-        id: header
-        anchors { top: parent.top; left: parent.left; right: parent.right; margins: Impulse.cardInset }
-        height: 28
-        spacing: Impulse.iconGap
-        MaterialSymbol {
-            text: "terminal"
-            iconSize: 18
-            color: view.activeFocus && !root.editing ? Impulse.accent : Impulse.muted
-        }
-        ImpulseText {
-            Layout.fillWidth: true
-            color: Impulse.ink
-            text: root.pendingPaste ? Translation.tr("Paste multiple lines?") : Translation.tr("Terminal")
-            weight: 620
-        }
-        ImpulseText {
-            visible: !root.pendingPaste
-            color: Impulse.muted
-            font.pixelSize: 12
-            text: (root.offset ? "↑ " + root.offset + "   " : "") + root.cols + " × " + root.rows
-        }
-        component Tool: ImpulseButton {
-            required property string symbol
-            implicitWidth: 32
-            implicitHeight: 30
-            enabled: !root.editing
-            MaterialSymbol { anchors.centerIn: parent; text: parent.symbol; iconSize: 17; color: Impulse.ink }
-        }
-        Tool {
-            visible: !!root.pendingPaste
-            symbol: "close"
-            Accessible.name: Translation.tr("Cancel")
-            onClicked: { root.pendingPaste = ""; view.forceActiveFocus() }
-        }
-        Tool {
-            visible: !root.pendingPaste && view.selectedText.length > 0
-            symbol: "content_copy"
-            Accessible.name: Translation.tr("Copy")
-            onClicked: { view.copy(); view.deselect(); view.forceActiveFocus() }
-        }
-        Tool {
-            visible: client.running && !root.editing
-            symbol: root.pendingPaste ? "check" : "content_paste"
-            Accessible.name: Translation.tr("Paste")
-            onClicked: {
-                if (root.pendingPaste) {
-                    root.send({paste:root.pendingPaste})
-                    root.pendingPaste = ""
-                } else root.paste()
-                view.forceActiveFocus()
-            }
-        }
-        Tool {
-            visible: root.ended
-            symbol: "refresh"
-            Accessible.name: Translation.tr("Restart")
-            onClicked: { root.start(); view.forceActiveFocus() }
-        }
-    }
     TextEdit {
         id: view
-        anchors { top: header.bottom; bottom: parent.bottom; left: parent.left; right: parent.right
-                  margins: Impulse.cardInset; topMargin: Impulse.gap }
+        anchors.fill: parent
+        anchors.margins: Math.round(Impulse.cardInset * root.settings.padding / 100)
         clip: true
         enabled: !root.editing
         readOnly: true
@@ -174,11 +118,11 @@ Item {
         persistentSelection: true
         textFormat: TextEdit.RichText
         text: root.screenHtml
-        color: Impulse.ink
-        selectionColor: "#875635"
+        color: root.settings.ink || Impulse.ink
+        selectionColor: root.settings.accent || "#875635"
         selectedTextColor: "white"
-        font.family: Appearance.font.family.monospace
-        font.pixelSize: 14
+        font.family: root.settings.font || Appearance.font.family.monospace
+        font.pixelSize: root.settings.fontSize
         font.kerning: false
         font.features: ({"liga":0,"calt":0})
         wrapMode: TextEdit.NoWrap
@@ -205,7 +149,7 @@ Item {
             if (key) { view.deselect(); root.send({key}) }
         }
         Repeater {
-            model: root.pictures
+            model: root.settings.images ? root.pictures : []
             delegate: Image {
                 required property var modelData
                 x: modelData.x * root.cellWidth
@@ -220,19 +164,29 @@ Item {
         MouseArea {
             id: pointer
             anchors.fill: parent
-            acceptedButtons: root.reporting ? Qt.LeftButton | Qt.MiddleButton | Qt.RightButton : Qt.NoButton
+            acceptedButtons: root.reporting ? Qt.LeftButton | Qt.MiddleButton | Qt.RightButton : Qt.RightButton
             hoverEnabled: root.tracking === 1003
             preventStealing: true
             property int lastX: -1
             property int lastY: -1
             property int held: 3
             onPressed: event => {
+                if (event.button === Qt.RightButton && (!root.reporting || event.modifiers & Qt.ShiftModifier)) {
+                    if (!root.pendingPaste && client.running) {
+                        view.forceActiveFocus()
+                        contextMenu.x = Math.max(0, Math.min(view.x + event.x, root.width - contextMenu.width))
+                        contextMenu.y = Math.max(0, Math.min(view.y + event.y, root.height - contextMenu.height))
+                        contextMenu.open()
+                    }
+                    return
+                }
                 if (event.modifiers & Qt.ShiftModifier) { event.accepted = false; return }
                 view.forceActiveFocus()
                 held = event.button === Qt.LeftButton ? 0 : event.button === Qt.MiddleButton ? 1 : 2
                 root.report("press", held, event.x, event.y, event.modifiers)
             }
             onReleased: event => {
+                if (held === 3) return
                 root.report("release", held, event.x, event.y, event.modifiers)
                 held = 3
             }
@@ -241,12 +195,12 @@ Item {
                 held = 3
             }
             onPositionChanged: event => {
-                if (root.tracking >= 1002 && !(event.modifiers & Qt.ShiftModifier))
+                if (root.reporting && !contextMenu.visible && root.tracking >= 1002 && !(event.modifiers & Qt.ShiftModifier))
                     root.report("move", held, event.x, event.y, event.modifiers)
             }
             onWheel: event => {
-                root.wheelDelta += Math.abs(event.angleDelta.y) === 120 ? event.angleDelta.y / 120
-                    : event.pixelDelta.y ? event.pixelDelta.y / metrics.rowHeight : event.angleDelta.y / 40
+                root.wheelDelta += root.settings.scrollSpeed / 100 * (Math.abs(event.angleDelta.y) === 120 ? event.angleDelta.y / 120
+                    : event.pixelDelta.y ? event.pixelDelta.y / metrics.rowHeight : event.angleDelta.y / 40)
                 const lines = Math.trunc(root.wheelDelta)
                 if (lines) {
                     if (root.reporting && !(event.modifiers & Qt.ShiftModifier))
@@ -258,11 +212,135 @@ Item {
             }
         }
     }
-    ImpulseText {
+
+    // Nothing takes space from the grid. Mouse-aware programs retain their
+    // own right-click unless the user holds Shift for local actions.
+    component Action: ImpulseButton {
+        id: action
+        required property string symbol
+        required property string label
+        property bool iconOnly: false
+        implicitWidth: iconOnly ? Impulse.rowHeight : inner.implicitWidth + 2 * Impulse.controlInset
+        implicitHeight: Impulse.rowHeight
+        Accessible.name: label
+        contentItem: RowLayout {
+            id: inner
+            spacing: Impulse.gap
+            MaterialSymbol {
+                Layout.alignment: Qt.AlignCenter
+                text: action.symbol
+                iconSize: 18
+                color: action.toggled ? Impulse.accent : Impulse.ink
+            }
+            ImpulseText {
+                visible: !action.iconOnly
+                Layout.fillWidth: true
+                text: action.label
+                font.pixelSize: 13
+            }
+        }
+        StyledToolTip { text: action.iconOnly ? action.label : "" }
+    }
+    Popup {
+        id: contextMenu
+        parent: root
+        padding: Impulse.tightGap
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        background: Rectangle { radius: Impulse.cardRadius; color: Impulse.base }
+        contentItem: ColumnLayout {
+            spacing: Impulse.textGap
+            Action {
+                Layout.fillWidth: true
+                symbol: "content_copy"
+                label: Translation.tr("Copy")
+                enabled: view.selectedText.length > 0
+                onClicked: {
+                    view.copy()
+                    view.deselect()
+                    contextMenu.close()
+                    view.forceActiveFocus()
+                }
+            }
+            Action {
+                Layout.fillWidth: true
+                symbol: "content_paste"
+                label: Translation.tr("Paste")
+                onClicked: {
+                    contextMenu.close()
+                    view.forceActiveFocus()
+                    root.paste()
+                }
+            }
+        }
+    }
+    Rectangle {
+        visible: !!root.pendingPaste
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: Impulse.gap
+        radius: Impulse.cardRadius
+        color: Impulse.base
+        width: Math.min(root.width - 2 * Impulse.gap, confirmation.implicitWidth + 2 * Impulse.cardInset)
+        height: confirmation.implicitHeight + 2 * Impulse.tightGap
+        RowLayout {
+            id: confirmation
+            anchors.centerIn: parent
+            width: parent.width - 2 * Impulse.gap
+            spacing: Impulse.tightGap
+            ImpulseText {
+                Layout.fillWidth: true
+                Layout.leftMargin: Impulse.tightGap
+                text: Translation.tr("Paste multiple lines?")
+                wrapMode: Text.Wrap
+                font.pixelSize: 13
+            }
+            Action {
+                symbol: "close"
+                iconOnly: true
+                label: Translation.tr("Cancel")
+                onClicked: { root.pendingPaste = ""; view.forceActiveFocus() }
+            }
+            Action {
+                symbol: "check"
+                iconOnly: true
+                toggled: true
+                label: Translation.tr("Paste")
+                onClicked: {
+                    root.send({paste: root.pendingPaste})
+                    root.pendingPaste = ""
+                    view.forceActiveFocus()
+                }
+            }
+        }
+    }
+    Action {
+        visible: root.settings.scrollHint && root.offset > 0 && !root.editing && !root.pendingPaste && client.running
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.margins: Impulse.gap
+        colBackground: Impulse.base
+        symbol: "arrow_downward"
+        label: String(root.offset)
+        Accessible.name: Translation.tr("Scroll to bottom")
+        onClicked: { root.scroll(-root.offset); view.forceActiveFocus() }
+    }
+    ColumnLayout {
         anchors.centerIn: parent
-        color: Impulse.muted
+        spacing: Impulse.gap
         visible: !root.committed || root.ended
-        text: !root.committed ? Translation.tr("Save to start a shell")
-            : root.missing ? Translation.tr("Install tmux to use the terminal") : Translation.tr("Session closed")
+        ImpulseText {
+            Layout.alignment: Qt.AlignHCenter
+            text: !root.committed ? Translation.tr("Save to start a shell")
+                : root.missing ? Translation.tr("Install tmux to use the terminal") : Translation.tr("Session closed")
+        }
+        Action {
+            Layout.alignment: Qt.AlignHCenter
+            visible: root.ended && !root.editing
+            symbol: "refresh"
+            label: Translation.tr("Restart")
+            toggled: true
+            onClicked: { root.start(); view.forceActiveFocus() }
+        }
     }
 }
