@@ -116,8 +116,8 @@ def checked_path(path, weights, program="read_file", *, metadata=False):
 def split_steps(command):
     require(isinstance(command, str) and 0 < len(command) <= 4096 and command.isprintable(), "syntax")
     # Accept a small shell grammar, then rebuild the command from argv. The
-    # only redirection is an optional literal stderr sink at the end of a step.
-    steps, stage, quote, quiet = [], "", "", False
+    # only redirections are stderr to stdout or /dev/null at the end of a step.
+    steps, stage, quote, redirect = [], "", "", ""
     i = 0
     while i < len(command):
         ch = command[i]
@@ -131,14 +131,14 @@ def split_steps(command):
         elif ch in "|&;":
             op = command[i:i + 2] if command.startswith(("&&", "||"), i) else ch
             require(op in ("|", "&&", "||", ";") and stage.strip() and len(steps) < 15, "syntax")
-            steps.append((shlex.split(stage), op, quiet))
-            stage, quiet = "", False
+            steps.append((shlex.split(stage), op, redirect))
+            stage, redirect = "", ""
             i += len(op)
             continue
         elif ch == "2" and stage.endswith(" ") and command.startswith("2>", i):
-            sink = re.match(r"2> */dev/null *(?=$|[;&|])", command[i:])
-            require(sink and stage.strip() and not quiet, "syntax")
-            quiet = True
+            sink = re.match(r"2(?:> */dev/null|>&1) *(?=$|[;&|])", command[i:])
+            require(sink and stage.strip() and not redirect, "syntax")
+            redirect = " 2>&1" if sink[0].startswith("2>&") else " 2>/dev/null"
             i += sink.end()
             continue
         elif ch in '<>$(){}*?[]#\\' + chr(96):
@@ -146,7 +146,7 @@ def split_steps(command):
         stage += ch
         i += 1
     require(not quote and stage.strip(), "syntax")
-    steps.append((shlex.split(stage), "", quiet))
+    steps.append((shlex.split(stage), "", redirect))
     return steps
 
 
@@ -454,8 +454,8 @@ def scoped_read(request):
         steps = split_steps(cmd)
         if len(steps) != 1:
             return None
-        stage, _, quiet = steps[0]
-        if quiet or len(stage) != 2 or stage[0] not in ("cat", "/usr/bin/cat", "/bin/cat"):
+        stage, _, redirect = steps[0]
+        if redirect or len(stage) != 2 or stage[0] not in ("cat", "/usr/bin/cat", "/bin/cat"):
             return None
         cmd = stage[1]
     elif kind != "read_file":
@@ -492,9 +492,16 @@ def decide(request, weights):
         if kind in ("read_file", "search_files", "list_files"):
             require(isinstance(cmd, str) and 0 < len(cmd) <= 4096 and cmd.isprintable(), "path")
             require(cmd == "~" or cmd.startswith("~/") or not cmd.startswith("~"), "path")
+            # Some models invent a literal /home/user even when given a tilde
+            # path. Resolve only missing placeholders for desktop read tools.
+            display = {}
+            if (re.match(r"^/home/user/\.config/(?:hypr|quickshell)(?:/|$)", cmd)
+                    and ".." not in cmd.split("/") and not os.path.lexists("/home/user")):
+                cmd = "~" + cmd[len("/home/user"):]
+                display["displayPath"] = cmd
         if kind == "read_file":
             target = checked_path(os.path.expanduser(cmd), weights)
-            return {"decision": "allow", "reason": "read", "path": target}
+            return {"decision": "allow", "reason": "read", "path": target, **display}
         if kind == "mcp":
             raise Review("external")
         if kind in ("list_files", "search_files"):
@@ -503,7 +510,7 @@ def decide(request, weights):
             pattern = request.get("pattern", "")
             require(0 < len(pattern) <= 512 and not pattern.startswith(("/", "~")) and ".." not in pattern.split("/")
                     and not HIGH_RISK.search(pattern), "scope")
-            return {"decision": "allow", "reason": "read", "path": directory}
+            return {"decision": "allow", "reason": "read", "path": directory, **display}
         require(kind == "run_shell_command")
         steps = split_steps(cmd)
         if len(steps) == 1 and not steps[0][2]:
@@ -511,12 +518,12 @@ def decide(request, weights):
             if change:
                 return change
         plan, pipeline, elevated, reduced = [], [], False, False
-        for stage, op, quiet in steps:
+        for stage, op, redirect in steps:
             normalized = process_summary(stage)
             reduced |= normalized != stage
             args, privileged = validate(normalized, pipeline, weights)
             elevated |= privileged
-            plan.append(shlex.join(args) + (" 2>/dev/null" if quiet else ""))
+            plan.append(shlex.join(args) + redirect)
             if op:
                 plan.append(op)
             if op == "|":

@@ -95,7 +95,7 @@ class ReviewTests(unittest.TestCase):
                     "pacman -Qu | head; cat ~/.ssh/config", "pactree -r --config",
                     "pacman -Qu 2>/dev/null.tmp", "ls 2>/dev/null extra", "ls2>/dev/null",
                     "ls 2>/dev/null 2>/dev/null", "ls 2>>/dev/null", "ls >/dev/null",
-                    "ls 2>&1", "ls < /etc/shadow", "ls 2>notes", "ls 2>/dev/null & date",
+                    "ls 2>&3", "ls 2>&1 other", "ls 2>&1 >file", "ls 2>&1; reboot", "ls < /etc/shadow", "ls 2>notes", "ls 2>/dev/null & date",
                     "ls;;date", "ls ||| head", "ls; || date", "ls |", "ls; " * 16 + "ls",
                     "echo --help | xargs -r pacman -Si", "pacman -Qu | xargs -r pacman -Si",
                     "pacman -Qu | awk '{print $2}' | xargs -r pacman -Si",
@@ -179,6 +179,32 @@ class ReviewTests(unittest.TestCase):
                      "~/.local/state/quickshell/user/ai/memory.json", "~/.bash_history",
                      "~/sample.pem", "~/.git/config", "/etc/shadow", "/dev/null", "~/a\nb"):
             self.assertEqual(self.decision(path, "read_file")["decision"], "confirm", path)
+
+    def test_desktop_paths_and_merged_diagnostics(self):
+        root = self.home / ".config/hypr"
+        root.mkdir(parents=True)
+        config = root / "hyprland.lua"
+        config.write_text("return true")
+        (root / "secret.lua").write_text("excluded")
+        fake = "/home/user/.config/hypr"
+        with patch.object(os.path, "lexists", return_value=False):
+            decision = self.decision(fake, "list_files", "**/*.lua")
+            self.assertEqual(decision["displayPath"], "~/.config/hypr")
+            self.assertEqual(decision["path"], str(root))
+            self.assertEqual(self.file("list_files", fake, auto=True, pattern="**/*.lua",
+                                       verified=str(root)).strip(), str(config))
+            self.assertIn("return true", self.file("read_file", fake + "/hyprland.lua",
+                                                   auto=True, verified=str(config)))
+            self.assertEqual(self.decision(fake + "/secret.lua", "read_file")["decision"], "confirm")
+            self.assertEqual(self.decision(fake + "/../hypr", "list_files", "*.lua")["decision"], "confirm")
+            self.assertEqual(self.decision(fake + "/hyprland.lua", "write_file")["decision"], "confirm")
+        with patch.object(os.path, "lexists", return_value=True):
+            self.assertEqual(self.decision(fake, "list_files", "**/*.lua")["decision"], "confirm")
+        result = self.decision("ls -la ~/.config/hypr/ 2>&1; echo ---; "
+                               "ls -la ~/.config/hypr/hyprland ~/.config/hypr/custom 2>&1")
+        self.assertEqual(result["decision"], "allow", result)
+        self.assertIn(" 2>&1 ; /usr/bin/echo --- ; /usr/bin/ls -la ", result["script"])
+        self.assertEqual(result["script"].count("2>&1"), 2)
 
     def test_external_tools_and_changes(self):
         for kind in ("write_file", "edit_file", "set_shell_config", "mcp", "unknown"):
