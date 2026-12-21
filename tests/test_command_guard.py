@@ -50,19 +50,60 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(result['reason'], 'diagnostic')
         self.assertEqual(result['script'], '/usr/bin/sudo -n -- /usr/bin/systemctl --no-pager status demo.service | /usr/bin/head -n 4')
         for cmd in ("printf '%s' 'sudo rm -rf /'", "echo 'reboot'", "git status --short",
-                    "uname -r && cat /etc/os-release", "hyprctl -j monitors | jq '.[].name'",
+                    "ls ; echo hi", "uname -r && cat /etc/os-release", "hyprctl -j monitors | jq '.[].name'",
                     "sudo -n -- /usr/bin/systemctl is-active demo.service"):
             with self.subTest(command=cmd):
                 result = self.decision(cmd)
                 self.assertEqual(result["decision"], "allow", result)
                 self.assertTrue(result["script"].startswith("/usr/bin/"))
         for cmd in ("sudo systemctl restart demo.service", "rm -rf build", "git clean -fd",
-                    "hyprctl reload", "echo hi > note", "echo hi | tee file", "ls ; echo hi",
+                    "hyprctl reload", "echo hi > note", "echo hi | tee file", "ls ; echo hi > note",
                     "echo hi | sh", "uname && touch example", "ls -R", "echo $(date)", "echo $HOME",
                     "sudo cat /etc/shadow", "unknown-command", "sudo -i", "/tmp/echo example",
                     "ss -K", "sudo systemctl show", "systemctl show demo.service", "cat /proc/self/environ",
                     "echo test\n echo more", "printf '%100000d' 1", "ps eww", "git diff",
                     "sudo sensors -s", "ip link set dev wlan0 up", "free -s", "", None, 12, [], "x" * 5000):
+            with self.subTest(command=cmd):
+                result = self.decision(cmd)
+                self.assertEqual(result["decision"], "confirm", result)
+                self.assertNotIn("script", result)
+
+    def test_package_diagnostics(self):
+        fallback = self.decision("checkupdates 2>/dev/null || pacman -Qu 2>/dev/null")
+        self.assertEqual(fallback.get("script"), "/usr/bin/checkupdates 2>/dev/null || /usr/bin/pacman -Qu 2>/dev/null", fallback)
+        read = self.decision(r"grep -E '^\s*IgnorePkg|^\s*IgnoreGroup' /etc/pacman.conf; "
+                             "echo '--- installed ghc/toolchain:'; "
+                             "pacman -Qq | grep -E '^(ghc|stack|cabal|pandoc|xmonad|git-annex)'")
+        self.assertEqual(read["decision"], "allow", read)
+        self.assertIn(r"grep -E '^\s*IgnorePkg|^\s*IgnoreGroup' /etc/pacman.conf ; /usr/bin/echo", read["script"])
+        sizes = self.decision("pacman -Qi ghc-libs | grep -E 'Version|Required By'; echo '--- who needs these:'; "
+                              "pactree -r haskell-vector 2>/dev/null | head -20; echo '--- total size of update:'; "
+                              "pacman -Qu | awk '{print $1}' | xargs -r pacman -Si 2>/dev/null | "
+                              "grep -E '^Download Size' | awk -F': ' '{s+=$2} END {print s}'")
+        self.assertEqual(sizes["decision"], "allow", sizes)
+        self.assertIn(r"/usr/bin/xargs -r -d '\n' /usr/bin/pacman -Si -- 2>/dev/null", sizes["script"])
+        self.assertEqual(self.decision("echo '2>/dev/null || ls; test'")["script"],
+                         "/usr/bin/echo '2>/dev/null || ls; test'")
+        self.assertEqual(self.decision("pacman -Qu 2> /dev/null|head -1")["script"],
+                         "/usr/bin/pacman -Qu 2>/dev/null | /usr/bin/head -1")
+
+    def test_package_chain_never_extends_to_mutations_or_arbitrary_programs(self):
+        names = "pacman -Qu | awk '{print $1}' | "
+        for cmd in ("checkupdates -d", "checkupdates --download", "sudo checkupdates",
+                    "checkupdates || pacman -Syu", "checkupdates 2>/dev/null; pacman -S ghc",
+                    "ls && uname || cat /etc/shadow", "pacman -Qu | head; rm note",
+                    "pacman -Qu | head; cat ~/.ssh/config", "pactree -r --config",
+                    "pacman -Qu 2>/dev/null.tmp", "ls 2>/dev/null extra", "ls2>/dev/null",
+                    "ls 2>/dev/null 2>/dev/null", "ls 2>>/dev/null", "ls >/dev/null",
+                    "ls 2>&1", "ls < /etc/shadow", "ls 2>notes", "ls 2>/dev/null & date",
+                    "ls;;date", "ls ||| head", "ls; || date", "ls |", "ls; " * 16 + "ls",
+                    "echo --help | xargs -r pacman -Si", "pacman -Qu | xargs -r pacman -Si",
+                    "pacman -Qu | awk '{print $2}' | xargs -r pacman -Si",
+                    "pacman -Qu; echo test | awk '{print $1}' | xargs -r pacman -Si",
+                    names + "xargs -r pacman -S", names + "xargs -r pacman -Si --config",
+                    names + "xargs -r sh", names + "xargs -r /tmp/pacman -Si",
+                    names + "xargs -r pacman -Si | awk -F: '{s+=$2} END {system(s)}'",
+                    names + "awk -F: '{s+=$2} END {print s > \"file\"}'"):
             with self.subTest(command=cmd):
                 result = self.decision(cmd)
                 self.assertEqual(result["decision"], "confirm", result)

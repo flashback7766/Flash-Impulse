@@ -103,7 +103,7 @@ def checked_path(path, weights, program="read_file", *, metadata=False):
                 or absolute.startswith(("/sys/class/", "/sys/devices/system/", "/sys/devices/virtual/dmi/"))
                 and resolved.startswith(("/sys/devices/", "/sys/class/"))
                 or resolved in {"/etc/os-release", "/usr/lib/os-release", "/etc/resolv.conf", "/etc/hostname",
-                                "/etc/hosts", "/etc/fstab", "/etc/arch-release", "/etc/locale.conf"}
+                                "/etc/pacman.conf", "/etc/hosts", "/etc/fstab", "/etc/arch-release", "/etc/locale.conf"}
                 or absolute == "/etc/resolv.conf" and resolved.startswith("/run/")
                 or re.fullmatch(r"/proc/(?:cpuinfo|meminfo|swaps|uptime|loadavg|vmstat|version|stat|net/dev|asound/cards)", absolute),
                 "path")
@@ -115,9 +115,9 @@ def checked_path(path, weights, program="read_file", *, metadata=False):
 
 def split_steps(command):
     require(isinstance(command, str) and 0 < len(command) <= 4096 and command.isprintable(), "syntax")
-    # Limit operators to simple pipelines and short-circuit AND. No variables,
-    # command substitution, redirection, globs, subshells, or background jobs.
-    steps, stage, quote = [], "", ""
+    # Accept a small shell grammar, then rebuild the command from argv. The
+    # only redirection is an optional literal stderr sink at the end of a step.
+    steps, stage, quote, quiet = [], "", "", False
     i = 0
     while i < len(command):
         ch = command[i]
@@ -128,19 +128,25 @@ def split_steps(command):
                 raise Review("syntax")
         elif ch in "'\"":
             quote = ch
-        elif ch in "|&":
-            op = command[i:i + 2] if ch == "&" else "|"
-            require(op in ("|", "&&") and stage.strip() and len(steps) < 5, "syntax")
-            steps.append((shlex.split(stage), op))
-            stage = ""
+        elif ch in "|&;":
+            op = command[i:i + 2] if command.startswith(("&&", "||"), i) else ch
+            require(op in ("|", "&&", "||", ";") and stage.strip() and len(steps) < 15, "syntax")
+            steps.append((shlex.split(stage), op, quiet))
+            stage, quiet = "", False
             i += len(op)
             continue
-        elif ch in ';<>$(){}*?[]#\\' + chr(96):
+        elif ch == "2" and stage.endswith(" ") and command.startswith("2>", i):
+            sink = re.match(r"2> */dev/null *(?=$|[;&|])", command[i:])
+            require(sink and stage.strip() and not quiet, "syntax")
+            quiet = True
+            i += sink.end()
+            continue
+        elif ch in '<>$(){}*?[]#\\' + chr(96):
             raise Review("syntax")
         stage += ch
         i += 1
     require(not quote and stage.strip(), "syntax")
-    steps.append((shlex.split(stage), ""))
+    steps.append((shlex.split(stage), "", quiet))
     return steps
 
 
@@ -150,6 +156,10 @@ def simple_filter(prog, args):
         return bool(args) and args[:-1] in ([], ["-r"], ["-c"]) and re.fullmatch(
             r"(?:\.(?:[A-Za-z_]\w*)?(?:\[\d*\])?){1,8}", args[-1])
     if prog == "awk":
+        # A numeric column total, not a general awk expression or program.
+        if args[:1] in (["-F:"], ["-F: "]) and len(args) == 2:
+            return re.fullmatch(
+                r"\{\s*([a-zA-Z])\s*\+=\s*\$[1-9]\d?\s*\}\s*END\s*\{\s*print\s+\1\s*\}", args[1])
         return len(args) == 1 and re.fullmatch(
             r"(?:NR\s*==\s*\d+\s*)?\{\s*print\s+\$\d+(?:\s*,\s*\$\d+)*\s*\}", args[0])
     if prog in ("head", "tail"):
@@ -202,7 +212,8 @@ def query(program, args):
     return verb
 
 
-def validate(stage, piped, weights):
+def validate(stage, pipeline, weights):
+    piped = bool(pipeline)
     require(stage and len(stage) <= 80, "syntax")
     elevated = stage[0] in ("sudo", "/usr/bin/sudo")
     if elevated:
@@ -220,7 +231,16 @@ def validate(stage, piped, weights):
         require(prog in {"systemctl", "dmesg", "journalctl", "smartctl", "fdisk", "lshw", "dmidecode",
                          "lspci", "lsblk", "sensors", "ip"}, "privilege")
     verb = ""
-    if piped:
+    if piped and prog == "xargs":
+        # Only the first column of pacman's own upgrade list may feed a
+        # metadata lookup. Each line is a literal target after end-of-options.
+        require(len(pipeline) == 2 and pipeline[0] == ["/usr/bin/pacman", "-Qu"]
+                and pipeline[1][0] == "/usr/bin/awk" and len(pipeline[1]) == 2
+                and re.fullmatch(r"\{\s*print\s+\$1\s*\}", pipeline[1][1])
+                and args in (["-r", "pacman", "-Si"], ["-r", "/usr/bin/pacman", "-Si"]), "pipeline")
+        classify(weights, "pacman", "-Si")
+        args = ["-r", "-d", "\\n", "/usr/bin/pacman", "-Si", "--"]
+    elif piped:
         require(simple_filter(prog, args), "pipeline")
     elif prog in VERSION_ONLY and len(args) == 1 and args[0] in VERSIONS:
         # Disable Python site initialization and Makefile processing.
@@ -252,8 +272,13 @@ def validate(stage, piped, weights):
         verb = query(prog, args)
         if prog in ("systemctl", "loginctl", "timedatectl", "localectl", "hostnamectl"):
             args.insert(0, "--no-pager")
+    elif prog == "checkupdates":
+        require(not args, "changes")
+    elif prog == "pactree":
+        require(len(args) in (1, 2) and args[:-1] in ([], ["-r"], ["--reverse"])
+                and re.fullmatch(r"[a-zA-Z0-9@_+.][a-zA-Z0-9@.+=_-]*", args[-1]), "changes")
     elif prog == "pacman":
-        require(args and re.fullmatch(r"-(?:Q[qsmeitlndo]*|S[isl])", args[0]), "changes")
+        require(args and re.fullmatch(r"-(?:Q[qsmeitlndou]*|S[isl])", args[0]), "changes")
         require(all(re.fullmatch(r"[a-zA-Z0-9@_+.][\w@.+=-]*", a) for a in args[1:]))
         verb = args[0]
     elif prog == "git":
@@ -429,8 +454,8 @@ def scoped_read(request):
         steps = split_steps(cmd)
         if len(steps) != 1:
             return None
-        stage, _ = steps[0]
-        if len(stage) != 2 or stage[0] not in ("cat", "/usr/bin/cat", "/bin/cat"):
+        stage, _, quiet = steps[0]
+        if quiet or len(stage) != 2 or stage[0] not in ("cat", "/usr/bin/cat", "/bin/cat"):
             return None
         cmd = stage[1]
     elif kind != "read_file":
@@ -481,20 +506,23 @@ def decide(request, weights):
             return {"decision": "allow", "reason": "read", "path": directory}
         require(kind == "run_shell_command")
         steps = split_steps(cmd)
-        if len(steps) == 1:
+        if len(steps) == 1 and not steps[0][2]:
             change = adjustment(steps[0][0], weights)
             if change:
                 return change
-        plan, piped, elevated, reduced = [], False, False, False
-        for stage, op in steps:
+        plan, pipeline, elevated, reduced = [], [], False, False
+        for stage, op, quiet in steps:
             normalized = process_summary(stage)
             reduced |= normalized != stage
-            args, privileged = validate(normalized, piped, weights)
+            args, privileged = validate(normalized, pipeline, weights)
             elevated |= privileged
-            plan.append(shlex.join(args))
+            plan.append(shlex.join(args) + (" 2>/dev/null" if quiet else ""))
             if op:
                 plan.append(op)
-            piped = op == "|"
+            if op == "|":
+                pipeline.append(args)
+            else:
+                pipeline.clear()
         # Never execute raw text that was merely similar to what was classified.
         reason = "summary" if reduced else "diagnostic" if elevated else "read"
         return {"decision": "allow", "reason": reason, "script": " ".join(plan)}

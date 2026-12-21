@@ -23,7 +23,7 @@ ACTIONS = {
     "git": ("status log show diff branch rev-parse ls-files ls-tree describe shortlog",
             "push commit reset rebase checkout switch restore apply clean pull fetch stash config merge"),
     "ip": ("address addr a route r link neigh rule -br", "add replace del set flush change"),
-    "pacman": ("-Q -Qs -Qi -Ql -Qe -Qm -Qdt -Qq -Qo -Si -Ss -Sl", "-S -R -U -Sy -Syu -Rns -Scc"),
+    "pacman": ("-Q -Qs -Qi -Ql -Qe -Qm -Qdt -Qq -Qu -Qo -Si -Ss -Sl", "-S -R -U -Sy -Syu -Rns -Scc"),
     "hyprctl": ("monitors clients activewindow workspaces activeworkspace devices version layers getoption binds animations configerrors systeminfo cursorpos",
                 "dispatch keyword reload setcursor plugin output notify"),
     "nmcli": ("general device connection radio networking", "connect up down disconnect modify delete"),
@@ -45,7 +45,7 @@ INSPECT = """
 ls cat head tail wc grep rg find file stat du df free uname uptime id whoami pwd nproc lscpu
 lsblk lsusb lspci echo printf date which type readlink realpath groups swapon envstat
 sensors hostname ps journalctl dmesg dmidecode lshw fdisk smartctl systemd-detect-virt
-cut uniq sort jq awk pgrep which ss upower resolvectl version brightnessctl lsmod read_file
+checkupdates pactree xargs cut uniq sort jq awk pgrep which ss upower resolvectl version brightnessctl lsmod read_file
 """
 CHANGE = """
 rm mv cp rmdir shred chown chmod chgrp install dd mkfs mount umount poweroff reboot
