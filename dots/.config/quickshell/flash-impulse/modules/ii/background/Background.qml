@@ -235,6 +235,8 @@ Variants {
                     active: wallpaper.live
                     sourceComponent: Orbit {
                         interactive: wallpaper.motion
+                        reveal: WallpaperSource.animateLock && !GlobalStates.screenLocked && !bgRoot.activeWorkspaceWithFullscreen
+                            ? GlobalStates.desktopReveal : 0
                         aim: touch.active || hover.hovered
                             ? Qt.point(wallpaper.contact.x - wallpaper.x, wallpaper.contact.y - wallpaper.y)
                             : Qt.point(width / 2, height / 2)

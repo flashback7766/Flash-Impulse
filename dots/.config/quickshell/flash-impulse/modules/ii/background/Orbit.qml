@@ -9,6 +9,9 @@ ShaderEffect {
     id: root
     property real lockProgress: 0
     property real ambient: 0
+    // Use the existing desktop reveal clock. The secure surface and the
+    // desktop agree on a zero-strength reflection at both endpoints.
+    property real reveal: 0
     property bool interactive: true
     property real framing: 1
     property real night: WallpaperSource.darkOrbit ? 1 : 0

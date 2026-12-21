@@ -119,7 +119,7 @@ assert 'PamContext {' not in source
 lock.write_text(source.replace('console.error("SURFACES_FAIL unexpected auth")',
     'if (currentText === "fixture") unlocked(targetAction); else clearText()'))
 PY
-timeout 38s dbus-run-session -- qs --no-color -p "$tmp/shell/flows.qml" >"$tmp/flows.log" 2>&1 &
+timeout 46s dbus-run-session -- qs --no-color -p "$tmp/shell/flows.qml" >"$tmp/flows.log" 2>&1 &
 flows=$!
 function probe() { qs -p "$tmp/shell/flows.qml" ipc call "$@"; }
 function expect_state() {
@@ -248,6 +248,21 @@ expect_state lock status unlocked
 expect_state test desktop restored
 swaymsg -s "$socket" output HEADLESS-2 enable >/dev/null
 expect_state test screens HEADLESS-1,HEADLESS-2
+
+# Play the finite Orbit transition in game mode while keeping in-game
+# motion off. Turning off interactive wallpaper restores the normal rule.
+probe test gameOrbit true
+expect_state test motion orbit
+probe lock aod
+expect_state test phase ambient
+probe lock wake
+expect_state test phase awake
+wtype -s 160 -d 15 fixture -k Return
+expect_state lock status unlocked
+expect_state test desktop restored
+expect_state test motion played
+probe test gameOrbit false
+expect_state test motion off
 qs -p "$tmp/shell/flows.qml" kill >/dev/null
 wait "$flows" || true
 unset flows
@@ -255,4 +270,4 @@ if grep -Eq 'SURFACES_FAIL|TypeError|ReferenceError|Unable to assign|Binding loo
     cat "$tmp/flows.log"
     exit 1
 fi
-echo "Drawer input, lock, AOD wake, relock, unlock and monitor hotplug tests passed"
+echo "Drawer input, lock, AOD wake, relock, unlock, monitor hotplug and Orbit game mode tests passed"

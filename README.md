@@ -152,8 +152,11 @@ directly from AOD on machines with fingerprint login configured.
 
 Each monitor reuses its desktop clock position, size and typography. In AOD
 the clock moves toward the center, uses minute precision and shifts slightly
-over time. The bundled Orbit wallpapers respond to the pointer and touch,
-then settle into an eclipse. Custom images keep their own artwork.
+over time. With **Interactive Orbit wallpaper** enabled, waking the screen
+opens the eclipse and sweeps light around the rings. Unlocking brings
+the foreground back over the sun. Direct unlock from AOD skips the
+password panel. These transitions also play in Game Mode. The wallpaper
+stays still during gameplay and in AOD. Custom images keep their own artwork.
 
 Under **Settings → Shell → Lock screen**, change the 10-second delay,
 disable automatic AOD or limit it to external power. By default AOD also

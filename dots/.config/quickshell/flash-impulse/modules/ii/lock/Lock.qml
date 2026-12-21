@@ -84,7 +84,7 @@ LockScreen {
         target: root
         property: "desktopLevel"
         to: 0
-        duration: Impulse.ms(340)
+        duration: WallpaperSource.lockMs(340)
         easing.type: Easing.Linear
         onFinished: root.departure = []
     }
@@ -95,7 +95,7 @@ LockScreen {
     }
     function prepareDeparture() {
         clearDeparture()
-        if (!GlobalStates.screenLocked || !Impulse.motion || !GlobalStates.desktopReveal) return
+        if (!GlobalStates.screenLocked || !WallpaperSource.animateLock || !GlobalStates.desktopReveal) return
         const parts = []
         GlobalStates.collectLockLayout(parts)
         const windows = DesktopClocks.windowShapes()
@@ -118,7 +118,7 @@ LockScreen {
             clearDeparture()
             // Pre-map the last frame behind the lock after successful auth.
             // A layer created after protocol release is one frame too late.
-            if (Impulse.motion && GlobalStates.desktopReveal === 0)
+            if (WallpaperSource.animateLock && GlobalStates.desktopReveal === 0)
                 revealOutputs = [...new Set(DesktopClocks.windowShapes().map(w => w.output))]
         } else if (GlobalStates.screenLocked) {
             lockedPhase *= 1 - exitProgress
@@ -176,7 +176,10 @@ LockScreen {
         const resting = GlobalStates.ambientDisplay
         const target = resting ? 1 : 0
         const distance = Math.max(1 - lockedPhase, Math.abs(target - ambientPhase))
-        const duration = Math.round(Impulse.ms(resting ? 890 : ambientPhase > 0 ? 630 : 710) * distance)
+        // Give the horizon and the last reflection time to settle on wake.
+        // The form accepts input from the very first frame.
+        const wake = WallpaperSource.orbit ? 780 : 630
+        const duration = Math.round(WallpaperSource.lockMs(resting ? 890 : ambientPhase > 0 ? wake : 710) * distance)
         if (!duration) {
             lockedPhase = 1
             ambientPhase = target

@@ -7,12 +7,16 @@ import Quickshell
 import Quickshell.Io
 import qs
 import qs.services
+import qs.modules.common
 import qs.modules.ii.overview
 import qs.modules.ii.lock
 
 ShellRoot {
     id: root
     property bool interpolated: false
+    property int gameEntry: 0
+    property int gameWake: 0
+    property int gameExit: 0
     property int departureFrames: 0
     property int manualFrames: 0
     property bool sawWindow: false
@@ -42,6 +46,12 @@ ShellRoot {
     Overview {}
     Lock {
         id: guard
+        onLockedPhaseChanged: if (GameMode.active && lockedPhase > 0 && lockedPhase < 1)
+            root.gameEntry++
+        onAmbientPhaseChanged: if (GameMode.active && !GlobalStates.ambientDisplay && ambientPhase > 0 && ambientPhase < 1)
+            root.gameWake++
+        onExitProgressChanged: if (GameMode.active && exitProgress > 0 && exitProgress < 1)
+            root.gameExit++
         onDesktopLevelChanged: if (desktopLevel > 0 && desktopLevel < 1 && departure.length) {
             root.departureFrames++
             if (departure.some(p => p.kind === "window")) root.sawWindow = true
@@ -75,6 +85,17 @@ ShellRoot {
             if (guard.leaving && GlobalStates.desktopReveal === 0) return "preparing"
             if (root.interpolated && GlobalStates.desktopReveal === 1) return "restored"
             return "other"
+        }
+        function gameOrbit(enabled: bool): void {
+            // This probe never calls GameMode.ensureLoaded or changes the compositor.
+            GameMode.publishedActive = true
+            Config.options.background.wallpaperPath = Quickshell.shellPath("assets/images/default_wallpaper_dark.png")
+            Config.options.background.interactive = enabled
+        }
+        function motion(): string {
+            if (!GameMode.active || Impulse.motion || Impulse.continuous || Impulse.ms(200)) return "game effects on"
+            if (!WallpaperSource.animateLock) return "off"
+            return root.gameEntry > 1 && root.gameWake > 1 && root.gameExit > 1 ? "played" : "orbit"
         }
         function phase(): string {
             if (guard.leaving) return "finishing"

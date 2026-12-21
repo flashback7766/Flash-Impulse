@@ -14,6 +14,12 @@ Singleton {
     readonly property bool darkOrbit: safePath.endsWith("/assets/images/default_wallpaper_dark.png")
     readonly property bool orbit: Config.options.background.interactive && !video
         && (darkOrbit || safePath.endsWith("/assets/images/default_wallpaper.png"))
+    // Finite lock transitions can play over a game. Keep gameplay,
+    // pointer tracking and the compositor on their original motion policy.
+    readonly property bool animateLock: Impulse.motion || (GameMode.active && orbit)
+    function lockMs(normal: int): int {
+        return animateLock ? Impulse.scaledMs(normal) : 0
+    }
     function sensitive(file) {
         const policy = Config.options.workSafety
         return !!file && policy.enable.wallpaper

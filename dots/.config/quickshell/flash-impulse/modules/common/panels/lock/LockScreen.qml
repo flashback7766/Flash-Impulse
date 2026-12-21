@@ -52,7 +52,7 @@ Scope {
     Timer {
         id: settleBrightness
         // Skip a brief AOD visit and align the ramp with the darkening sky.
-        interval: Impulse.ms(250)
+        interval: WallpaperSource.lockMs(250)
         onTriggered: {
             if (!root.dimDisplay || backlight.running) return
             const buses = Brightness.monitors.filter(m => m.isDdc && m.ready).map(m => m.busNum)
@@ -168,7 +168,7 @@ Scope {
             lockContext.unlockInProgress = true
             lockContext.clearText()
             lockContext.stopFingerPam()
-            if (Impulse.motion && lock.secure) prepareExit.restart()
+            if (WallpaperSource.animateLock && lock.secure) prepareExit.restart()
             else root.finishExit()
         }
     }
@@ -186,7 +186,7 @@ Scope {
         property: "exitProgress"
         from: 0
         to: 1
-        duration: Impulse.ms(GlobalStates.ambientDisplay ? 610 : 450)
+        duration: WallpaperSource.lockMs(GlobalStates.ambientDisplay ? 610 : 450)
         easing.type: Easing.Linear
         onFinished: root.finishExit()
     }
@@ -276,7 +276,7 @@ Scope {
         target: "lock"
 
         function prepare(): string {
-            if (GlobalStates.screenLocked || root.preparing || !Impulse.motion || Config.options.lock.useHyprlock)
+            if (GlobalStates.screenLocked || root.preparing || !WallpaperSource.animateLock || Config.options.lock.useHyprlock)
                 return "now"
             root.manualRequested()
             return root.preparing ? "fading" : "now"

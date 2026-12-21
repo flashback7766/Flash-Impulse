@@ -7,8 +7,11 @@ import qs.services
 Singleton {
     readonly property bool motion: !(GameMode.active && Config.options.gameMode.disableAnimations)
     readonly property bool continuous: motion && !GameMode.active && !GameMode.saving
+    function scaledMs(normal) {
+        return Math.round(normal * (GameMode.saving ? 0.65 : 1))
+    }
     function ms(normal) {
-        return motion ? Math.round(normal * (GameMode.saving ? 0.65 : 1)) : 0
+        return motion ? scaledMs(normal) : 0
     }
 
     // Smooth both ends of a segment, including when travelling backwards.

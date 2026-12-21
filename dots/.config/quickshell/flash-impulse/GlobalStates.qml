@@ -77,7 +77,7 @@ Singleton {
         target: root
         property: "desktopReveal"
         to: 1
-        duration: Impulse.ms(490)
+        duration: WallpaperSource.lockMs(490)
         easing.type: Easing.Linear
     }
     onScreenLockedChanged: {
@@ -85,7 +85,7 @@ Singleton {
             closeLauncher()
         } else {
             ambientDisplay = false
-            if (desktopReveal < 1 && Impulse.motion) restoreDesktop.restart()
+            if (desktopReveal < 1 && WallpaperSource.animateLock) restoreDesktop.restart()
             else desktopReveal = 1
         }
     }
