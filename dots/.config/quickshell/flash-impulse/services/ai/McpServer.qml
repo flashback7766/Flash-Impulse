@@ -159,6 +159,11 @@ QtObject {
         }
 
         onExited: (exitCode) => {
+            for (const key of Object.keys(root._pending)) {
+                if (root._pending[key] === "call")
+                    root.callFinished(Number(key), false, qsTr("Server exited with code %1").arg(exitCode))
+            }
+            root._pending = ({})
             if (root.status === "ready" || root.status === "starting") {
                 root.status = "failed";
                 root.detail = qsTr("Server exited with code %1").arg(exitCode);

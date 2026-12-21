@@ -169,9 +169,13 @@ function applyOptions(data, model) {
     const effort = model.effort
     if (effort && model.efforts.includes(effort)) {
         switch (model.api_format) {
-        case "responses": data.reasoning = {effort}; break
-        case "gemini": data.generationConfig.thinkingConfig = {thinkingLevel: effort.toUpperCase()}; break
-        case "anthropic": data.output_config = {effort}; break
+        case "responses": data.reasoning = Object.assign({}, data.reasoning, {effort}); break
+        case "gemini":
+            if (!data.generationConfig) data.generationConfig = {}
+            data.generationConfig.thinkingConfig = Object.assign({}, data.generationConfig.thinkingConfig,
+                {thinkingLevel: effort.toUpperCase()})
+            break
+        case "anthropic": data.output_config = Object.assign({}, data.output_config, {effort}); break
         case "openai": data.reasoning_effort = effort; break
         }
     }

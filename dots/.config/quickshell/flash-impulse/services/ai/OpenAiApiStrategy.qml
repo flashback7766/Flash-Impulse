@@ -1,4 +1,5 @@
 import QtQuick
+import "toolCalls.js" as Calls
 
 ApiStrategy {
     id: root
@@ -17,11 +18,11 @@ ApiStrategy {
                 ...messages.map((message, i) => {
                     // Tool result message — must use role "tool" with tool_call_id
                     if (message.role === "user" && message.functionName && message.functionName.length > 0) {
-                        let toolCallId = null;
+                        let toolCallId = message.toolCallId;
                         const prev = i > 0 ? messages[i - 1] : null;
-                        if (prev?.functionCall?.id) {
+                        if (!toolCallId && prev?.functionCall?.id) {
                             toolCallId = prev.functionCall.id;
-                        } else if (prev?.functionName) {
+                        } else if (!toolCallId && prev?.functionName) {
                             // Mirror the synthetic ID generated for the assistant tool_call below
                             toolCallId = "call_" + prev.functionName + "_" + (i - 1);
                         }
@@ -42,19 +43,18 @@ ApiStrategy {
                     if (message.role === "assistant" && message.functionName && message.functionName.length > 0) {
                         const textOnly = message.rawContent ? message.rawContent.split("\n\n[[ Function:")[0] : "";
                         // Synthetic IDs include `i` to stay unique when the same tool is called twice.
+                        const calls = message.functionCalls?.length ? message.functionCalls
+                            : [message.functionCall ?? {name: message.functionName}]
                         const result = {
-                            "role": "assistant",
-                            "tool_calls": [{
-                                "id": message.functionCall?.id || ("call_" + message.functionName + "_" + i),
-                                "type": "function",
-                                "function": {
-                                    "name": message.functionName,
-                                    "arguments": JSON.stringify(message.functionCall?.args || {})
-                                }
-                            }]
-                        };
+                            role: "assistant",
+                            tool_calls: calls.map(call => ({
+                                id: call.id || ("call_" + message.functionName + "_" + i),
+                                type: "function",
+                                "function": {name: call.name, arguments: JSON.stringify(call.args ?? {})}
+                            }))
+                        }
                         if (textOnly && textOnly.trim().length > 0) result["content"] = textOnly;
-                        if (model.useBearer && /^deepseek-/i.test(model.model) && message.reasoning)
+                        if (/(^|\/)deepseek-/i.test(model.model) && message.reasoning)
                             result.reasoning_content = message.reasoning;
                         return result;
                     }
@@ -118,11 +118,7 @@ ApiStrategy {
 
 
 
-    // Accumulate streamed tool call fragments
-    property string _toolCallName: ""
-    property string _toolCallArgs: ""
-    property string _toolCallId: ""
-    property bool _badTool: false
+    property var stream: Calls.newStream()
 
     function parseResponseLine(line, message) {
         let cleanData = line.trim();
@@ -164,29 +160,13 @@ ApiStrategy {
             const delta = dataJson.choices?.[0]?.delta;
             const finishReason = dataJson.choices?.[0]?.finish_reason;
 
-            // Never combine fragments from different tools. Dispatch happens
-            // after a clean end of the whole HTTP response in Ai.qml.
             const calls = delta?.tool_calls ?? (delta?.function_call ? [{"function": delta.function_call}] : [])
-            for (const tc of calls) {
-                const fn = tc["function"]
-                if ((tc.index ?? 0) !== 0 || (tc.id && _toolCallId && tc.id !== _toolCallId)
-                        || (fn?.name && _toolCallName && fn.name !== _toolCallName)
-                        || (fn?.arguments !== undefined && typeof fn.arguments !== "string")
-                        || calls.length > 1) _badTool = true
-                if (tc.id) _toolCallId = tc.id
-                if (fn?.name) _toolCallName = fn.name
-                if (fn?.arguments) _toolCallArgs += fn.arguments
-            }
-            const result = {}
+            if (!Array.isArray(calls) || calls.length) Calls.append(stream, calls)
+            let result = {}
             if (finishReason === "tool_calls" || finishReason === "function_call") {
-                let args
-                try { args = JSON.parse(_toolCallArgs) } catch (e) { _badTool = true }
-                if (!_toolCallName || !args || typeof args !== "object" || Array.isArray(args)) _badTool = true
-                if (!_badTool) result.functionCall = {name: _toolCallName, args, id: _toolCallId}
-                result.finished = true
-                _toolCallName = ""
-                _toolCallArgs = ""
-                _toolCallId = ""
+                result = Calls.close(stream)
+                root.endReasoning(message)
+                root.isReasoning = false
             }
 
             let newContent = "";
@@ -224,21 +204,18 @@ ApiStrategy {
         } catch (e) {
             // Ignore SSE control fields. A malformed JSON data event can
             // contain a missing tool fragment and invalidates the entire call.
-            if (cleanData.startsWith("{") || line.trim().startsWith("data:")) _badTool = true
+            if (cleanData.startsWith("{") || line.trim().startsWith("data:")) stream.bad = true
             return {}
         }
     }
 
     function onRequestFinished(message) {
-        return {invalidTool: _badTool || !!_toolCallName || !!_toolCallArgs || !!_toolCallId}
+        return {invalidTool: stream.bad || stream.slots.length > 0}
     }
 
     function reset() {
-        _badTool = false
-        isReasoning = false;
-        _toolCallName = "";
-        _toolCallArgs = "";
-        _toolCallId = "";
+        stream = Calls.newStream()
+        isReasoning = false
     }
 
     function finalizeScriptContent(content) {

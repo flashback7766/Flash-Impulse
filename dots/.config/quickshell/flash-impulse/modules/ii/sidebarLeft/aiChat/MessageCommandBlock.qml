@@ -45,6 +45,7 @@ Item {
     property bool showPrompt: true
 
     readonly property bool pending: root.commandState === "pending"
+    readonly property bool queued: root.commandState === "queued"
     readonly property bool checking: root.commandState === "checking"
     readonly property bool running: root.commandState === "running"
     readonly property bool failed: root.commandState === "failed"
@@ -122,6 +123,7 @@ Item {
                     text: root.failed ? "error"
                         : root.rejected ? "block"
                         : (root.pending || root.denied) ? "gavel"
+                        : root.queued ? "schedule"
                         : root.checking ? "shield"
                         : root.running ? "terminal"
                         : "check_circle"
@@ -151,6 +153,7 @@ Item {
                         // "Read" says something, "Bash" in front of a command doesn't.
                         ? ((root.title.length > 0 && root.title !== "Bash")
                             ? `${root.title}  ${root.commandText}` : root.commandText)
+                        : root.queued ? Translation.tr("Queued")
                         : root.checking ? Translation.tr("Checking locally…")
                         : root.denied ? Translation.tr("%1 · needs permission").arg(root.title.length > 0 ? root.title : Translation.tr("Command"))
                         : root.title.length > 0 ? root.title
@@ -227,7 +230,7 @@ Item {
                 Layout.rightMargin: 8
                 Layout.bottomMargin: 8
                 spacing: Impulse.iconGap
-                visible: root.verdict.length > 0
+                visible: !root.compact && root.verdict.length > 0
                     && (root.pending || root.denied || (root.messageData?.commandAutoApproved ?? false))
 
                 MaterialSymbol {

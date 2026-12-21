@@ -69,19 +69,19 @@ Item {
         return out;
     }
 
-    function callTool(name, args) {
+    function callTool(name, args, requestKey = name) {
         const server = root.serverForTool(name);
         if (!server) {
-            root.callFinished(name, false, qsTr("No MCP server offers that tool"));
+            root.callFinished(requestKey, false, qsTr("No MCP server offers that tool"));
             return;
         }
         const bare = name.slice(name.indexOf(root.separator) + root.separator.length);
         const id = server.callTool(bare, args);
         if (id === -1) {
-            root.callFinished(name, false, qsTr("That server isn't connected"));
+            root.callFinished(requestKey, false, qsTr("That server isn't connected"));
             return;
         }
-        root._inFlight[`${server.name}#${id}`] = name;
+        root._inFlight[`${server.name}#${id}`] = requestKey;
     }
 
     property var _inFlight: ({})
@@ -94,6 +94,9 @@ Item {
     }
 
     function reload() {
+        for (const key of Object.keys(root._inFlight))
+            root.callFinished(root._inFlight[key], false, qsTr("Server configuration changed"))
+        root._inFlight = ({})
         for (let i = 0; i < root.servers.length; i++) {
             root.servers[i].stop();
             root.servers[i].destroy();
@@ -113,9 +116,9 @@ Item {
             server.toolsChanged_.connect(() => root.toolsChanged());
             server.callFinished.connect((id, ok, text) => {
                 const key = `${server.name}#${id}`;
-                const toolName = root._inFlight[key];
+                const requestKey = root._inFlight[key];
                 delete root._inFlight[key];
-                root.callFinished(toolName ?? server.name, ok, text);
+                if (requestKey) root.callFinished(requestKey, ok, text);
             });
             next.push(server);
             if (server.enabled) server.start();

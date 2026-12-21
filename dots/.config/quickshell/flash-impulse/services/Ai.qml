@@ -10,7 +10,7 @@ import Quickshell.Wayland
 import QtQuick
 import qs.services.ai
 import "ai/providerProfiles.js" as Profiles
-import "ai/toolOutput.js" as ToolOutput
+import "ai/toolCalls.js" as Calls
 
 /**
  * AI chat service for Quickshell desktop. Multi-provider LLM client with:
@@ -34,8 +34,7 @@ Singleton {
 
     signal responseFinished()
 
-    readonly property bool isGenerating: requester.running || commandExecutionProc.running
-        || webSearchProc.running || fetchUrlProc.running || commandSafety.checking || !!mcpOwner
+    readonly property bool isGenerating: requester.running || batch.active || requester.dispatching
         || pacingTimer.running || requester.retryPending || condensing
     // Mirrored into GlobalStates for the bar button and the sidebar wrapper:
     // they would otherwise be the reason this singleton (and with it the
@@ -135,7 +134,7 @@ Singleton {
         // Stop means stop: a queue drained after an abort would start the very
         // thing the user just interrupted.
         root.clearQueue();
-        root.privateReply = null
+        root.privateReplies = []
         // Mark aborted so onExited handlers don't auto-restart the conversation
         root.aborted = true;
         // Cancel any pending retry so makeRequest doesn't fire after the user aborted
@@ -143,9 +142,12 @@ Singleton {
         pacingTimer.stop();
         root.postCompactHook = null;
         if (summarizerProc.running) summarizerProc.running = false;
-        if (fetchUrlProc.running) fetchUrlProc.running = false;
+        batch.cancel()
+        requester.continuationGroup = ""
+        streamFlushTimer.stop()
         commandSafety.cancel()
         root.mcpOwner = null
+        root.mcpKey = ""
         if (requester.retryPending) requester.retryPending = false;
         // Drop any deferred follow-up turn that handleFunctionCall queued mid-stream
         requester.dispatchAfterExit = false;
@@ -153,12 +155,6 @@ Singleton {
         // answers waiting to attach themselves to whatever asks next.
         requester.pendingVariants = [];
         // Kill any running AI processes
-        if (commandExecutionProc.running) {
-            commandExecutionProc.running = false;
-        }
-        if (webSearchProc.running) {
-            webSearchProc.running = false;
-        }
         if (requester.running) {
             requester.running = false;
         }
@@ -178,6 +174,7 @@ Singleton {
             requester.message.done = true;
         }
         root.postResponseHook = null;
+        if (root.currentChatHasConversation) root.persistCurrentChat()
         root.responseFinished();
     }
 
@@ -1377,9 +1374,20 @@ The shell (Quickshell config "flash-impulse"):
 
     function removeMessageById(id) {
         const index = root.messageIDs.indexOf(id);
-        if (index !== -1) {
-            root.removeMessage(index);
+        if (index < 0 || !root.canSwitchChat) return
+        const owner = root.messageByID[id]
+        if (owner?.role !== "assistant" || !owner.responseGroup) {
+            root.removeMessage(index)
+            return
         }
+        let start = index
+        while (start > 0) {
+            const item = root.messageByID[root.messageIDs[start - 1]]
+            if (!item || (item.responseGroup !== owner.responseGroup &&
+                    !(item.role === "user" && item.functionName))) break
+            --start
+        }
+        root.removeMessagesRange(start, index - start + 1)
     }
 
     function addApiKeyAdvice(model) {
@@ -1747,6 +1755,9 @@ The shell (Quickshell config "flash-impulse"):
     }
 
     function resetSessionState() {
+        batch.cancel()
+        commandSafety.cancel()
+        requester.continuationGroup = ""
         root.clearReadGrants()
         root.clearAttachment();
         root.pendingCompaction = false;
@@ -2189,20 +2200,19 @@ The shell (Quickshell config "flash-impulse"):
         property var pendingVariants: []
         // Written to the process's stdin once it's up; see makeRequest.
         property ApiStrategy currentStrategy
-        // One reviewed action per successfully completed stream. A late
-        // transport error must never release partially received arguments.
         property var advertisedTools: []
-        property var queuedTool: null
+        property var queuedTools: []
+        property string continuationGroup: ""
         property bool toolInvalid: false
         property bool streamComplete: false
         property bool dispatching: false
         function collectTool(event) {
             if (!event) return
             if (event.invalidTool || event.error || event.errorCode) toolInvalid = true
-            if (event.functionCall) {
-                if (queuedTool) toolInvalid = true
-                queuedTool = event.functionCall
-            }
+            const calls = event.functionCalls ?? (event.functionCall ? [event.functionCall] : [])
+            if (!Array.isArray(calls) || queuedTools.length + calls.length > 32 || (streamComplete && calls.length))
+                toolInvalid = true
+            else if (calls.length) queuedTools = queuedTools.concat(calls)
             if (event.finished) streamComplete = true
         }
 
@@ -2224,7 +2234,7 @@ The shell (Quickshell config "flash-impulse"):
             if (requester.message.content !== requester.message.rawContent) {
                 streamFlushTimer.flushNow();
             }
-            root.hideIfEmpty(requester.message);
+            if (!batch.active) root.hideIfEmpty(requester.message);
             // Calculate generation speed
             if (root.generationStartTime > 0 && root.tokenCount.output > 0) {
                 const elapsed = (Date.now() - root.generationStartTime) / 1000;
@@ -2233,6 +2243,12 @@ The shell (Quickshell config "flash-impulse"):
             // Calculate session cost
             if (root.tokenCount.input > 0) {
                 root.sessionCost += root.calculateCost(root.currentModelId, root.tokenCount.input, root.tokenCount.output, root.tokenCount.cacheRead, root.tokenCount.cacheWrite);
+            }
+            // Tool turns belong to the same answer. Do not drain the input
+            // queue, summarize partial history or announce completion here.
+            if (batch.active) {
+                root.persistCurrentChat()
+                return
             }
             if (root.postResponseHook) {
                 root.postResponseHook();
@@ -2246,6 +2262,7 @@ The shell (Quickshell config "flash-impulse"):
         }
 
         function makeRequest(retry = false) {
+            if (batch.active) return
             // Defer until the current streaming process exits — otherwise we'd reassign
             // requester.message mid-stream and the trailing `finished:true` chunk would
             // close the wrong (newly-created) message.
@@ -2256,7 +2273,7 @@ The shell (Quickshell config "flash-impulse"):
             // Soft compaction fires here: the armed flag from the finished turn
             // condenses the history before this request goes out, and the hook
             // re-enters makeRequest once the summary has landed.
-            if (root.pendingCompaction && !retry && !root.condensing && root.useGoogleHelpers && !root.privateReply) {
+            if (root.pendingCompaction && !retry && !root.condensing && root.useGoogleHelpers && !root.privateReplies.length && !requester.continuationGroup) {
                 root.runPendingCompaction();
                 return;
             }
@@ -2290,7 +2307,7 @@ The shell (Quickshell config "flash-impulse"):
 
             requester.currentStrategy = root.currentApiStrategy;
             requester.currentStrategy.reset()
-            requester.queuedTool = null
+            requester.queuedTools = []
             requester.toolInvalid = false
             requester.streamComplete = false
             root.tokenCount.input = -1
@@ -2307,9 +2324,9 @@ The shell (Quickshell config "flash-impulse"):
 
             /* Build endpoint, request data */
             const endpoint = root.currentApiStrategy.buildEndpoint(model);
-            const messageArray = root.messageIDs.map(id => root.messageByID[id]);
-            // Filter out null entries and interface messages
-            let filteredMessageArray = messageArray.filter(message => message != null && message.role !== Ai.interfaceRole);
+            const messageArray = root.messageIDs.map(id => root.messageByID[id])
+            let filteredMessageArray = Calls.history(retry
+                ? messageArray.filter(entry => entry !== requester.message) : messageArray)
 
             // Inject session summary at the beginning if present
             if (root.sessionSummary.length > 0) {
@@ -2352,14 +2369,18 @@ The shell (Quickshell config "flash-impulse"):
 
             // Use a request-only copy. The message stored in the chat only
             // says that a private tool result was supplied in a previous turn.
-            if (root.privateReply) {
-                const reply = root.privateReply
-                root.privateReply = null
-                const index = filteredMessageArray.length - 1
-                if (reply.scope === root.reviewScope && reply.message === filteredMessageArray[index]
-                        && !GlobalStates.screenLocked && !retry) {
-                    filteredMessageArray[index] = {role: "user", functionName: reply.message.functionName,
-                        functionResponse: reply.text, rawContent: "", visibleToUser: false, done: true}
+            if (root.privateReplies.length) {
+                const replies = root.privateReplies
+                root.privateReplies = []
+                if (!GlobalStates.screenLocked && !retry) {
+                    for (const reply of replies) {
+                        if (reply.scope !== root.reviewScope) continue
+                        const index = filteredMessageArray.indexOf(reply.message)
+                        if (index < 0) continue
+                        filteredMessageArray[index] = {role: "user", functionName: reply.message.functionName,
+                            toolCallId: reply.message.toolCallId, functionResponse: reply.text,
+                            rawContent: "", visibleToUser: false, done: true}
+                    }
                 }
             }
             const toolsForFormat = root.tools[model.api_format] ?? root.tools["openai"];
@@ -2385,6 +2406,8 @@ The shell (Quickshell config "flash-impulse"):
                 });
                 requester.pendingVariants = [];
                 const id = idForMessage(requester.message);
+                requester.message.responseGroup = requester.continuationGroup || id
+                requester.continuationGroup = ""
                 // map-first so the delegate's `Ai.messageByID[id]` binding is non-null
                 // the instant the ScriptModel sees the new id (mutating a `var`'s
                 // sub-property doesn't fire QML's property-change signal).
@@ -2393,6 +2416,15 @@ The shell (Quickshell config "flash-impulse"):
             } else {
                 requester.message.rawContent = "";
                 requester.message.content = "";
+                requester.message.reasoning = ""
+                requester.message.reasoningTokens = 0
+                requester.message.reasoningStartTime = 0
+                requester.message.reasoningEndTime = 0
+                requester.message.functionName = ""
+                requester.message.functionCall = null
+                requester.message.functionCalls = []
+                requester.message.functionCallParts = null
+                requester.message.pendingThoughtSignature = ""
                 requester.message.done = false;
             }
 
@@ -2460,7 +2492,7 @@ The shell (Quickshell config "flash-impulse"):
                         if (result.tokenUsage.total > 0 && root.googleAccount) root.noteRequestOk();
                     }
                     requester.collectTool(result)
-                    if (result.finished || result.functionCall) streamFlushTimer.flushNow()
+                    if (result.finished || result.functionCall || result.functionCalls?.length) streamFlushTimer.flushNow()
                     else streamFlushTimer.restart()
                 } catch (e) {
                     requester.toolInvalid = true
@@ -2474,30 +2506,22 @@ The shell (Quickshell config "flash-impulse"):
             if (root.aborted || requester.retryPending || !owner) return
             const result = requester.currentStrategy.onRequestFinished(owner)
             requester.collectTool(result)
-            const call = requester.queuedTool
-            requester.queuedTool = null
-            if (call || result?.invalidTool || (requester.toolInvalid && !owner.rawContent)) {
-                if (!call || requester.toolInvalid || !requester.streamComplete || exitCode !== 0 || exitStatus !== 0
-                        || typeof call.name !== "string" || !call.name || (call.args !== undefined
-                            && (!call.args || typeof call.args !== "object" || Array.isArray(call.args)))) {
+            const calls = requester.queuedTools
+            requester.queuedTools = []
+            if (calls.length || result?.invalidTool || (requester.toolInvalid && !owner.rawContent)) {
+                const checked = Calls.validate(calls, requester.advertisedTools, root.idForMessage(owner))
+                const invalid = requester.toolInvalid || !requester.streamComplete
+                    || exitCode !== 0 || exitStatus !== 0 || checked.invalid
+                if (invalid || root.planMode || checked.disabled) {
                     owner.functionCall = null
+                    owner.functionCalls = []
                     owner.functionCallParts = null
                     owner.functionName = ""
-                    owner.rawContent += "\n\n" + Translation.tr("Incomplete or multiple tool calls. Nothing ran. Retry with one action.")
-                } else if (root.planMode || !requester.advertisedTools.includes(call.name)) {
-                    owner.functionCall = null
-                    owner.functionCallParts = null
-                    owner.functionName = ""
-                    owner.rawContent += "\n\n" + Translation.tr("This tool is disabled. Nothing ran.")
+                    owner.rawContent += "\n\n" + (invalid
+                        ? Translation.tr("The tool request was incomplete or invalid. Nothing ran.")
+                        : Translation.tr("This tool is disabled. Nothing ran."))
                 } else {
-                    owner.functionCall = call
-                    owner.functionName = call.name
-                    requester.dispatching = true
-                    try {
-                        root.handleFunctionCall(call.name, call.args ?? {}, owner)
-                    } finally {
-                        requester.dispatching = false
-                    }
+                    root.beginTools(owner, checked.calls)
                 }
             }
             if (exitCode !== 0 && !owner.rawContent)
@@ -2520,7 +2544,7 @@ The shell (Quickshell config "flash-impulse"):
 
             // Drain any deferred follow-up request (function-call tools that sync-dispatched
             // mid-stream). Skip if the user aborted in the meantime.
-            if (requester.dispatchAfterExit && !root.aborted) {
+            if (requester.dispatchAfterExit && !root.aborted && !batch.active) {
                 requester.dispatchAfterExit = false;
                 const chatId = root.currentChatId
                 Qt.callLater(() => {
@@ -2737,7 +2761,8 @@ The shell (Quickshell config "flash-impulse"):
         const messageIndex = root.messageIDs.indexOf(id);
         if (messageIndex === -1) return;
         const message = root.messageByID[id];
-        if (message.role !== "assistant") return;
+        if (!message || message.role !== "assistant" || batch.active || message.functionName) return;
+        if (!root.canSwitchChat && requester.message !== message) return
         // If the message being regenerated is the one currently streaming, abort the
         // in-flight request first — otherwise removeMessagesRange destroys it under
         // the live requester and onExited writes into a freed object.
@@ -2751,6 +2776,7 @@ The shell (Quickshell config "flash-impulse"):
         kept.splice(message.variantIndex, 0, root.snapshotOf(message));
 
         const countToRemove = root.messageIDs.length - messageIndex;
+        requester.continuationGroup = message.responseGroup
         root.removeMessagesRange(messageIndex, countToRemove);
         requester.pendingVariants = kept;
         requester.makeRequest();
@@ -2789,17 +2815,104 @@ The shell (Quickshell config "flash-impulse"):
         });
     }
 
-    function addFunctionOutputMessage(name, output) {
-        const aiMessage = createFunctionOutputMessage(name, output);
-        const id = idForMessage(aiMessage);
-        root.messageByID[id] = aiMessage;
-        root.messageIDs = [...root.messageIDs, id];
+    Component { id: commandRunner; ToolCommand {} }
+    Component { id: lookupRunner; ToolLookup {} }
+
+    ToolBatch {
+        id: batch
+        checking: root.commandSafety.checking
+        property string chatId: ""
+        onPrepare: job => {
+            if (root.aborted || chatId !== root.currentChatId || root.planMode) {
+                batch.finish(job.message, Translation.tr("This tool is disabled. Nothing ran."))
+                return
+            }
+            try {
+                root.prepareTool(job.call.name, job.call.args, job.message)
+            } catch (error) {
+                console.warn("[AI] Cannot prepare", job.call.name)
+                batch.finish(job.message, Translation.tr("Invalid tool arguments. Check the target and value."))
+            }
+        }
+        onCompleted: results => {
+            if (root.aborted || !results.length || chatId !== root.currentChatId) return
+            const first = results[0].message
+            if (!first || first !== requester.message) return
+            requester.dispatching = true
+            const outputIds = []
+            const privateResults = []
+            for (const job of results) {
+                root.hideIfEmpty(job.message)
+                const output = root.createFunctionOutputMessage(job.call.name, job.output)
+                output.toolCallId = job.call.id
+                const id = root.idForMessage(output)
+                root.messageByID[id] = output
+                outputIds.push(id)
+                if (job.privateResult && job.privateResult.scope === root.reviewScope && !GlobalStates.screenLocked)
+                    privateResults.push({scope: job.privateResult.scope, message: output, text: job.privateResult.text})
+            }
+            root.foldCommands(results.map(job => job.message))
+            root.privateReplies = privateResults
+            root.messageIDs = [...root.messageIDs, ...outputIds]
+            root.persistCurrentChat()
+            requester.continuationGroup = first.responseGroup
+            requester.dispatching = false
+            requester.makeRequest()
+        }
+    }
+
+    function foldCommands(messages) {
+        const first = messages[0]
+        if (!first || messages.length < 3 || first.functionCalls.length !== messages.length
+                || messages.some((m, i) => m?.commandState !== "done" || m.settingUndo || (i && !m.toolDetail))) return
+        first.completedPeers = messages.slice(1)
+        for (const detail of first.completedPeers) detail.visibleToUser = false
+    }
+
+    function beginTools(owner, calls) {
+        owner.functionCalls = calls
+        const ids = []
+        const jobs = []
+        for (let i = 0; i < calls.length; ++i) {
+            const call = calls[i]
+            const message = i === 0 ? owner : aiMessageComponent.createObject(root, {
+                role: "assistant", model: owner.model, done: true, toolDetail: true,
+                responseGroup: owner.responseGroup, visibleToUser: false
+            })
+            message.functionName = call.name
+            message.functionCall = call
+            if (i > 0) {
+                const id = idForMessage(message)
+                root.messageByID[id] = message
+                ids.push(id)
+            }
+            jobs.push({message, call, phase: "new"})
+        }
+        if (ids.length) root.messageIDs = [...root.messageIDs, ...ids]
+        batch.chatId = root.currentChatId
+        batch.begin(jobs)
+    }
+
+    function finishCommand(task, message, code, text, scope) {
+        if (!batch.lookup(message)) return
+        let privateResult = null
+        if (scope) {
+            if (scope === root.reviewScope && !root.aborted && !GlobalStates.screenLocked && code === 0) {
+                privateResult = {scope, text}
+                text = Translation.tr("Private result sent once. No copy in tool history.") + "\n"
+            } else text = Translation.tr("Private result withheld. Check the file and recipient.") + "\n"
+        }
+        message.commandOutput = text.trim().split("\n").slice(-12).join("\n")
+        message.commandExitCode = code
+        message.commandState = code === 0 ? "done" : "failed"
+        batch.finish(message, text + "[[ Command exited with code " + code + " ]]\n", privateResult)
+        task.destroy()
     }
 
     // A grant is ephemeral and only covers one file version, range, chat
     // and recipient. Never store tickets or their raw results in chat history.
     property var readGrants: []
-    property var privateReply: null
+    property var privateReplies: []
     readonly property string reviewScope: JSON.stringify([currentChatId, currentModelId, permissionMode,
         models[currentModelId]?.endpoint, models[currentModelId]?.key_id, Config.options.policies.ai])
     readonly property string recipient: {
@@ -2814,7 +2927,8 @@ The shell (Quickshell config "flash-impulse"):
     }
     function clearReadGrants() {
         readGrants = []
-        privateReply = null
+        privateReplies = []
+        batch.clearPrivate()
     }
     function currentSetting(key) {
         return key.split(".").reduce((obj, part) => obj?.[part], Config.options)
@@ -2861,11 +2975,11 @@ The shell (Quickshell config "flash-impulse"):
                 || (shell && target.includes("\u0000"))
                 || (name === "search_files" && args.glob !== undefined && typeof args.glob !== "string")
                 || (setting && (args.value === undefined || !root.validConfigField(target)))) {
-            addFunctionOutputMessage(name, Translation.tr("Invalid tool arguments. Check the target and value."))
-            requester.makeRequest()
+            batch.finish(message, Translation.tr("Invalid tool arguments. Check the target and value."))
             return
         }
 
+        message.visibleToUser = true
         message.commandTitle = shell ? "" : root.actionName(name, spec?.label || name)
         message.commandShowPrompt = shell
         message.commandText = setting ? target + " = " + JSON.stringify(args.value)
@@ -2887,8 +3001,7 @@ The shell (Quickshell config "flash-impulse"):
         if (root.planMode) {
             message.commandState = "rejected"
             message.commandVerdict = Translation.tr("Plan mode — nothing runs")
-            addFunctionOutputMessage(name, message.commandVerdict)
-            requester.makeRequest()
+            batch.finish(message, message.commandVerdict)
             return
         }
         message.functionPending = true
@@ -2936,13 +3049,12 @@ The shell (Quickshell config "flash-impulse"):
 
     function rejectCommand(message: AiMessageData) {
         if (!message?.functionPending) return
-        if (message.commandState === "checking") commandSafety.cancel()
+        if (message.commandState === "checking") return
         message.functionPending = false
         message.commandState = "rejected"
         message.readOffer = null
         message.commandArgs = null
-        addFunctionOutputMessage(message.functionName, Translation.tr("Command rejected by user"))
-        requester.makeRequest()
+        batch.finish(message, Translation.tr("Command rejected by user"))
     }
 
     function approveCommand(message, decision = null, rememberRead = false) {
@@ -2960,11 +3072,29 @@ The shell (Quickshell config "flash-impulse"):
         message.readOffer = null
         message.commandArgs = null
         message.functionPending = false
-        message.commandState = "running"
+        message.commandState = "queued"
         const name = message.functionName
+        const parallel = !message.commandExternal && (["read_file", "list_files", "search_files"].includes(name)
+            || (name === "run_shell_command" && ["read", "summary", "diagnostic", "trusted"].includes(decision?.reason)))
+        const scope = root.reviewScope
+        batch.schedule(message, parallel, job => {
+            if (scope !== root.reviewScope || root.planMode || (grant && GlobalStates.screenLocked)) {
+                message.commandState = "rejected"
+                batch.finish(message, Translation.tr("Permission mode changed. Review this action."))
+                return
+            }
+            root.runApproved(job, args, decision, grant)
+        })
+    }
+
+    function runApproved(job, args, decision, grant) {
+        const message = job.message
+        const name = job.call.name
+        message.commandState = "running"
         if (message.commandExternal) {
             root.mcpOwner = message
-            root.mcp.callTool(name, args)
+            root.mcpKey = root.idForMessage(message)
+            root.mcp.callTool(name, args, root.mcpKey)
             return
         }
         if (name === "set_shell_config") {
@@ -2977,42 +3107,23 @@ The shell (Quickshell config "flash-impulse"):
                 if (decision?.reason === "adjust" && next !== value) throw new Error("Setting did not apply")
                 if (before !== next) message.settingUndo = {key: args.key, before, next}
                 message.commandState = "done"
-                addFunctionOutputMessage(name, Translation.tr("Config updated: %1 = %2").arg(args.key).arg(String(next)))
+                batch.finish(message, Translation.tr("Config updated: %1 = %2").arg(args.key).arg(String(next)))
             } catch (e) {
                 message.commandState = "failed"
                 message.commandExitCode = 1
-                addFunctionOutputMessage(name, Translation.tr("Could not update this setting"))
+                batch.finish(message, Translation.tr("Could not update this setting"))
             }
-            requester.makeRequest()
             return
         }
-
-        commandExecutionProc.assistantMessage = message
-        commandExecutionProc.privateScope = grant?.scope ?? ""
-        commandExecutionProc.scrubber = decision && decision.reason !== "yolo" && !grant ? {} : null
-        commandExecutionProc.collectedOutput = decision?.reason === "summary" ? "[Process arguments hidden]\n" : ""
-        commandExecutionProc.outputMessage = createFunctionOutputMessage(name, "", false)
-        const id = idForMessage(commandExecutionProc.outputMessage)
-        root.messageByID[id] = commandExecutionProc.outputMessage
-        root.messageIDs = [...root.messageIDs, id]
-        if (name === "run_shell_command" && !grant) {
-            const script = decision?.script || args.command
-            const launcher = ["/usr/bin/env", "-u", "BASH_ENV", "-u", "RIPGREP_CONFIG_PATH",
-                "-u", "NODE_OPTIONS", "-u", "MAKEFLAGS", "-u", "MAKEFILES", "-u", "SHELLOPTS"]
-            // Auto only runs the reviewer's canonical script. Bound large
-            // diagnostics and keep errors from a failed pipeline observable.
-            if (decision?.script) launcher.push("PATH=/usr/bin:/bin", "/usr/bin/timeout", "-k", "2", "12")
-            launcher.push("/usr/bin/bash", "--noprofile", "--norc", "-s")
-            commandExecutionProc.start(launcher, "exec 2>&1\n" + (decision?.script ? "set -o pipefail\n" : "") + script + "\n")
-        } else {
-            const payload = {kind: name, args, path: decision?.path ?? "", auto: !!decision?.path, grant}
-            commandExecutionProc.start(["/usr/bin/python3", "-I", "-S",
-                Quickshell.shellPath("scripts/ai/file_tool.py")], JSON.stringify(payload))
-        }
+        const task = commandRunner.createObject(batch, {message})
+        job.process = task
+        task.finished.connect((code, text, privateScope) => root.finishCommand(task, message, code, text, privateScope))
+        task.launch(args, decision, grant)
     }
 
     readonly property CommandSafety commandSafety: CommandSafety { mode: root.permissionMode }
     property AiMessageData mcpOwner
+    property string mcpKey: ""
 
     // Durable facts the model was asked to keep (see AiMemory). Small and rarely
     // changed, so it earns its place in the cached prefix — unlike a rolling
@@ -3021,15 +3132,14 @@ The shell (Quickshell config "flash-impulse"):
 
     // MCP servers and the tools they contribute (see McpManager).
     property McpManager mcp: McpManager {
-        onCallFinished: (toolName, ok, text) => {
+        onCallFinished: (requestKey, ok, text) => {
             const owner = root.mcpOwner
-            if (!owner || owner.functionName !== toolName) return
+            if (!owner || root.mcpKey !== requestKey) return
             root.mcpOwner = null
+            root.mcpKey = ""
             owner.commandState = ok ? "done" : "failed"
             owner.commandOutput = String(text ?? "").slice(-1400)
-            root.addFunctionOutputMessage(toolName, ok ? text : `Error: ${text}`);
-            if (root.aborted) return
-            requester.makeRequest();
+            batch.finish(owner, ok ? text : "Error: " + text)
         }
     }
 
@@ -3044,176 +3154,19 @@ The shell (Quickshell config "flash-impulse"):
         }
     }
 
-    AiRequest {
-        id: commandExecutionProc
-        property AiMessageData assistantMessage
-        property AiMessageData outputMessage
-        property string collectedOutput: ""
-        property string privateScope: ""
-        property var scrubber: null
-        property int maxOutputChars: 8000 // Truncate command output to prevent huge context
-        stdout: SplitParser {
-            onRead: (output) => {
-                // Strip ANSI escape codes (colors, cursor moves, etc)
-                if (!commandExecutionProc.outputMessage || root.aborted) return
-                const cleanOutput = output.slice(0, 16384).replace(/\u001b\[[0-9;]*[a-zA-Z]/g, "")
-                const state = commandExecutionProc.scrubber
-                commandExecutionProc.collectedOutput += (state ? ToolOutput.scrub(state, cleanOutput) : cleanOutput) + "\n"
-                // Truncate if too large — keep last N chars
-                if (commandExecutionProc.collectedOutput.length > commandExecutionProc.maxOutputChars) {
-                    commandExecutionProc.collectedOutput = "[...truncated...]\n" + commandExecutionProc.collectedOutput.slice(-commandExecutionProc.maxOutputChars);
-                }
-                if (commandExecutionProc.privateScope) return
-                // Update the hidden function output message for API context
-                commandExecutionProc.outputMessage.functionResponse = commandExecutionProc.collectedOutput;
-                const outputContent = `[[ Output of ${commandExecutionProc.outputMessage.functionName} ]]\n\n${commandExecutionProc.collectedOutput}`;
-                commandExecutionProc.outputMessage.rawContent = outputContent;
-                commandExecutionProc.outputMessage.content = outputContent;
-                // Live tail in the block. The full output still goes to the model.
-                if (commandExecutionProc.assistantMessage) {
-                    commandExecutionProc.assistantMessage.commandOutput =
-                        commandExecutionProc.collectedOutput.trim().split("\n").slice(-8).join("\n");
-                }
-            }
-        }
-        onExited: (exitCode, exitStatus) => {
-            // The output/assistant messages may have been destroyed by clearMessages /
-            // abortAll while the process was running — guard every access.
-            if (commandExecutionProc.privateScope && commandExecutionProc.outputMessage) {
-                const scope = commandExecutionProc.privateScope
-                if (scope === root.reviewScope && !root.aborted && !GlobalStates.screenLocked && exitCode === 0) {
-                    root.privateReply = {scope, message: commandExecutionProc.outputMessage,
-                        text: commandExecutionProc.collectedOutput}
-                    commandExecutionProc.collectedOutput = Translation.tr("Private result sent once. No copy in tool history.")
-                } else {
-                    commandExecutionProc.collectedOutput = Translation.tr("Private result withheld. Check the file and recipient.")
-                }
-                commandExecutionProc.outputMessage.functionResponse = commandExecutionProc.collectedOutput + "\n"
-            }
-            commandExecutionProc.privateScope = ""
-            commandExecutionProc.scrubber = null
-            if (commandExecutionProc.outputMessage) {
-                commandExecutionProc.outputMessage.functionResponse += `[[ Command exited with code ${exitCode} (${exitStatus}) ]]\n`;
-            }
-            if (commandExecutionProc.assistantMessage) {
-                const msg = commandExecutionProc.assistantMessage;
-                msg.commandOutput = commandExecutionProc.collectedOutput.trim().split("\n").slice(-12).join("\n");
-                msg.commandExitCode = exitCode;
-                msg.commandState = exitCode === 0 ? "done" : "failed";
-            }
-            commandExecutionProc.collectedOutput = "";
-            if (root.aborted) return
-            requester.makeRequest();
-        }
+    function startLookup(job, value, fetch) {
+        const message = job.message
+        const task = lookupRunner.createObject(batch, {query: value, fetch})
+        job.process = task
+        task.finished.connect(text => {
+            if (!batch.lookup(message)) return
+            message.pendingToolQueries = []
+            batch.finish(message, text)
+            task.destroy()
+        })
+        task.running = true
     }
 
-    /**
-     * Web search, for the function-calling tool set.
-     *
-     * The command here used to be a curl of html.duckduckgo.com piped through
-     * grep for `<a class="result__snippet">`. That endpoint now answers a bare
-     * landing page to GET and a 202 challenge to POST, so the pipeline matched
-     * nothing and every single search reported "No results found" — the tool
-     * ran, which is why something flickered in the UI, and then handed the model
-     * an empty answer. lite.duckduckgo and the public SearXNG instances are
-     * blocked or rate-limited the same way, so the fix is a maintained client
-     * rather than a different site to scrape.
-     *
-     * StdioCollector rather than SplitParser: the script emits one JSON object,
-     * and SplitParser is line-oriented — it happens to work for a single line
-     * and silently loses the delimiters the moment the payload contains any.
-     */
-    Process {
-        id: webSearchProc
-        property string query: ""
-        property AiMessageData message
-        property string functionName: "web_search_preview"
-
-        stdout: StdioCollector {
-            id: webSearchOut
-            onStreamFinished: {
-                let response;
-                try {
-                    const parsed = JSON.parse(webSearchOut.text);
-                    if (parsed.error) {
-                        response = Translation.tr("Search failed: %1").arg(parsed.error);
-                    } else if (!parsed.results || parsed.results.length === 0) {
-                        response = Translation.tr("No results found for \"%1\".").arg(webSearchProc.query);
-                    } else {
-                        // Numbered, with the URL on its own line, so the model can
-                        // quote a result back to fetch_url without reconstructing
-                        // it out of prose.
-                        const lines = parsed.results.map((r, i) =>
-                            `${i + 1}. ${r.title}\n   ${r.url}\n   ${r.snippet}`);
-                        response = Translation.tr("Search results for \"%1\":\n\n%2")
-                            .arg(webSearchProc.query).arg(lines.join("\n\n"))
-                            + "\n\n" + Translation.tr("Use fetch_url on whichever of these actually answers the question — the snippets above are previews, not the page.");
-                    }
-                } catch (e) {
-                    // A crashed helper must still produce something the model can
-                    // act on; silence reads to it as "the web has nothing".
-                    response = Translation.tr("Search failed: the helper returned nothing usable.");
-                }
-                // Cleared on every path, including the failures — a chip stuck
-                // spinning forever is worse than one that stops on a bad result.
-                if (webSearchProc.message) {
-                    webSearchProc.message.pendingToolQueries =
-                        webSearchProc.message.pendingToolQueries.filter(q => q !== webSearchProc.query);
-                }
-                root.addFunctionOutputMessage(webSearchProc.functionName, response);
-                if (root.aborted) return
-                requester.makeRequest();
-            }
-        }
-    }
-
-    /**
-     * Read a page the search turned up — the second half of the search/fetch
-     * pair every assistant with web access has, and the half this one was
-     * missing. Without it the model could only ever answer from three-line
-     * snippets, which is why its web answers were vague even when the search
-     * worked.
-     */
-    Process {
-        id: fetchUrlProc
-        property string url: ""
-        property AiMessageData message
-        property string functionName: "fetch_url"
-
-        stdout: StdioCollector {
-            id: fetchUrlOut
-            onStreamFinished: {
-                let response;
-                try {
-                    const parsed = JSON.parse(fetchUrlOut.text);
-                    if (parsed.error) {
-                        response = Translation.tr("Could not read %1: %2").arg(fetchUrlProc.url).arg(parsed.error);
-                    } else if (!parsed.text || parsed.text.length === 0) {
-                        response = Translation.tr("%1 returned no readable text.").arg(fetchUrlProc.url);
-                    } else {
-                        response = `${parsed.title || fetchUrlProc.url}\n${parsed.url}\n\n${parsed.text}`
-                            + (parsed.truncated ? "\n\n" + Translation.tr("[truncated]") : "");
-                    }
-                } catch (e) {
-                    response = Translation.tr("Could not read %1: the helper returned nothing usable.").arg(fetchUrlProc.url);
-                }
-                if (fetchUrlProc.message) {
-                    fetchUrlProc.message.pendingToolQueries =
-                        fetchUrlProc.message.pendingToolQueries.filter(q => q !== fetchUrlProc.url);
-                }
-                root.addFunctionOutputMessage(fetchUrlProc.functionName, response);
-                if (root.aborted) return
-                requester.makeRequest();
-            }
-        }
-    }
-
-    /**
-     * Fold the MCP servers' tools into the built-in set, in whichever shape the
-     * provider wants. Only for the function-calling tool set — Google's search
-     * grounding is mutually exclusive with function declarations, so adding to
-     * it would break search rather than extend it.
-     */
     function withMcpTools(builtin, apiFormat) {
         const declarations = root.mcp?.toolDeclarations ?? [];
         if (declarations.length === 0) return builtin;
@@ -3238,109 +3191,75 @@ The shell (Quickshell config "flash-impulse"):
         }))];
     }
 
-    function handleFunctionCall(name, args: var, message: AiMessageData) {
-        // An MCP tool is anything a connected server claims by name. Checked
-        // first: a server is free to offer something called run_shell_command,
-        // and the prefix is what disambiguates it.
-        if (root.mcp?.isMcpTool(name)) {
-            root.reviewAction(name, args ?? {}, message, true)
-            return;
+    function prepareTool(name, args, message) {
+        const external = root.mcp?.isMcpTool(name) ?? false
+        if (external || ["read_file", "list_files", "search_files", "edit_file", "write_file",
+                "run_shell_command", "set_shell_config"].includes(name)) {
+            root.reviewAction(name, args, message, external)
+            return
         }
+        if (name === "web_search_preview" || name === "fetch_url") {
+            const fetch = name === "fetch_url"
+            const value = fetch ? args.url : args.query
+            if (typeof value !== "string" || !value.trim() || value.includes("\u0000")) {
+                batch.finish(message, fetch ? Translation.tr("No URL provided.") : Translation.tr("No query provided."))
+                return
+            }
+            message.searchQueries = [...message.searchQueries, value]
+            message.pendingToolQueries = [value]
+            message.visibleToUser = true
+            batch.schedule(message, true, job => root.startLookup(job, value, fetch))
+            return
+        }
+        if (name === "ask_user_question") {
+            const parsed = root.normaliseAskQuestions(args)
+            if (!parsed.length) {
+                batch.finish(message, Translation.tr(
+                    "Invalid arguments. Provide `questions`: a list of objects, each with `question` and 2 to 4 `options`."))
+                return
+            }
+            message.askQuestions = parsed
+            message.askPending = true
+            message.askByReply = false
+            message.visibleToUser = true
+            return
+        }
+        batch.schedule(message, ["get_shell_config", "recall_memory"].includes(name), job =>
+            batch.finish(message, root.localTool(name, args)))
+    }
 
+    function localTool(name, args) {
         if (name === "switch_to_search_mode") {
-            root.currentTool = "search";
+            root.currentTool = "search"
             root.postResponseHook = () => {
-                root.currentTool = Qt.binding(function() { return Config?.options.ai.tool ?? "search"; });
-            };
-            addFunctionOutputMessage(name, Translation.tr("Switched to search mode. Continue with the user's request."))
-            requester.makeRequest();
-        } else if (name === "web_search_preview") {
-            // OpenAI search tool — run a quick web search and return results
-            const query = args?.query;
-            if (!query || query.length === 0) {
-                addFunctionOutputMessage(name, Translation.tr("No query provided."));
-                requester.makeRequest();
-                return;
+                root.currentTool = Qt.binding(() => Config?.options.ai.tool ?? "search")
             }
-            // Show the query as a chip, the same way provider-side search is shown.
-            message.searchQueries = [...message.searchQueries, query];
-            message.pendingToolQueries = [...message.pendingToolQueries, query];
-            webSearchProc.query = query;
-            webSearchProc.message = message;
-            webSearchProc.functionName = name;
-            webSearchProc.command = ["bash", Quickshell.shellPath("scripts/ai/web-search-venv.sh"),
-                query, "--max-results", "6"];
-            webSearchProc.running = true;
-        } else if (name === "fetch_url") {
-            const url = args?.url;
-            if (!url || url.length === 0) {
-                addFunctionOutputMessage(name, Translation.tr("No URL provided."));
-                requester.makeRequest();
-                return;
-            }
-            // Same chip as a search, so the transcript shows the page being read
-            // rather than a silent gap while the model waits on it.
-            message.searchQueries = [...message.searchQueries, url];
-            message.pendingToolQueries = [...message.pendingToolQueries, url];
-            fetchUrlProc.message = message;
-            fetchUrlProc.url = url;
-            fetchUrlProc.functionName = name;
-            fetchUrlProc.command = ["bash", Quickshell.shellPath("scripts/ai/fetch-url-venv.sh"),
-                url, "--max-chars", "6000"];
-            fetchUrlProc.running = true;
-        } else if (name === "get_shell_config") {
-            const configJson = CF.ObjectUtils.toPlainObject(Config.options)
-            // No service credentials, MCP environment variables or private
-            // server URLs in the config tool response.
-            delete configJson.ai
-            delete configJson.policies
-            addFunctionOutputMessage(name, JSON.stringify(configJson));
-            requester.makeRequest();
-        } else if (name === "set_shell_config") {
-            root.reviewAction(name, args ?? {}, message)
-        } else if (name === "remember") {
-            const fact = args?.fact ?? "";
-            const stored = root.memory.remember(fact);
-            addFunctionOutputMessage(name, stored
-                ? Translation.tr("Remembered. It will be there in future chats.")
-                : Translation.tr("Not stored — it was empty or already known."));
-            if (stored) {
-                root.addDivider(Translation.tr("Remembered: %1").arg(root.memory.entries[root.memory.entries.length - 1].text),
-                    "bookmark_added", false, "");
-            }
-            requester.makeRequest();
-        } else if (name === "recall_memory") {
-            const entries = root.memory.entries ?? [];
-            addFunctionOutputMessage(name, entries.length === 0
-                ? Translation.tr("Nothing remembered yet.")
-                : entries.map(e => `${e.id}: ${e.text}`).join("\n"));
-            requester.makeRequest();
-        } else if (name === "forget_memory") {
-            const id = args?.id ?? "";
-            const gone = id.length > 0 && root.memory.forget(id);
-            addFunctionOutputMessage(name, gone
-                ? Translation.tr("Forgotten.")
-                : Translation.tr("No entry with that id. Call `recall_memory` for the current list."));
-            requester.makeRequest();
-        } else if (["read_file", "list_files", "search_files", "edit_file", "write_file", "run_shell_command"].includes(name)) {
-            root.reviewAction(name, args ?? {}, message)
-        } else if (name === "ask_user_question") {
-            const parsed = root.normaliseAskQuestions(args);
-            if (parsed.length === 0) {
-                addFunctionOutputMessage(name, Translation.tr(
-                    "Invalid arguments. Provide `questions`: a list of objects, each with `question` and 2 to 4 `options`."));
-                requester.makeRequest();
-                return;
-            }
-            message.askQuestions = parsed;
-            message.askPending = true;
-            message.askByReply = false;
-            message.functionName = name;
-            // No requester.makeRequest() here — answerQuestion() resumes the
-            // turn once the user actually picks something.
-        } else {
-            root.addMessage(Translation.tr("Unknown function call: %1").arg(name), root.interfaceRole);
+            return Translation.tr("Switched to search mode. Continue with the user's request.")
         }
+        if (name === "get_shell_config") {
+            const config = CF.ObjectUtils.toPlainObject(Config.options)
+            delete config.ai
+            delete config.policies
+            return JSON.stringify(config)
+        }
+        if (name === "remember") {
+            if (typeof args.fact !== "string" || !root.memory.remember(args.fact))
+                return Translation.tr("Not stored — it was empty or already known.")
+            root.addDivider(Translation.tr("Remembered: %1").arg(root.memory.entries[root.memory.entries.length - 1].text),
+                "bookmark_added", false, "")
+            return Translation.tr("Remembered. It will be there in future chats.")
+        }
+        if (name === "recall_memory") {
+            const entries = root.memory.entries ?? []
+            return entries.length === 0 ? Translation.tr("Nothing remembered yet.")
+                : entries.map(e => e.id + ": " + e.text).join("\n")
+        }
+        if (name === "forget_memory") {
+            const gone = typeof args.id === "string" && args.id.length && root.memory.forget(args.id)
+            return gone ? Translation.tr("Forgotten.")
+                : Translation.tr("No entry with that id. Call `recall_memory` for the current list.")
+        }
+        return Translation.tr("Unknown function call: %1").arg(name)
     }
 
     /**
@@ -3432,8 +3351,7 @@ The shell (Quickshell config "flash-impulse"):
             root.sendUserMessage(summary);
             return;
         }
-        addFunctionOutputMessage(message.functionName, summary);
-        requester.makeRequest();
+        batch.finish(message, summary)
     }
 
     /** Old chats stored a single question and a single answer. */
@@ -3471,6 +3389,10 @@ The shell (Quickshell config "flash-impulse"):
                     "annotationSources": message.annotationSources,
                     "functionName": message.functionName,
                     "functionCall": message.functionCall,
+                    "functionCalls": message.functionCalls,
+                    "toolCallId": message.toolCallId,
+                    "toolDetail": message.toolDetail,
+                    "responseGroup": message.responseGroup,
                     "functionCallParts": message.functionCallParts,
                     "functionResponse": message.functionResponse,
                     "visibleToUser": message.visibleToUser,
@@ -3653,6 +3575,10 @@ The shell (Quickshell config "flash-impulse"):
                 "annotationSources": message.annotationSources,
                 "functionName": message.functionName,
                 "functionCall": message.functionCall,
+                "functionCalls": message.functionCalls ?? [],
+                "toolCallId": message.toolCallId ?? "",
+                "toolDetail": message.toolDetail ?? false,
+                "responseGroup": message.responseGroup ?? "",
                 "functionResponse": message.functionResponse,
                 "visibleToUser": message.visibleToUser,
                 "dividerText": message.dividerText ?? "",
@@ -3663,7 +3589,7 @@ The shell (Quickshell config "flash-impulse"):
                 // long over, so it reads as history.
                 "commandTitle": message.commandTitle ?? "",
                 "commandShowPrompt": message.commandShowPrompt ?? true,
-                "commandState": (["checking", "pending", "running"].includes(message.commandState))
+                "commandState": (["checking", "pending", "queued", "running"].includes(message.commandState))
                     ? "rejected" : (message.commandState ?? ""),
                 "commandText": message.commandText ?? "",
                 "commandExitCode": message.commandExitCode ?? 0,
@@ -3689,6 +3615,11 @@ The shell (Quickshell config "flash-impulse"):
             // Chats saved before hideIfEmpty existed still carry tool-call turns
             // marked visible with nothing in them.
             root.hideIfEmpty(root.messageByID[saveIds[i]]);
+        }
+        for (let i = 0; i < saveIds.length; ++i) {
+            const count = root.messageByID[saveIds[i]]?.functionCalls?.length ?? 0
+            if (count >= 3 && count <= 32)
+                root.foldCommands(saveIds.slice(i, i + count).map(id => root.messageByID[id]))
         }
         root.messageIDs = saveIds;
     }
@@ -3841,17 +3772,10 @@ The shell (Quickshell config "flash-impulse"):
     // of commands, so it is the one that can run them.
     signal commandRequested(string text)
 
-    /**
-     * The message whose command is waiting on the user, if any. There is at most
-     * one: a turn ends at its tool call, so nothing else can be asked until this
-     * one is answered.
-     */
+    // Never let a keyboard shortcut silently choose among multiple prompts.
     function pendingCommandMessage() {
-        for (let i = root.messageIDs.length - 1; i >= 0; i--) {
-            const message = root.messageByID[root.messageIDs[i]];
-            if (message?.functionPending && message.commandState === "pending") return message;
-        }
-        return null;
+        const waits = batch.jobs.filter(job => job.message?.functionPending && job.message.commandState === "pending")
+        return waits.length === 1 ? waits[0].message : null
     }
 
     function approvePendingCommand() {

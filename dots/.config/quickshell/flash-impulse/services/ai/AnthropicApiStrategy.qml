@@ -7,10 +7,9 @@ ApiStrategy {
     property int inputTokens: 0
     property int cacheReadTokens: 0
     property int cacheWriteTokens: 0
-    property string _toolCallName: ""
-    property string _toolCallArgs: ""
-    property string _toolCallId: ""
-    property bool _isToolCall: false
+    property var toolBlocks: ({})
+    property string stopReason: ""
+    property bool stopped: false
     property bool _newThinkingBlock: false
 
     function reset() {
@@ -18,10 +17,9 @@ ApiStrategy {
         inputTokens = 0;
         cacheReadTokens = 0;
         cacheWriteTokens = 0;
-        _toolCallName = "";
-        _toolCallArgs = "";
-        _toolCallId = "";
-        _isToolCall = false;
+        toolBlocks = ({})
+        stopReason = ""
+        stopped = false
     }
 
     function buildEndpoint(model) {
@@ -38,49 +36,28 @@ ApiStrategy {
 
             let contentArray = [];
 
-            // 1. Assistant invokes a tool
-            if (msg.role === "assistant" && msg.functionCall && msg.functionName && msg.functionName.length > 0) {
-                const textOnly = msg.rawContent ? msg.rawContent.split("\n\n[[ Function:")[0] : "";
-                if (textOnly.trim().length > 0) {
-                    contentArray.push({ "type": "text", "text": textOnly });
+            // A parallel turn is one assistant message and one user
+            // message containing every result, including failed operations.
+            if (msg.role === "assistant" && msg.functionName) {
+                const text = (msg.rawContent || "").split("\n\n[[ Function:")[0]
+                if (text.trim()) contentArray.push({type: "text", text})
+                const calls = msg.functionCalls?.length ? msg.functionCalls : [msg.functionCall]
+                for (const call of calls) {
+                    contentArray.push({type: "tool_use", id: call?.id || "toolu_" + i,
+                        name: call?.name || msg.functionName, input: call?.args ?? {}})
                 }
-                // If the live message was loaded from disk (or built before the API gave us
-                // an id), persist a synthetic id back so the next user tool_result can find it.
-                if (!msg.functionCall.id) {
-                    const synthId = "toolu_" + i + "_" + Math.random().toString(36).slice(2, 12);
-                    msg.functionCall = Object.assign({}, msg.functionCall, { id: synthId });
-                }
-                contentArray.push({
-                    "type": "tool_use",
-                    "id": msg.functionCall.id,
-                    "name": msg.functionName,
-                    "input": msg.functionCall.args || {}
-                });
-                anthropicMessages.push({ "role": "assistant", "content": contentArray });
-                continue;
+                anthropicMessages.push({role: "assistant", content: contentArray})
+                continue
             }
 
-            // 2. Tool result message (only when a function name is actually present)
-            if (msg.role === "user" && msg.functionName && msg.functionName.length > 0) {
-                let validToolUseId = null;
-                if (i > 0 && messages[i-1]?.functionCall?.id) {
-                    validToolUseId = messages[i-1].functionCall.id;
-                }
-
-                if (validToolUseId) {
-                    contentArray.push({
-                        "type": "tool_result",
-                        "tool_use_id": validToolUseId,
-                        "content": msg.functionResponse || "" 
-                    });
-                } else {
-                    contentArray.push({
-                        "type": "text",
-                        "text": `[[ Output of ${msg.functionName} ]]:\n${msg.functionResponse || ""}`
-                    });
-                }
-                anthropicMessages.push({ "role": "user", "content": contentArray });
-                continue;
+            if (msg.role === "user" && msg.functionName) {
+                const id = msg.toolCallId || messages[i - 1]?.functionCall?.id || "toolu_" + (i - 1)
+                const result = {type: "tool_result", tool_use_id: id, content: msg.functionResponse || ""}
+                const prev = anthropicMessages[anthropicMessages.length - 1]
+                if (prev?.role === "user" && prev.content?.[0]?.type === "tool_result")
+                    prev.content.push(result)
+                else anthropicMessages.push({role: "user", content: [result]})
+                continue
             }
 
             // 3. Regular messages
@@ -239,37 +216,30 @@ ApiStrategy {
             return {};
         }
 
+        const index = json.index ?? 0
         if (json.type === "content_block_start" && json.content_block?.type === "tool_use") {
-            root._isToolCall = true;
-            root._toolCallName = json.content_block.name;
-            root._toolCallId = json.content_block.id;
-            root._toolCallArgs = "";
-            return {};
+            if (stopped || !Number.isInteger(index) || index < 0 || toolBlocks[index]
+                    || Object.keys(toolBlocks).length >= 32) return {invalidTool: true}
+            const block = json.content_block
+            if (typeof block.id !== "string" || !block.id || !block.name) return {invalidTool: true}
+            root.endReasoning(message)
+            toolBlocks[index] = {id: block.id, name: block.name, input: block.input, json: "", done: false}
+            return {}
         }
-
+        const block = toolBlocks[index]
         if (json.type === "content_block_delta" && json.delta?.type === "input_json_delta") {
-            root._toolCallArgs += json.delta.partial_json;
-            return {};
+            if (!block || block.done || typeof json.delta.partial_json !== "string"
+                    || block.json.length + json.delta.partial_json.length > 1048576) return {invalidTool: true}
+            block.json += json.delta.partial_json
+            return {}
         }
-
-        if (json.type === "content_block_stop" && root._isToolCall) {
-            root._isToolCall = false;
-            let args
-            try { args = JSON.parse(root._toolCallArgs || "{}") } catch(e) { return {invalidTool: true} }
-            if (!args || typeof args !== "object" || Array.isArray(args)) return {invalidTool: true}
-            
-            const fc = { name: root._toolCallName, args: args, id: root._toolCallId };
-            
-            message.functionName = root._toolCallName;
-            message.functionCall = fc;
-            const rawEntry = `\n\n[[ Function: ${root._toolCallName}(${root._toolCallArgs}) ]]\n`;
-            message.rawContent += rawEntry;
-            
-            root._toolCallName = "";
-            root._toolCallArgs = "";
-            root._toolCallId = "";
-            
-            return { functionCall: fc, finished: false };
+        if (json.type === "content_block_stop" && block) {
+            if (block.done) return {invalidTool: true}
+            block.done = true
+            try { block.args = block.json ? JSON.parse(block.json) : (block.input ?? {}) }
+            catch (error) { return {invalidTool: true} }
+            if (!block.args || typeof block.args !== "object" || Array.isArray(block.args)) return {invalidTool: true}
+            return {}
         }
 
         if (json.type === "content_block_delta" && json.delta?.type === "text_delta") {
@@ -280,9 +250,8 @@ ApiStrategy {
 
         if (json.type === "message_delta") {
             const outputTokens = json.usage?.output_tokens ?? 0;
+            if (json.delta?.stop_reason) stopReason = json.delta.stop_reason
             return {
-                finished: true,
-                invalidTool: !!message.functionCall && json.delta?.stop_reason !== "tool_use",
                 tokenUsage: {
                     input: root.inputTokens,
                     output: outputTokens,
@@ -294,13 +263,18 @@ ApiStrategy {
         }
 
         if (json.type === "message_stop") {
-            return { finished: true };
+            if (stopped) return {invalidTool: true}
+            stopped = true
+            const blocks = Object.keys(toolBlocks).sort((a,b) => a - b).map(index => toolBlocks[index])
+            if ((stopReason === "tool_use") !== !!blocks.length || blocks.some(b => !b.done))
+                return {invalidTool: true}
+            return {finished: true, functionCalls: blocks.map(b => ({name: b.name, id: b.id, args: b.args}))}
         }
 
         return {};
     }
 
     function onRequestFinished(message) {
-        return { invalidTool: root._isToolCall };
+        return {invalidTool: !stopped && (Object.keys(toolBlocks).length > 0 || stopReason === "tool_use")}
     }
 }

@@ -123,7 +123,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.topMargin: root.isMechanical ? 2
+        anchors.topMargin: root.isMechanical && root.isContinuation ? Impulse.textGap
             : root.isContinuation ? (root.compact ? Impulse.textGap : Impulse.tightGap)
             : root.turnSpacing
         spacing: root.contentSpacing
@@ -353,10 +353,15 @@ Item {
             Layout.topMargin: root.isMechanical ? 0 : 4
             active: (root.messageData?.commandState ?? "").length > 0
             visible: active
-            sourceComponent: MessageCommandBlock {
-                messageData: root.messageData
-                title: root.messageData?.commandTitle ?? ""
-                showPrompt: root.messageData?.commandShowPrompt ?? true
+            sourceComponent: root.messageData?.completedPeers?.length ? commandGroup : singleCommand
+            Component { id: commandGroup; CompletedCommands { owner: root.messageData } }
+            Component {
+                id: singleCommand
+                MessageCommandBlock {
+                    messageData: root.messageData
+                    title: root.messageData?.commandTitle ?? ""
+                    showPrompt: root.messageData?.commandShowPrompt ?? true
+                }
             }
         }
 
@@ -476,7 +481,7 @@ Item {
 
         Item {
             Layout.fillWidth: true
-            visible: !root.isMechanical && !root.isDivider
+            visible: !root.isMechanical && !root.isDivider && !root.messageData?.functionName
             implicitHeight: Impulse.compactHeight
             clip: true
             // Keep a stable target under the pointer while the actions appear.

@@ -20,7 +20,7 @@ Process {
     function post(endpoint, payload, format, key, streaming = false, useBearer = false, chatId = "") {
         const prefix = useBearer ? "Authorization: Bearer " : format === "gemini" ? "x-goog-api-key: "
             : format === "anthropic" ? "x-api-key: " : "Authorization: Bearer "
-        const header = key && Profiles.validKey(key) ? prefix + key : ""
+        const header = key && Profiles.validKey(key) ? prefix + key.trim() : ""
         // Keep the routing ID stable across retries, tool turns and reopened chats.
         // Never expose the chat file name or the user's title on the wire.
         const route = Profiles.goSessionHeader(endpoint, chatId ? Qt.md5("flash-impulse-go/" + chatId) : "")

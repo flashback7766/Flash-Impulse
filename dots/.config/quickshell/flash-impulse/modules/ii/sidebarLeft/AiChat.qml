@@ -668,6 +668,14 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     required property int index
                     messageIndex: index
                     messageData: Ai.messageByID[modelData] ?? null
+                    // The model list contains visible rows only. Hidden tool
+                    // results must not start another author block.
+                    readonly property var previous: index > 0
+                        ? Ai.messageByID[messageListView.model.values[index - 1]] : null
+                    isContinuation: isAssistant && previous?.role === "assistant"
+                        && (messageData?.responseGroup
+                            ? messageData.responseGroup === previous.responseGroup
+                            : !!previous.functionName && previous.model === messageData?.model)
 
                     onEditRequested: id => editor.open(id)
                 }

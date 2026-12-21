@@ -24,10 +24,7 @@ ApiStrategy {
         }
         if (event.tokenUsage && event.tokenUsage.reasoningTokens)
             message.reasoningTokens = event.tokenUsage.reasoningTokens
-        if (event.functionCall) {
-            message.functionName = event.functionCall.name
-            message.functionCall = event.functionCall
-        }
+        if (event.functionCalls?.length) endReasoning(message)
         if (event.error) message.rawContent += (message.rawContent ? "\n\n" : "") + event.error
         return event
     }

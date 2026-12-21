@@ -26,6 +26,7 @@ jobs:
       - run: node tests/provider-profiles.cjs
       - run: node tests/responses.cjs
       - run: node tests/tool-output.cjs
+      - run: node tests/tool-calls.cjs
       - run: node tests/terminal-keys.cjs
 
   shellcheck:
@@ -63,4 +64,4 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
           QT_QUICK_BACKEND: software
-        run: /usr/lib/qt6/bin/qmltestrunner -input tests/tst_gestures.qml
+        run: /usr/lib/qt6/bin/qmltestrunner -input tests/

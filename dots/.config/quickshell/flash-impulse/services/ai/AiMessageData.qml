@@ -42,6 +42,11 @@ QtObject {
     property list<string> pendingToolQueries: []
     property string functionName
     property var functionCall
+    property var functionCalls: []
+    property string toolCallId: ""
+    property bool toolDetail: false
+    property var completedPeers: []
+    property string responseGroup: ""
     property string functionResponse
     property bool functionPending: false
     // Not serialized. Only the user can grant another read of this exact version.

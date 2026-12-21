@@ -1,4 +1,8 @@
 {
+  "The tool request was incomplete or invalid. Nothing ran.": "Не удалось разобрать запрос инструментов. Ничего не запущено.",
+  "Files read": "Прочитано файлов",
+  "Actions completed": "Выполнено действий",
+  "Queued": "В очереди",
   "Change setting": "Изменение настройки",
   "Edit file": "Правка файла",
   "List files": "Список файлов",
@@ -107,7 +111,6 @@
   "How much runs without asking: plan, default, auto or yolo (Shift+Tab cycles)": "Выбрать режим разрешений — plan, default, auto или yolo. Shift+Tab меняет режим",
   "Hype Beast": "Энтузиаст",
   "Impeccably polite, quietly excellent": "Безупречная вежливость и точность",
-  "Incomplete or multiple tool calls. Nothing ran. Retry with one action.": "Получен неполный вызов или несколько действий сразу. Ничего не запущено. Повтори запрос с одним действием.",
   "Inline media must be 32 MiB or smaller": "Размер вложения ограничен 32 МиБ",
   "Invalid local file address": "Неверный путь к файлу",
   "Invalid temperature: '%1'. Must be a number in [0, 2].": "Неверная температура «%1». Введи число от 0 до 2.",

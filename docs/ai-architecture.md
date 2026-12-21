@@ -37,10 +37,15 @@ ID again. The model and provider filters share the same search box.
    for the matching Google account.
 3. Strategies stream text, reasoning and usage into the current message. Pricing
    is an estimate for known entries. The service waits for a complete response
-   and a successful transport exit before dispatching one advertised tool.
-   An interrupted or ambiguous call needs a new turn.
-4. The tool result returns to the requesting model. While an action is pending,
-   new messages wait in the queue. Stop cancels pending approval and queue state.
+   and a successful transport exit, then validates the entire tool list.
+   A malformed call or an unavailable tool prevents the batch from starting.
+4. Up to four independent reads run at once. Writes, MCP calls and unclassified
+   commands run in sequence. Results retain their call IDs and return in one
+   request in declaration order. Each action keeps its own permission check.
+   New messages wait for the final answer. Stop clears pending work.
+5. The transcript groups the steps under one author. Three or more successful
+   commands in a batch fold into a row. Expand it to inspect the output.
+   OpenCode Go requests reuse an opaque routing ID for the current chat.
 
 ## Local action review
 
