@@ -14,7 +14,9 @@ ColumnLayout {
     required property var initial
     required property string preferredId
     property string format: initial.format
-    property bool auth: initial.requiresKey !== false
+    property bool useKey: Profiles.needsKey(initial)
+    readonly property bool go: Profiles.isGo({baseUrl: urlInput.text, format: root.format})
+    readonly property bool auth: go || useKey
     property bool selecting: false
     property bool removing: false
     property bool advanced: !Profiles.matchesPreset(initial)
@@ -28,13 +30,19 @@ ColumnLayout {
         baseUrl: Profiles.baseUrl(urlInput.text, format), requiresKey: auth})
     readonly property bool valid: Profiles.validUrl(profile.baseUrl, Ai.catalog.policy)
     readonly property string slot: Ai.catalog.keyId(profile)
-    readonly property bool stored: valid && !!Ai.apiKeys[slot]
+    readonly property bool stored: valid && Profiles.validKey(Ai.apiKeys[slot])
+    readonly property string entered: keyInput.text.trim()
+    readonly property bool hasKey: entered ? Profiles.validKey(entered) : stored
+    readonly property bool canReplace: savedProfile && auth && !!entered && valid
+        && slot === Ai.catalog.keyId(initial) && initial.models?.length > 0
     readonly property bool savedProfile: Ai.catalog.profiles.some(p => p.id === initial.id)
     readonly property bool canContinue: !!profile.name && valid && !busy
-        && (!auth || (Ai.apiKeysLoaded && (Profiles.validKey(keyInput.text.trim() || Ai.apiKeys[slot]))))
+        && (!auth || hasKey)
     readonly property string link: Profiles.matchesPreset(profile) ? Profiles.preset(initial.id)?.link || "" : ""
     signal saved(string id)
     spacing: Impulse.gap
+
+    Component.onCompleted: if (!Ai.apiKeysLoaded) KeyringStorage.fetchKeyringData()
 
     function focusPage() {
         if (selecting) choices.focusPage()
@@ -228,15 +236,21 @@ ColumnLayout {
                             : root.valid ? root.profile.baseUrl + (root.format === "ollama" ? "/api/tags" : "/models")
                             : Translation.tr("Include the API version, for example /v1.")
                     }
+                    ImpulseText {
+                        visible: root.go
+                        text: Translation.tr("API key")
+                        weight: 630
+                    }
                     ImpulseButton {
                         id: authToggle
+                        visible: !root.go
                         Layout.fillWidth: true
                         implicitHeight: Impulse.touchHeight
                         Accessible.role: Accessible.CheckBox
                         Accessible.checked: root.auth
                         Accessible.name: Translation.tr("Use API key")
                         onClicked: {
-                            root.auth = !root.auth
+                            root.useKey = !root.useKey
                             root.error = ""
                             if (!root.auth) keyInput.clear()
                         }
@@ -267,23 +281,57 @@ ColumnLayout {
                             spacing: Impulse.iconGap
                             ChatField {
                                 id: keyInput
+                                objectName: "providerKey"
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
                                 echoMode: TextInput.Password
                                 inputMethodHints: Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
-                                placeholderText: root.stored ? Translation.tr("Saved key · type to replace") : Translation.tr("API key")
+                                placeholderText: root.stored ? Translation.tr("Key set · type to replace") : Translation.tr("API key")
+                                invalid: !!root.entered && !root.hasKey
                                 onTextEdited: root.error = ""
                                 onAccepted: root.fetch()
                             }
                             ImpulseText {
                                 Layout.fillWidth: true
                                 wrapMode: Text.Wrap
-                                color: root.valid && !Profiles.isLocal(root.profile.baseUrl) && root.profile.baseUrl.startsWith("http:")
-                                    ? Impulse.danger : Impulse.muted
+                                readonly property bool insecure: root.valid && !Profiles.isLocal(root.profile.baseUrl)
+                                    && root.profile.baseUrl.startsWith("http:")
+                                color: insecure || keyInput.invalid || !!KeyringStorage.problem ? Impulse.danger : Impulse.muted
                                 font.pixelSize: 12
-                                text: root.valid && !Profiles.isLocal(root.profile.baseUrl) && root.profile.baseUrl.startsWith("http:")
-                                    ? Translation.tr("HTTP sends the key unencrypted. Use HTTPS for remote servers.")
-                                    : Translation.tr("Saved in the system keyring.")
+                                text: {
+                                    if (keyInput.invalid) return Translation.tr("Check the key for line breaks or non-ASCII characters.")
+                                    if (insecure) return Translation.tr("HTTP sends the key unencrypted. Use HTTPS for remote servers.")
+                                    if (KeyringStorage.busy) return KeyringStorage.unsaved
+                                        ? Translation.tr("Saving to the keyring…") : Translation.tr("Reading the keyring…")
+                                    if (KeyringStorage.problem) return KeyringStorage.unsaved
+                                        ? Translation.tr("Changes are only in memory. Retry to save them.")
+                                        : Translation.tr("Keyring unavailable. You can still paste a key.")
+                                    if (root.entered) return Translation.tr("Save the key or apply your model selection to keep it.")
+                                    return root.stored ? Translation.tr("Saved in the system keyring.")
+                                        : Translation.tr("Paste your API key to continue.")
+                                }
+                            }
+                            ChatAction {
+                                visible: !!KeyringStorage.problem
+                                enabled: !KeyringStorage.busy
+                                label: Translation.tr("Retry keyring")
+                                symbol: "lock_open"
+                                onClicked: KeyringStorage.fetchKeyringData(true)
+                            }
+                            ChatAction {
+                                objectName: "replaceProviderKey"
+                                visible: root.canReplace
+                                enabled: root.canContinue
+                                Layout.fillWidth: true
+                                symbol: "key"
+                                label: Translation.tr("Save key without changing models")
+                                onClicked: {
+                                    if (!Ai.setProviderKey(root.slot, root.entered)) return
+                                    if (root.initial.requiresKey === false)
+                                        Ai.catalog.save(root.profile, root.initial.models, "")
+                                    keyInput.clear()
+                                    root.error = ""
+                                }
                             }
                             ChatAction {
                                 visible: !!root.link
@@ -313,14 +361,17 @@ ColumnLayout {
             }
             ImpulseText {
                 Layout.fillWidth: true
-                visible: !!root.error
+                visible: !!text
                 color: Impulse.danger
-                text: root.error
+                text: root.error || (!root.profile.name ? Translation.tr("Enter a provider name.")
+                    : !root.valid ? (Ai.catalog.policy === 2 ? Translation.tr("Only local connections are enabled")
+                        : Translation.tr("Check the base URL.")) : "")
                 wrapMode: Text.Wrap
                 font.pixelSize: 13
             }
             ChatAction {
                 Layout.fillWidth: true
+                objectName: "loadProviderModels"
                 primary: !root.busy
                 symbol: root.busy ? "close" : "sync"
                 enabled: root.busy || root.canContinue
@@ -329,6 +380,7 @@ ColumnLayout {
             }
             ChatAction {
                 Layout.fillWidth: true
+                objectName: "editProviderModels"
                 enabled: root.canContinue
                 symbol: root.savedProfile ? "tune" : "edit"
                 label: root.savedProfile ? Translation.tr("Edit selected models") : Translation.tr("Enter model ID manually")
@@ -348,7 +400,11 @@ ColumnLayout {
             cut: root.truncated
             onApply: rows => {
                 const id = Ai.catalog.save(root.profile, rows, keyInput.text)
-                if (!id) return
+                if (!id) {
+                    root.selecting = false
+                    root.error = Translation.tr("Check the connection settings and model IDs.")
+                    return
+                }
                 keyInput.clear()
                 root.saved(id)
             }

@@ -89,6 +89,12 @@ function validUrl(url, policy) {
     return policy === 1 || (policy === 2 && isLocal(url))
 }
 
+function needsKey(profile) {
+    // Go cannot list or use models anonymously. Old presets could be
+    // saved with authentication switched off while the keyring was locked.
+    return isGo(profile) || profile.requiresKey !== false
+}
+
 function validKey(value) {
     return typeof value === "string" && /^[\x20-\x7e]+$/.test(value) && !!value.trim()
 }

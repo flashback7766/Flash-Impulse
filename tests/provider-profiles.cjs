@@ -234,4 +234,9 @@ for (const url of ["https://opencode.ai.evil/inference/go/", "https://opencode.a
   eq(ctx.goSessionHeader(url, digest), "");
 }
 
+eq(ctx.needsKey({...preset("opencode-go"),requiresKey:false}), true, "Go must authenticate even with a stale disabled toggle");
+eq(ctx.needsKey({...preset("opencode-go"),baseUrl:"http://localhost:11434/v1",requiresKey:false}), false);
+eq(ctx.needsKey(preset("ollama")), false);
+eq(ctx.needsKey(preset("openai")), true);
+
 console.log(`providerProfiles: ${count} assertions passed`);

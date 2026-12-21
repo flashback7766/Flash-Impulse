@@ -78,7 +78,7 @@ Scope {
     }
     function save(profile, rows, key) {
         const p = {id: profile.id, name: profile.name.trim(), format: profile.format,
-            baseUrl: Profiles.baseUrl(profile.baseUrl, profile.format), requiresKey: !!profile.requiresKey,
+            baseUrl: Profiles.baseUrl(profile.baseUrl, profile.format), requiresKey: Profiles.needsKey(profile),
             models: rows.map(Profiles.modelRow)}
         if (!p.name || !Profiles.validUrl(p.baseUrl, policy) || !p.models.length
                 || p.models.some(row => !Profiles.validModel(row.id) || !Profiles.endpoint(p, row.id))) return ""
@@ -156,7 +156,7 @@ Scope {
                 api_format: Profiles.protocol(profile, row), useBearer: Profiles.isGo(profile),
                 supportsTemperature: row.temperature !== false, supportsTools: row.tools !== false,
                 efforts: row.efforts ? Array.from(row.efforts) : [], effort: row.effort || "",
-                endpoint, requires_key: profile.requiresKey !== false,
+                endpoint, requires_key: Profiles.needsKey(profile),
                 key_id: root.keyId(profile), key_get_link: preset?.link || "",
                 icon: Profiles.logo(row.id, preset?.icon), contextWindow: row.contextWindow || 0,
                 description: profile.name + " · " + row.id

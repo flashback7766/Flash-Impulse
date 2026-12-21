@@ -1,15 +1,3 @@
 #!/usr/bin/env bash
-
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-
-data=$("${SCRIPT_DIR}/lookup.sh")
-if [[ -z "$data" ]]; then
-    if "${SCRIPT_DIR}/is_unlocked.sh"; then
-        echo 'not found'
-        exit 1
-    else 
-        echo 'locked'
-        exit 2
-    fi
-fi
-echo "$data"
+# 0 = data, 1 = no entry, 2 = locked or unavailable.
+exec "$(dirname "$0")/lookup.sh"

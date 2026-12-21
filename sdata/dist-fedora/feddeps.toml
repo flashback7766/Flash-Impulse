@@ -95,6 +95,8 @@ install_opts = ["--setopt=install_weak_deps=False"]
 packages = [
   "bluedevil",
   "gnome-keyring",
+  "python3-gobject",
+  "libsecret",
   "NetworkManager",
   "plasma-nm",
   "polkit-kde",

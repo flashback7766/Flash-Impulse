@@ -724,7 +724,6 @@ The shell (Quickshell config "flash-impulse"):
         const model = models[currentModelId];
         if (!model || model.invalid) return false;
         if (!model.requires_key) return true;
-        if (!apiKeysLoaded) return false;
         const key = apiKeys[model.key_id];
         return Profiles.validKey(key);
     }
@@ -1224,6 +1223,7 @@ The shell (Quickshell config "flash-impulse"):
 
     Component.onCompleted: {
         CF.FileUtils.createDir(CF.FileUtils.trimFileProtocol(Directories.temp))
+        if (!KeyringStorage.loaded) KeyringStorage.fetchKeyringData()
         root.restoreModel()
         Qt.callLater(() => chatStore.reloadIndex())
     }

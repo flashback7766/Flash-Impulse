@@ -359,8 +359,18 @@ Item {
                             wrapMode: Text.Wrap
                             elide: Text.ElideNone
                             font.pixelSize: 12
-                            color: Impulse.muted
-                            text: Translation.tr("Stored in the system keyring, never in a config file. Shown masked.")
+                            color: KeyringStorage.problem ? Impulse.danger : Impulse.muted
+                            text: KeyringStorage.problem ? (KeyringStorage.unsaved
+                                ? Translation.tr("Changes are only in memory. Retry to save them.")
+                                : Translation.tr("Keyring unavailable. You can still paste a key."))
+                                : Translation.tr("Stored in the system keyring, never in a config file. Shown masked.")
+                        }
+                        ChatAction {
+                            visible: !!KeyringStorage.problem
+                            enabled: !KeyringStorage.busy
+                            symbol: "lock_open"
+                            label: Translation.tr("Retry keyring")
+                            onClicked: KeyringStorage.fetchKeyringData(true)
                         }
 
                         Repeater {
