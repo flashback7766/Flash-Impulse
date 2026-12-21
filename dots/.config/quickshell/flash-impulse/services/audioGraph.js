@@ -2,6 +2,19 @@
 // enter the graph from config, never a path, plugin name or command.
 const frequencies = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
 
+function mixerNodes(nodes) {
+    const groups = {outputAppNodes: [], inputAppNodes: [], outputDevices: [], inputDevices: []}
+    for (const node of nodes ?? []) {
+        if (!node?.audio || typeof node.isSink !== "boolean") continue
+        if (node.name === "effect_input.flash_impulse" || node.name === "effect_output.flash_impulse") continue
+        const list = node.isStream
+            ? (node.isSink ? groups.outputAppNodes : groups.inputAppNodes)
+            : (node.isSink ? groups.outputDevices : groups.inputDevices)
+        list.push(node)
+    }
+    return groups
+}
+
 function limit(x, low, high, fallback = 0) {
     return Number.isFinite(x) ? Math.max(low, Math.min(high, x)) : fallback
 }

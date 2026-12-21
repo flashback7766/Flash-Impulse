@@ -11,6 +11,24 @@ const flat = JSON.parse(api.graph({}));
 assert.equal(flat["capture.props"]["filter.smart"], true);
 assert.equal(flat["capture.props"]["node.name"], "effect_input.flash_impulse");
 assert.equal(flat["playback.props"]["node.passive"], true);
+// A node can be missing mid-removal. The EQ must never appear as a
+// selectable output or an app, and a new snapshot must drop closed streams.
+const speaker = {audio: {}, isSink: true, isStream: false, name: "speaker"};
+const mic = {audio: {}, isSink: false, isStream: false, name: "mic"};
+const player = {audio: {}, isSink: true, isStream: true, name: "player"};
+const recorder = {audio: {}, isSink: false, isStream: true, name: "recorder"};
+const mixer = api.mixerNodes([
+    null, speaker, undefined, {audio: null, isSink: true}, mic, player, recorder,
+    {...speaker, name: flat["capture.props"]["node.name"]},
+    {...player, name: flat["playback.props"]["node.name"]}
+]);
+assert.deepEqual([...mixer.outputDevices], [speaker]);
+assert.deepEqual([...mixer.inputDevices], [mic]);
+assert.deepEqual([...mixer.outputAppNodes], [player]);
+assert.deepEqual([...mixer.inputAppNodes], [recorder]);
+assert.equal(api.mixerNodes([speaker, mic]).outputAppNodes.length, 0);
+for (const group of Object.values(api.mixerNodes(undefined))) assert.deepEqual([...group], []);
+
 const graph = flat["filter.graph"];
 assert.deepEqual(graph.inputs, ["l0:In", "r0:In"]);
 assert.deepEqual(graph.outputs, ["mixL:Out", "mixR:Out"]);
@@ -56,4 +74,4 @@ for (const opts of [{}, {room:100}, {bands:[0,0,1,-6,5,1],stereo:160,room:30},
     assert.ok(Object.values(mix).reduce((sum,n)=>sum+Math.abs(n),0) <= 1.00001);
     assert.ok(mix["Gain 1"] > 0.04, "A broad boost should not mute the output");
 }
-console.log("Stereo graph, headroom and live parameter updates passed");
+console.log("Mixer lists, stereo graph, headroom and live parameter updates passed");

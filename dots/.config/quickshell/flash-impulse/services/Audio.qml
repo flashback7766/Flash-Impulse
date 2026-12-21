@@ -4,6 +4,7 @@ import qs.modules.common
 import QtQuick
 import Quickshell
 import Quickshell.Services.Pipewire
+import "audioGraph.js" as Graph
 
 /**
  * A nice wrapper for default Pipewire audio sink and source.
@@ -33,25 +34,14 @@ Singleton {
         return (node.properties?.["application.name"] || node.description || node.name || Translation.tr("Unknown"));
     }
 
-    // Lists
-    function correctType(node, isSink) {
-        return node?.isSink === isSink && node.audio
-            && node.name !== "effect_input.flash_impulse" && node.name !== "effect_output.flash_impulse"
-    }
-    function appNodes(isSink) {
-        return Pipewire.nodes.values.filter((node) => { // Should be list<PwNode> but it breaks ScriptModel
-            return root.correctType(node, isSink) && node.isStream
-        })
-    }
-    function devices(isSink) {
-        return Pipewire.nodes.values.filter(node => {
-            return root.correctType(node, isSink) && !node.isStream
-        })
-    }
-    readonly property list<var> outputAppNodes: root.appNodes(true)
-    readonly property list<var> inputAppNodes: root.appNodes(false)
-    readonly property list<var> outputDevices: root.devices(true)
-    readonly property list<var> inputDevices: root.devices(false)
+    // A stream may disappear while Quickshell is replacing this singleton.
+    // Derive all four lists from the same snapshot and keep ScriptModel fed
+    // with arrays even when the native node model is being torn down.
+    readonly property var mixer: Graph.mixerNodes(Pipewire.nodes?.values)
+    readonly property var outputAppNodes: mixer?.outputAppNodes ?? []
+    readonly property var inputAppNodes: mixer?.inputAppNodes ?? []
+    readonly property var outputDevices: mixer?.outputDevices ?? []
+    readonly property var inputDevices: mixer?.inputDevices ?? []
 
     // Signals
     signal sinkProtectionTriggered(string reason);

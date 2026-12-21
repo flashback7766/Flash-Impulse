@@ -95,8 +95,8 @@ Singleton {
         return str.toLowerCase().replace(/_/g, "-");
     }
 
-    // A workspace can always show its number when the theme has no icon.
-    function workspaceIcon(appClass) {
+    // Let the caller draw its own fallback when the theme has no app icon.
+    function appIconPath(appClass) {
         if (!appClass) return "";
         const name = guessIcon(appClass);
         if (!name || name === "application-x-executable" || name === "image-missing") return "";

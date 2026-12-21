@@ -230,7 +230,7 @@ ButtonMouseArea {
                 delegate: WorkspaceItem {
                     id: wsApp
                     readonly property string appClass: wsModel.biggestWindow[index]?.class ?? ""
-                    readonly property string mainAppIconSource: Config.options.bar.workspaces.showAppIcons ? AppSearch.workspaceIcon(appClass) : ""
+                    readonly property string mainAppIconSource: Config.options.bar.workspaces.showAppIcons ? AppSearch.appIconPath(appClass) : ""
 
                     AppIcon {
                         id: appIcon
@@ -379,7 +379,7 @@ ButtonMouseArea {
     component NumberWorkspaceItem: WorkspaceItem {
         id: wsNum
         readonly property string appClass: wsModel.biggestWindow[index]?.class ?? ""
-        readonly property bool hasAppIcon: Config.options.bar.workspaces.showAppIcons && !!AppSearch.workspaceIcon(appClass)
+        readonly property bool hasAppIcon: Config.options.bar.workspaces.showAppIcons && !!AppSearch.appIconPath(appClass)
         property int wsId: wsModel.getWorkspaceIdAt(index)
         property color contentColor: (wsModel.occupied[wsNum.index] && wsId !== wsModel.fakeWorkspace) ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer1Inactive
         property bool showingNumbers: {

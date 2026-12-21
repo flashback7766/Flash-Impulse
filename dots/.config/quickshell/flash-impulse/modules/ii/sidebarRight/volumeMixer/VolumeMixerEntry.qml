@@ -10,6 +10,8 @@ import Qt5Compat.GraphicalEffects
 Item {
     id: root
     required property PwNode node
+    readonly property bool muted: node?.audio?.muted ?? false
+    enabled: !!node?.audio
     PwObjectTracker {
         objects: [root.node]
     }
@@ -28,12 +30,12 @@ Item {
             Layout.preferredHeight: size
 
             cursorShape: Qt.PointingHandCursor
-            onClicked: root.node.audio.muted = !root.node.audio.muted
+            onClicked: if (root.node?.audio) root.node.audio.muted = !root.muted
 
             hoverEnabled: true
             property bool hovered: containsMouse
             StyledToolTip {
-                text: root.node?.audio.muted ? Translation.tr("Click to unmute") : Translation.tr("Click to mute")
+                text: root.muted ? Translation.tr("Click to unmute") : Translation.tr("Click to mute")
             }
 
             StyledImage {
@@ -41,21 +43,19 @@ Item {
                 anchors.fill: parent
                 visible: false
                 source: {
-                    let icon;
-                    icon = AppSearch.guessIcon(root.node?.properties["application.icon-name"] ?? "");
-                    if (AppSearch.iconExists(icon))
-                        return Quickshell.iconPath(icon, "image-missing");
-                    icon = AppSearch.guessIcon(root.node?.properties["node.name"] ?? "");
-                    return Quickshell.iconPath(icon, "image-missing");
+                    const properties = root.node?.properties
+                    const icon = properties?.["application.icon-name"]
+                    if (AppSearch.iconExists(icon)) return Quickshell.iconPath(icon, true)
+                    return AppSearch.appIconPath(properties?.["node.name"] || root.node?.name)
                 }
             }
 
             Desaturate {
                 anchors.fill: iconImg
                 source: iconImg
-                desaturation: root.node?.audio.muted ? 1.0 : 0.0
-                visible: iconImg.source !== ""
-                opacity: root.node?.audio.muted ? 0.4 : 1.0
+                desaturation: root.muted ? 1.0 : 0.0
+                visible: iconImg.status === Image.Ready
+                opacity: root.muted ? 0.4 : 1.0
 
                 Behavior on opacity {
                     NumberAnimation {
@@ -71,8 +71,10 @@ Item {
 
             MaterialSymbol {
                 anchors.centerIn: parent
-                visible: root.node?.audio.muted ?? false
-                text: root.node?.isSink ? "volume_off" : "mic_off"
+                visible: root.muted || iconImg.status !== Image.Ready
+                text: root.node?.isSink ? (root.muted ? "volume_off" : "volume_up")
+                    : (root.muted ? "mic_off" : "mic")
+                animateChange: true
                 iconSize: 22
                 color: Appearance.colors.colOnLayer1
             }
@@ -100,8 +102,8 @@ Item {
 
             StyledSlider {
                 id: slider
-                value: root.node?.audio.volume ?? 0
-                onMoved: root.node.audio.volume = value
+                value: root.node?.audio?.volume ?? 0
+                onMoved: if (root.node?.audio) root.node.audio.volume = value
                 configuration: StyledSlider.Configuration.S
             }
         }

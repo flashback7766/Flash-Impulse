@@ -86,7 +86,7 @@ Item {
             readonly property bool showApp: !reveal && root.prefs.showAppIcons && !!appClass && root.cell >= 22 && !(current && workspaces.specialWorkspace?.id < 0)
             WorkspaceGlyph {
                 anchors.fill: parent
-                icon: cellArea.showApp ? AppSearch.workspaceIcon(cellArea.appClass) : ""
+                icon: cellArea.showApp ? AppSearch.appIconPath(cellArea.appClass) : ""
                 caption: cellArea.current && workspaces.specialWorkspace?.id < 0 ? "✦"
                     : !cellArea.reveal && !root.prefs.alwaysShowNumbers ? "•"
                     : root.prefs.numberMap[cellArea.number - 1] || String(cellArea.number)
