@@ -85,7 +85,6 @@ ShellRoot {
 
     Timer {
         running: true
-        repeat: true
         interval: 450
         onTriggered: {
             const state = Persistent.states.overlay
@@ -94,7 +93,7 @@ ShellRoot {
                 Config.options.bar.layout = "floating"
                 Config.options.bar.modules.activeWindow = true
                 Config.options.bar.modules.workspaces = true
-                glyph.icon = Quickshell.iconPath("folder")
+                glyph.icon = Qt.resolvedUrl("assets/icons/desktop-symbolic.svg").toString()
                 Config.options.lock.security.requirePasswordToPower = true
                 Config.options.lock.materialShapeChars = true
                 mock.currentText = "x".repeat(300)
@@ -121,34 +120,36 @@ ShellRoot {
                 root.check(!GlobalStates.osdVolumeOpen && GlobalStates.osdBrightnessOpen && !osd.protectionMessage, "switch")
                 osd.triggerOsd("gamma")
                 osd.hide()
+                break
+            case 2:
+                root.check(glyph.mix === 0 && (!Impulse.motion || glyph.interpolated), "workspace number fade")
+                root.check(!osd.shown && osd.reveal === 0, "OSD dismissed")
                 state.open = ["notes", "retired"]
                 state.notes.clickthrough = false
                 state.notes.pinned = true
                 break
-            case 2:
+            case 3:
                 bar.initialX = bar.desktops.mapToItem(bar, 0, 0).x
                 bar.capsule = bar.title.parent.parent
                 bar.initialWidth = bar.capsule.width
                 bar.title.implicitWidth = 230
-                root.check(glyph.mix === 0 && (!Impulse.motion || glyph.interpolated), "workspace number fade")
-                root.check(!osd.shown && osd.reveal === 0, "OSD dismissed")
                 root.check(OverlayContext.hasPinnedWidgets && OverlayContext.clickableRegions.length === 1, "pinned restore")
                 GlobalStates.overlayOpen = true
                 break
-            case 3:
+            case 4:
                 root.check(bar.capsule.width > bar.initialWidth && (!Impulse.motion || bar.samples > 1), "title expansion")
                 bar.samples = 0
                 bar.title.implicitWidth = 80
                 GlobalStates.overlayOpen = false
                 state.notes.clickthrough = true
                 break
-            case 4:
+            case 5:
                 root.check(bar.capsule.width === bar.initialWidth && (!Impulse.motion || bar.samples > 1), "title contraction")
                 bar.capsule = null
                 root.check(!OverlayContext.clickableRegions.length, "pass through")
                 state.open = []
                 break
-            case 5:
+            case 6:
                 root.check(!OverlayContext.hasPinnedWidgets && !OverlayContext.clickableRegions.length, "pin cleanup")
                 GlobalStates.sessionOpen = true
                 console.log("SESSION_READY")
@@ -157,8 +158,12 @@ ShellRoot {
                 if (!GlobalStates.sessionOpen) {
                     console.log("SURFACES_PASS")
                     Qt.quit()
+                    return
                 }
             }
+            // Start the next interval after potentially expensive lazy loads.
+            // A repeating timer can catch up before the last animation frame.
+            restart()
         }
     }
 }

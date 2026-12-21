@@ -40,43 +40,16 @@ MouseArea {
         Loader {
             visible: active
             active: root.showGraphs && reading.visible && reading.samples.length > 0
-            sourceComponent: Canvas {
-                id: chart
+            sourceComponent: Graph {
                 implicitWidth: 46
                 implicitHeight: 20
-                property var history: reading.samples
-                property color strokeColor: reading.warning ? Appearance.colors.colError : reading.tint
-                property real phase: 1
-                onHistoryChanged: {
-                    if (Impulse.continuous && visible && history.length > 24) advance.restart()
-                    else requestPaint()
-                }
-                ImpulseMove { id: advance; target: chart; property: "phase"; from: 0; to: 1; time: 260 }
-                onPhaseChanged: requestPaint()
-                onStrokeColorChanged: requestPaint()
-                onPaint: {
-                    const ctx = getContext("2d")
-                    ctx.clearRect(0, 0, width, height)
-                    const n = Math.min(history.length, 24)
-                    const offset = phase < 1 && history.length > n ? 1 - phase : 0
-                    ctx.beginPath()
-                    for (let j = offset ? -1 : 0; j < n; ++j) {
-                        const v = Math.min(1, Math.max(0, history[history.length - n + j]))
-                        const x = (j + offset) * width / Math.max(1, n - 1)
-                        const y = height - 2 - v * (height - 4)
-                        if (j === (offset ? -1 : 0)) ctx.moveTo(x, y)
-                        else ctx.lineTo(x, y)
-                    }
-                    ctx.strokeStyle = strokeColor
-                    ctx.lineWidth = 1.6
-                    ctx.lineJoin = "round"
-                    ctx.stroke()
-                    ctx.lineTo(width, height)
-                    ctx.lineTo(0, height)
-                    ctx.closePath()
-                    ctx.fillStyle = Qt.alpha(strokeColor, 0.12)
-                    ctx.fill()
-                }
+                values: reading.samples
+                points: Math.min(24, values.length)
+                alignment: Graph.Alignment.Right
+                strokeWidth: 1.6
+                color: reading.warning ? Impulse.danger : reading.tint
+                fillOpacity: 0.12
+                Behavior on color { ColorAnimation { duration: Impulse.ms(160) } }
             }
         }
         ImpulseText {
@@ -88,7 +61,7 @@ MouseArea {
                     ? Math.max(10, ResourceUsage.cpuCoreCount) * 100 + "%" : "100%"
             }
             text: Math.round(reading.displayed) + "%"
-            color: reading.warning ? Appearance.colors.colError : Impulse.ink
+            color: reading.warning ? Impulse.danger : Impulse.ink
             // Keep the tray still as utilization crosses a digit boundary.
             Layout.minimumWidth: Math.ceil(widest.advanceWidth) + 1
             Layout.maximumWidth: Layout.minimumWidth

@@ -13,11 +13,16 @@ LazyLoader {
     default property Item contentItem
     property real popupBackgroundMargin: 0
 
-    property Timer clickTimeout: Timer { interval: 1750 }
+    property bool fadeOnDismiss: false
+    property int displayTime: 1750
+    property Timer clickTimeout: Timer { interval: root.displayTime }
     property Connections clickFeedback: Connections {
         target: root.hoverTarget
         enabled: Config.options.bar.tooltips.clickToShow
-        function onClicked() { root.clickTimeout.restart() }
+        function onClicked() {
+            if (root.fadeOnDismiss && root.clickTimeout.running) root.clickTimeout.stop()
+            else root.clickTimeout.restart()
+        }
     }
     // Crossing neighboring icons should not create a stream of surfaces.
     readonly property bool hovering: !!hoverTarget?.visible && !Config.options.bar.tooltips.clickToShow
@@ -28,15 +33,36 @@ LazyLoader {
         onTriggered: root.hoverReady = true
     }
     property bool hoverReady: false
-    onHoveringChanged: if (!hovering) hoverReady = false
-    active: !!hoverTarget?.visible && (Config.options.bar.tooltips.clickToShow ? clickTimeout.running : hoverReady)
+    onHoveringChanged: {
+        if (!hovering) hoverReady = false
+        else if (retained) hoverReady = true
+    }
+    readonly property bool requested: !!hoverTarget?.visible
+        && (Config.options.bar.tooltips.clickToShow ? clickTimeout.running : hoverReady)
+    // Keep the surface mapped only for the exit transition. Moving directly
+    // back onto the meter reverses the animation on the same surface.
+    property bool retained: false
+    property Timer dismiss: Timer {
+        interval: 130
+        onTriggered: root.retained = false
+    }
+    onRequestedChanged: {
+        if (!fadeOnDismiss) return
+        if (requested) {
+            dismiss.stop()
+            retained = true
+        } else if (Impulse.motion) dismiss.restart()
+        else retained = false
+    }
+    active: requested || retained
 
     component: PanelWindow {
         id: popupWindow
         color: "transparent"
-        property real reveal: 0
-        Component.onCompleted: reveal = 1
-        Behavior on reveal { ImpulseMove { time: 165 } }
+        property bool ready: false
+        property real reveal: ready && root.requested ? 1 : 0
+        Component.onCompleted: ready = true
+        Behavior on reveal { ImpulseMove { time: root.requested ? 165 : 115 } }
         screen: root.hoverTarget.QsWindow.window?.screen ?? Quickshell.screens[0]
 
         anchors.left: !Config.options.bar.vertical || (Config.options.bar.vertical && !Config.options.bar.bottom)

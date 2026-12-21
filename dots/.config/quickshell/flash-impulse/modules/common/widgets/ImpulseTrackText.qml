@@ -10,6 +10,11 @@ Item {
     property int size: 14
     property int weight: 600
     property color color: Impulse.ink
+    property real distance: height
+    property int duration: 300
+    property int alignment: Text.AlignLeft
+    property int minimumSize: size
+    property bool numeric: false
     property real blend: 1
     property bool ready: false
     implicitHeight: current.implicitHeight
@@ -29,23 +34,33 @@ Item {
             blend = 1
         }
     }
-    ImpulseMove { id: swap; target: root; property: "blend"; from: 0; to: 1; time: 300 }
+    ImpulseMove { id: swap; target: root; property: "blend"; from: 0; to: 1; time: root.duration }
     ImpulseText {
         id: previous
         visible: root.blend < 1
         width: parent.width
-        y: -root.blend * height
+        y: -root.blend * root.distance
         opacity: 1 - root.blend
         font.pixelSize: root.size
+        horizontalAlignment: root.alignment
+        verticalAlignment: Text.AlignVCenter
+        fontSizeMode: root.minimumSize < root.size ? Text.HorizontalFit : Text.FixedSize
+        minimumPixelSize: root.minimumSize
+        font.features: root.numeric ? ({"tnum": 1}) : ({})
         weight: root.weight
         color: root.color
     }
     ImpulseText {
         id: current
         width: parent.width
-        y: (1 - root.blend) * height
+        y: (1 - root.blend) * root.distance
         opacity: root.blend
         font.pixelSize: root.size
+        horizontalAlignment: root.alignment
+        verticalAlignment: Text.AlignVCenter
+        fontSizeMode: root.minimumSize < root.size ? Text.HorizontalFit : Text.FixedSize
+        minimumPixelSize: root.minimumSize
+        font.features: root.numeric ? ({"tnum": 1}) : ({})
         weight: root.weight
         color: root.color
     }

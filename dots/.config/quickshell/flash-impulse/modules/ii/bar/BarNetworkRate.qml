@@ -14,19 +14,22 @@ Row {
     Accessible.name: ResourceUsage.networkLabel + " " + Translation.tr("↓ Receive") + " "
         + ResourceUsage.rate(sample?.down) + " " + Translation.tr("↑ Send") + " " + ResourceUsage.rate(sample?.up)
 
-    ImpulseText {
+    ImpulseTrackText {
         anchors.verticalCenter: parent.verticalCenter
         width: root.compact ? 26 : 30
         text: ResourceUsage.networkLabel
         color: Impulse.muted
-        font.pixelSize: root.compact ? 11 : 12
-        font.letterSpacing: 0.32
+        size: root.compact ? 11 : 12
+        distance: 4
+        duration: 180
         weight: 650
     }
-    ImpulseText {
+    ImpulseTrackText {
         anchors.verticalCenter: parent.verticalCenter
-        font.pixelSize: 12
-        font.features: ({ "tnum": 1 })
+        size: 12
+        numeric: true
+        distance: 4
+        duration: 185
         weight: 650
         width: 80
         readonly property var speed: root.sample?.down

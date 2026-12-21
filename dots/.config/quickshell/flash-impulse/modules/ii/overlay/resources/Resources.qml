@@ -143,6 +143,7 @@ StyledOverlayWidget {
                         }
                     }
                     Graph {
+                        series: root.selected
                         anchors.fill: parent
                         anchors.margins: 3
                         anchors.topMargin: root.network ? 24 : 3
@@ -153,6 +154,7 @@ StyledOverlayWidget {
                         color: Impulse.accent
                     }
                     Graph {
+                        series: root.selected
                         anchors.fill: parent
                         anchors.margins: 3
                         anchors.topMargin: 24

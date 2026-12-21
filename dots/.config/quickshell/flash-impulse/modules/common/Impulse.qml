@@ -57,5 +57,6 @@ Singleton {
     readonly property color warmTint: dark ? "#35271f" : "#ffe5cf"
     readonly property color accent: dark ? warm : "#933c06"
     readonly property color blue: dark ? cool : "#244e72"
+    readonly property color danger: dark ? "#ffb1a5" : "#b02d20"
     readonly property color warmInk: "#2c1605"
 }
