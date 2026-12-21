@@ -222,4 +222,16 @@ eq(baseUrl(geminiHost + "/v1beta/models/special:streamGenerateContent?alt=sse", 
 eq(validUrl(baseUrl(geminiHost + "/v1beta/models/special?key=test", "gemini"), 1), false);
 eq(baseUrl("http://models", "openai"), "http://models/v1");
 
+const digest = "db".repeat(16);
+for (const api of ["openai", "gemini", "anthropic", "responses"]) {
+  const url = endpoint(preset("opencode-go"), "fixture", api);
+  eq(ctx.goSessionHeader(url, digest), "x-opencode-session: fi-" + digest);
+  eq(ctx.goSessionHeader(url, digest + "\nInjected: value"), "");
+  eq(ctx.goSessionHeader(url, ""), "");
+}
+for (const url of ["https://opencode.ai.evil/inference/go/", "https://opencode.ai@evil.test/inference/go/",
+  "http://opencode.ai/inference/go/", "https://opencode.ai/inference/v1/", "https://other.example/v1/"]) {
+  eq(ctx.goSessionHeader(url, digest), "");
+}
+
 console.log(`providerProfiles: ${count} assertions passed`);

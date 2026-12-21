@@ -100,6 +100,13 @@ function validModel(id) {
     try { encodeURIComponent(id); return true } catch (e) { return false }
 }
 
+// A routing hint for Go only. Never forward this identity to a custom host.
+function goSessionHeader(endpoint, digest) {
+    if (!/^https:\/\/opencode\.ai\/(?:inference|zen)\/go\//i.test(endpoint)
+            || !/^[0-9a-f]{32}$/.test(digest)) return ""
+    return "x-opencode-session: fi-" + digest
+}
+
 function isGo(profile) {
     return profile.format === "openai" && baseUrl(profile.baseUrl, profile.format) === goBase
 }

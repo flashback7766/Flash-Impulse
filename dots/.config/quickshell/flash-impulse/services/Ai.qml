@@ -2401,7 +2401,8 @@ The shell (Quickshell config "flash-impulse"):
             } else {
                 const key = model.requires_key ? root.apiKeys[model.key_id] : ""
                 Profiles.applyOptions(data, model)
-                requester.post(endpoint, data, model.api_format, key, true, model.useBearer)
+                if (!root.currentChatId) root.persistCurrentChat()
+                requester.post(endpoint, data, model.api_format, key, true, model.useBearer, root.currentChatId)
             }
         }
 
