@@ -14,6 +14,70 @@ Scope {
     id: overviewScope
     property bool dontAutoCancelSearch: false
 
+    readonly property bool blocked: GlobalStates.screenLocked || GlobalStates.sessionOpen
+        || GlobalStates.regionSelectorOpen || GlobalStates.wallpaperSelectorOpen
+        || GlobalStates.desktopEditor !== "" || GlobalStates.overlayOpen
+    readonly property bool interrupted: blocked || GlobalStates.overviewOpen
+        || GlobalStates.sidebarLeftOpen || GlobalStates.sidebarRightOpen
+    onInterruptedChanged: if (interrupted) GlobalStates.searchOpen = false
+
+    function openLauncher() {
+        if (blocked || GlobalStates.searchOpen) return
+        if (!Config.options.launcher.appDrawer) {
+            GlobalStates.overviewOpen = true
+            return
+        }
+        GlobalFocusGrab.dismiss()
+        GlobalStates.sidebarLeftOpen = false
+        GlobalStates.sidebarRightOpen = false
+        drawer.output = Hyprland.focusedMonitor?.name ?? Quickshell.screens[0]?.name ?? ""
+        GlobalStates.searchOpen = true
+    }
+
+    function toggleLauncher() {
+        if (GlobalStates.overviewOpen || GlobalStates.searchOpen) GlobalStates.closeLauncher()
+        else openLauncher()
+    }
+
+    function openTools(query) {
+        if (blocked) return
+        GlobalStates.searchOpen = false
+        dontAutoCancelSearch = true
+        panelWindow.setSearchingText(query)
+        GlobalStates.overviewOpen = true
+        searchWidget.focusSearchInput()
+    }
+
+    // Release input immediately. Only keep the visual tree alive for the exit.
+    Loader {
+        id: drawer
+        property string output: ""
+        property real reveal: GlobalStates.searchOpen ? 1 : 0
+        Behavior on reveal {
+            NumberAnimation {
+                duration: Impulse.ms(GlobalStates.searchOpen ? 280 : 165)
+                easing.type: Easing.Linear
+            }
+        }
+        active: GlobalStates.searchOpen || (reveal > 0 && !overviewScope.interrupted)
+        sourceComponent: PanelWindow {
+            screen: Quickshell.screens.find(s => s.name === drawer.output) ?? Quickshell.screens[0]
+            visible: drawer.active
+            exclusionMode: ExclusionMode.Ignore
+            WlrLayershell.namespace: "quickshell:overlay"
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.keyboardFocus: GlobalStates.searchOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            color: "transparent"
+            anchors { top: true; bottom: true; left: true; right: true }
+            mask: Region { item: GlobalStates.searchOpen ? content : null }
+            AppDrawer {
+                id: content
+                anchors.fill: parent
+                reveal: drawer.reveal
+            }
+        }
+    }
+
     PanelWindow {
         id: panelWindow
         readonly property string searchingText: searchWidget.searchingText
@@ -104,9 +168,7 @@ Scope {
             GlobalStates.overviewOpen = false;
             return;
         }
-        overviewScope.dontAutoCancelSearch = true;
-        panelWindow.setSearchingText(Config.options.search.prefix.clipboard);
-        GlobalStates.overviewOpen = true;
+        openTools(Config.options.search.prefix.clipboard)
     }
 
     function toggleEmojis() {
@@ -114,26 +176,21 @@ Scope {
             GlobalStates.overviewOpen = false;
             return;
         }
-        overviewScope.dontAutoCancelSearch = true;
-        panelWindow.setSearchingText(Config.options.search.prefix.emojis);
-        GlobalStates.overviewOpen = true;
+        openTools(Config.options.search.prefix.emojis)
     }
 
     IpcHandler {
         target: "search"
 
-        function toggle() {
-            GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
+        function toggle() { overviewScope.toggleLauncher() }
+        function status(): string {
+            return GlobalStates.searchOpen ? "drawer" : GlobalStates.overviewOpen ? "overview" : "closed"
         }
         function workspacesToggle() {
             GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
         }
-        function close() {
-            GlobalStates.overviewOpen = false;
-        }
-        function open() {
-            GlobalStates.overviewOpen = true;
-        }
+        function close() { GlobalStates.closeLauncher() }
+        function open() { overviewScope.openLauncher() }
         function toggleReleaseInterrupt() {
             GlobalStates.superReleaseMightTrigger = false;
         }
@@ -144,19 +201,13 @@ Scope {
 
     GlobalShortcut {
         name: "searchToggle"
-        description: "Toggles search on press"
-
-        onPressed: {
-            GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
-        }
+        description: "Toggle the app launcher"
+        onPressed: overviewScope.toggleLauncher()
     }
     GlobalShortcut {
         name: "overviewWorkspacesClose"
-        description: "Closes overview on press"
-
-        onPressed: {
-            GlobalStates.overviewOpen = false;
-        }
+        description: "Close the launcher or overview"
+        onPressed: GlobalStates.closeLauncher()
     }
     GlobalShortcut {
         name: "overviewWorkspacesToggle"
@@ -168,7 +219,7 @@ Scope {
     }
     GlobalShortcut {
         name: "searchToggleRelease"
-        description: "Toggles search on release"
+        description: "Toggle the app launcher on release"
 
         onPressed: {
             GlobalStates.superReleaseMightTrigger = true;
@@ -179,7 +230,7 @@ Scope {
                 GlobalStates.superReleaseMightTrigger = true;
                 return;
             }
-            GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
+            overviewScope.toggleLauncher()
         }
     }
     GlobalShortcut {

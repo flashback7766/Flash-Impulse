@@ -44,6 +44,7 @@ Item { // Wrapper
 
     function setSearchingText(text) {
         searchBar.searchInput.text = text;
+        searchBar.searchInput.cursorPosition = text.length;
         LauncherSearch.query = text;
     }
 
@@ -134,7 +135,7 @@ Item { // Wrapper
                 onAcceptFirst: {
                     const entry = LauncherSearch.results[0];
                     if (!root.showResults || !entry || entry.shown === false) return;
-                    GlobalStates.overviewOpen = false;
+                    GlobalStates.closeLauncher();
                     entry.execute();
                 }
                 onFocusResults: {

@@ -14,8 +14,20 @@ ContentPage {
     forceWidth: true
 
     ContentSection {
+        icon: "apps"
+        title: Translation.tr("App drawer")
+        description: Translation.tr("Tap Super for apps. Type to search, drag apps into folders or press Ctrl+Space for commands.")
+        ConfigSwitch {
+            buttonIcon: "apps"
+            text: Translation.tr("Open the app drawer with Super")
+            checked: Config.options.launcher.appDrawer
+            onCheckedChanged: Config.options.launcher.appDrawer = checked
+        }
+    }
+
+    ContentSection {
         icon: "grid_view"
-        title: Translation.tr("Grid")
+        title: Translation.tr("Workspace grid")
 
         ConfigSwitch {
             buttonIcon: "check"

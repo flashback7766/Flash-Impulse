@@ -119,6 +119,23 @@ Effects start disabled. They use PipeWire (`pw-cli`) and WirePlumber smart filte
 Applications routed directly to a device may bypass the filter. Switching
 effects off removes the filter and keeps your device volume unchanged.
 
+## App drawer
+
+Tap **Super** to open the app grid on the active display. Start typing to
+search by name, desktop ID or keyword, including apps inside folders.
+Use the arrows and **Enter** to launch. Swipe, scroll, click a page dot or
+use **Page Up / Page Down** to change pages. **Esc** steps back or closes.
+
+Drop an app onto another to make a folder, or near its edge to reorder.
+Click a folder title to rename it. Right-click or long-press for pinning,
+folder controls and actions supplied by the app.
+
+**Ctrl+Space** or the magnifier opens the command palette. The configured
+prefixes work while typing, including `=` for calculations. **Super+Tab**
+keeps the workspace overview, **Super+V** opens clipboard history and
+**Super+.** opens emoji. To use the compact search on Super, turn off
+the app drawer in **Settings → Overview & launcher**.
+
 ## Desktop widgets
 
 Right-click or long-press empty wallpaper on the monitor you want to edit.
@@ -181,7 +198,7 @@ timed to feel immediate rather than decorative.
 <sub><b>Right sidebar</b> — quick toggles, grouped notifications, calendar, to-do, timer,
 volume mixer, Wi-Fi and Bluetooth pickers.</sub></td>
 <td width="50%"><img src="docs/screenshots/gifs/launcher.gif" alt="Launcher, typing a query"><br>
-<sub><b>Launcher & overview</b> — apps, commands, a calculator and web search in one field,
+<sub><b>Command palette & overview</b> — apps, commands, a calculator and web search in one field,
 over a live workspace grid.</sub></td>
 </tr>
 <tr>

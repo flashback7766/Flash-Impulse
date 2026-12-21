@@ -104,7 +104,7 @@ RippleButton {
     }
 
     onClicked: {
-        GlobalStates.overviewOpen = false
+        GlobalStates.closeLauncher()
         root.itemExecute()
     }
     Keys.onPressed: (event) => {
@@ -231,7 +231,7 @@ RippleButton {
                 }
             }
             Loader { // Clipboard image preview
-                active: GlobalStates.overviewOpen && !!root.cliphistRawString && Cliphist.entryIsImage(root.cliphistRawString)
+                active: (GlobalStates.overviewOpen || GlobalStates.searchOpen) && !!root.cliphistRawString && Cliphist.entryIsImage(root.cliphistRawString)
                 sourceComponent: CliphistImage {
                     Layout.fillWidth: true
                     entry: root.cliphistRawString

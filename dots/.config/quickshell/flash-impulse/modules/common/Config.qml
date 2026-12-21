@@ -466,6 +466,8 @@ Singleton {
             }
 
             property JsonObject launcher: JsonObject {
+                property bool appDrawer: true
+                property list<var> layout: []
                 property list<string> pinnedApps: [ "org.kde.dolphin", "kitty", "cmake-gui"]
             }
 

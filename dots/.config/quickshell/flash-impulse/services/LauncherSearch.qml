@@ -84,7 +84,6 @@ Singleton {
                 ThemeTransition.requestMode("dark", -1, -1);
             }
         },
-,
         {
             action: "light",
             execute: () => {
@@ -261,14 +260,7 @@ Singleton {
                 iconName: entry.icon,
                 iconType: LauncherSearchResult.IconType.System,
                 verb: Translation.tr("Open"),
-                execute: () => {
-                    if (!entry.runInTerminal)
-                        entry.execute();
-                    else {
-                        // Probably needs more proper escaping, but this will do for now
-                        Quickshell.execDetached(["bash", '-c', `${Config.options.apps.terminal} -e '${StringUtils.shellSingleQuoteEscape(entry.command.join(' '))}'`]);
-                    }
-                },
+                execute: () => AppSearch.launch(entry),
                 comment: entry.comment,
                 runInTerminal: entry.runInTerminal,
                 genericName: entry.genericName,
@@ -278,13 +270,7 @@ Singleton {
                         name: action.name,
                         iconName: action.icon,
                         iconType: LauncherSearchResult.IconType.System,
-                        execute: () => {
-                            if (!action.runInTerminal)
-                                action.execute();
-                            else {
-                                Quickshell.execDetached(["bash", '-c', `${Config.options.apps.terminal} -e '${StringUtils.shellSingleQuoteEscape(action.command.join(' '))}'`]);
-                            }
-                        }
+                        execute: () => action.execute()
                     });
                 })
             });

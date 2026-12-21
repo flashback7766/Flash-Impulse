@@ -40,14 +40,28 @@ Singleton {
         }
     ]
 
-    // Deduped list to fix double icons
-    readonly property list<DesktopEntry> list: Array.from(DesktopEntries.applications.values)
-        .filter((app, index, self) => 
-            index === self.findIndex((t) => (
-                t.id === app.id
-            ))
-    )
-    
+    readonly property list<DesktopEntry> list: {
+        const seen = new Set()
+        const result = []
+        for (const entry of DesktopEntries.applications.values) {
+            if (!entry || seen.has(entry.id)) continue
+            seen.add(entry.id)
+            result.push(entry)
+        }
+        return result
+    }
+
+    function launch(entry) {
+        if (!entry) return
+        if (entry.runInTerminal && entry.command.length) {
+            // The configured terminal can include options (e.g. kitty -1).
+            // Keep the application's argv out of the shell program.
+            Quickshell.execDetached(["bash", "-c", Config.options.apps.terminal + ' -e "$@"', "launcher", ...entry.command])
+        } else {
+            entry.execute()
+        }
+    }
+
     readonly property var preppedNames: list.map(a => ({
         name: Fuzzy.prepare(`${a.name} `),
         entry: a

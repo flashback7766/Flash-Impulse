@@ -31,6 +31,10 @@ Singleton {
     property bool overviewOpen: false
     property bool regionSelectorOpen: false
     property bool searchOpen: false
+    function closeLauncher() {
+        searchOpen = false
+        overviewOpen = false
+    }
     // Held across reloads. As a plain property it reset to false whenever the
     // config reloaded, which released the session lock — so editing any QML file
     // while the screen was locked unlocked the machine.

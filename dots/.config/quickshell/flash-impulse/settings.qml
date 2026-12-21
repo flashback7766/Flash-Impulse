@@ -131,7 +131,7 @@ ApplicationWindow {
             name: Translation.tr("Overview & launcher"),
             icon: "overview_key",
             category: Translation.tr("Shell"),
-            description: Translation.tr("The workspace grid and the search field over it"),
+            description: Translation.tr("App drawer, pinned apps and workspace grid"),
             keywords: "overview launcher search grid rows columns scale обзор сетка масштаб столы строки столбцы запуск приложений",
             component: "modules/settings/pages/Overview.qml"
         },

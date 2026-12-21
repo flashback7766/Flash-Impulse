@@ -25,6 +25,7 @@ jobs:
       - run: node tests/window-actions.cjs
       - run: node tests/audio.cjs
       - run: node tests/desktop.cjs
+      - run: node tests/drawer.cjs
       - run: node tests/model-names.cjs
       - run: node tests/provider-profiles.cjs
       - run: node tests/responses.cjs

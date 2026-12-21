@@ -1,0 +1,20 @@
+pragma Singleton
+import Quickshell
+import qs.modules.common
+import qs.modules.common.functions
+
+// Use the same still and safety policy on every surface, including video
+// thumbnails. The desktop may still be showing the preceding image while loading.
+Singleton {
+    readonly property string path: Config.options.background.wallpaperPath
+    readonly property bool video: /\.(mp4|webm|mkv|avi|mov)$/i.test(path)
+    readonly property string still: video ? Config.options.background.thumbnailPath : path
+    readonly property bool hidden: sensitive(still)
+    readonly property string safePath: hidden ? "" : still
+    function sensitive(file) {
+        const policy = Config.options.workSafety
+        return !!file && policy.enable.wallpaper
+            && StringUtils.stringListContainsSubstring(file.toLowerCase(), policy.triggerCondition.fileKeywords)
+            && StringUtils.stringListContainsSubstring(Network.networkName.toLowerCase(), policy.triggerCondition.networkNameKeywords)
+    }
+}
