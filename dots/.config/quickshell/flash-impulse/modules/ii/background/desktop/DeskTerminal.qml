@@ -19,6 +19,20 @@ Item {
     property string pendingPaste: ""
     property string screenHtml: ""
     property real wheelDelta: 0
+    property int tracking: 0
+    property var pictures: []
+    readonly property real cellWidth: Math.max(1, metrics.contentWidth / 8)
+    readonly property bool reporting: tracking > 0 && !editing && !offset && !pendingPaste && client.running
+
+    function report(action, button, px, py, mods, count = 1) {
+        const x = Math.floor(px / cellWidth) + 1
+        const y = Math.floor(py / metrics.rowHeight) + 1
+        if (action === "move" && pointer.lastX === x && pointer.lastY === y) return
+        pointer.lastX = x
+        pointer.lastY = y
+        send({mouse: {action, button, x, y, count,
+            mods: (mods & Qt.AltModifier ? 8 : 0) | (mods & Qt.ControlModifier ? 16 : 0)}})
+    }
     readonly property int cols: Math.max(10, Math.min(350, Math.floor((view.width - 1) / Math.max(1, metrics.contentWidth / 8))))
     readonly property int rows: Math.max(3, Math.min(150, Math.floor(view.height / metrics.rowHeight)))
 
@@ -34,6 +48,7 @@ Item {
         client.command = ["python3", "-B", "-u", Quickshell.shellPath("scripts/desktop/terminal/bridge.py"),
                           output, String(cols), String(rows)]
         client.running = true
+        Qt.callLater(() => root.send({cell:[root.cellWidth, metrics.rowHeight]}))
     }
     function paste() {
         const text = Quickshell.clipboardText.slice(0, 65536).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "")
@@ -56,7 +71,7 @@ Item {
         id: resize
         interval: 85
         onTriggered: {
-            if (client.running) root.send({cols:root.cols, rows:root.rows})
+            if (client.running) root.send({cols:root.cols, rows:root.rows, cell:[root.cellWidth, metrics.rowHeight]})
             else if (!root.ended) root.start()
         }
     }
@@ -68,12 +83,14 @@ Item {
                 const frame = JSON.parse(line)
                 if (frame.missing) root.missing = true
                 else {
+                    root.tracking = frame.mode ?? 0
+                    if (frame.images !== undefined) root.pictures = frame.images
                     root.offset = frame.offset
                     root.screenHtml = frame.html
                 }
             }
         }
-        onExited: { root.ended = true; root.screenHtml = ""; root.pendingPaste = "" }
+        onExited: { root.pictures = []; root.tracking = 0; root.ended = true; root.screenHtml = ""; root.pendingPaste = "" }
     }
     // RichText uses rounded QTextDocument line boxes. FontMetrics alone can
     // overestimate the number of rows and clip the bottom of a TUI.
@@ -89,7 +106,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: Impulse.cardRadius
-        color: "#151618"
+        color: "transparent"
         border.color: view.activeFocus && !root.editing ? Impulse.accent : "#36373a"
     }
     RowLayout {
@@ -189,12 +206,56 @@ Item {
             const key = TerminalKeys.encode(event, Qt)
             if (key) { view.deselect(); root.send({key}) }
         }
-        WheelHandler {
-            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        Repeater {
+            model: root.pictures
+            delegate: Image {
+                required property var modelData
+                x: modelData.x * root.cellWidth
+                y: modelData.y * metrics.rowHeight
+                width: modelData.w * root.cellWidth
+                height: modelData.h * metrics.rowHeight
+                visible: !root.offset
+                cache: false
+                source: modelData.src
+            }
+        }
+        MouseArea {
+            id: pointer
+            anchors.fill: parent
+            acceptedButtons: root.reporting ? Qt.LeftButton | Qt.MiddleButton | Qt.RightButton : Qt.NoButton
+            hoverEnabled: root.tracking === 1003
+            preventStealing: true
+            property int lastX: -1
+            property int lastY: -1
+            property int held: 3
+            onPressed: event => {
+                if (event.modifiers & Qt.ShiftModifier) { event.accepted = false; return }
+                view.forceActiveFocus()
+                held = event.button === Qt.LeftButton ? 0 : event.button === Qt.MiddleButton ? 1 : 2
+                root.report("press", held, event.x, event.y, event.modifiers)
+            }
+            onReleased: event => {
+                root.report("release", held, event.x, event.y, event.modifiers)
+                held = 3
+            }
+            onCanceled: {
+                if (held !== 3) root.report("release", held, mouseX, mouseY, 0)
+                held = 3
+            }
+            onPositionChanged: event => {
+                if (root.tracking >= 1002 && !(event.modifiers & Qt.ShiftModifier))
+                    root.report("move", held, event.x, event.y, event.modifiers)
+            }
             onWheel: event => {
-                root.wheelDelta += event.pixelDelta.y ? event.pixelDelta.y / metrics.rowHeight : event.angleDelta.y / 40
+                root.wheelDelta += Math.abs(event.angleDelta.y) === 120 ? event.angleDelta.y / 120
+                    : event.pixelDelta.y ? event.pixelDelta.y / metrics.rowHeight : event.angleDelta.y / 40
                 const lines = Math.trunc(root.wheelDelta)
-                if (lines) { root.scroll(lines); root.wheelDelta -= lines }
+                if (lines) {
+                    if (root.reporting && !(event.modifiers & Qt.ShiftModifier))
+                        root.report("press", lines > 0 ? 64 : 65, event.x, event.y, event.modifiers, Math.abs(lines))
+                    else root.scroll(lines)
+                    root.wheelDelta -= lines
+                }
                 event.accepted = true
             }
         }

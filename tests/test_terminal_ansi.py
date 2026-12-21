@@ -85,7 +85,7 @@ class TestBasicLayoutAndTheme(unittest.TestCase):
         self.assertIn("margin:0", pre_style)
         self.assertIn("white-space:pre", pre_style)
         self.assertIn(f"color:{DEFAULT_FG}", pre_style)
-        self.assertIn(f"background-color:{DEFAULT_BG}", pre_style)
+        self.assertNotIn("background-color:", pre_style)
         self.assertEqual(DEFAULT_FG, "#edeae5")
         self.assertEqual(DEFAULT_BG, "#151618")
 

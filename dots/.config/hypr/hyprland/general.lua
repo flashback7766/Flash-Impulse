@@ -79,7 +79,7 @@ hl.config({
         },
         resize_on_border = true,
 
-        no_focus_fallback = true,
+        no_focus_fallback = false,
         allow_tearing = true, -- This just allows the `immediate` window rule to work
         snap = {
             enabled = true,
@@ -285,6 +285,8 @@ hl.config({
         repeat_rate = 35,
 
         follow_mouse = 1,
+        mouse_refocus = true,
+        follow_mouse_threshold = 0,
         off_window_axis_events = 2,
 
         touchpad = {
@@ -300,6 +302,7 @@ hl.config({
         disable_splash_rendering = true,
         vrr = 2,
         mouse_move_enables_dpms = true,
+        mouse_move_focuses_monitor = true,
         key_press_enables_dpms = true,
         animate_manual_resizes = false,
         animate_mouse_windowdragging = false,
@@ -309,7 +312,7 @@ hl.config({
         allow_session_lock_restore = true,
         session_lock_xray = true,
         initial_workspace_tracking = false,
-        focus_on_activate = true
+        focus_on_activate = false
     },
 
     binds = {

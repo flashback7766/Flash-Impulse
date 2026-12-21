@@ -111,13 +111,18 @@ and hidden on the lock screen. Removing the note widget keeps its text.
 you save the layout. Install `tmux` and Python 3 on existing installations.
 Click inside to type. Drag to select, use Ctrl+Shift+C/V to copy and paste,
 and scroll with the wheel or Shift+PageUp/PageDown. Confirm multiline paste
-with the check mark. The terminal has an opaque background for readability.
+with the check mark. The card opacity slider changes the background alone.
+Programs requesting mouse input receive clicks, drags, wheel events and
+motion in SGR or legacy format. Hold Shift to select text locally.
 
 Removing the widget, locking the screen or reloading Quickshell detaches the
 view. Add it back on the same monitor to reconnect to running commands.
 Run `exit` to end the shell and use the refresh button to start another.
-This is a text terminal. Graphics protocols and application mouse reporting
-are unsupported.
+Inline graphics require Pillow (`python-pillow` on Arch). The widget displays
+direct Kitty RGB, RGBA and PNG transfers, inline iTerm2 files and Sixel.
+Use direct transfer instead of file paths or shared memory. The viewer
+does not implement capability replies, animation or pixel-perfect scrolling.
+Images are transient and are cleared when the view detaches.
 
 For a key binding use `qs -c flash-impulse ipc call desktopWidgets edit` on
 an empty workspace. The same IPC target supports `status` and `cancel`.
