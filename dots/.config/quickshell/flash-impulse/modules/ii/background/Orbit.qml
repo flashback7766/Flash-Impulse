@@ -17,7 +17,10 @@ ShaderEffect {
     property real night: WallpaperSource.darkOrbit ? 1 : 0
     property vector2d viewport: Qt.vector2d(width, height)
     property vector2d pointer: Qt.vector2d(depthX, depthY)
-    readonly property bool tracking: visible && interactive && ambient < 0.01 && Impulse.continuous
+    // Before the surface is configured its zero-sized center would look
+    // like the top left, pulling the scene diagonally on the first frame.
+    readonly property bool tracking: width > 0 && height > 0 && visible && interactive
+        && ambient < 0.01 && Impulse.continuous
     property point aim: Qt.point(width / 2, height / 2)
     property real depthX: tracking ? 2 * aim.x / Math.max(1, width) - 1 : 0
     property real depthY: tracking ? 2 * aim.y / Math.max(1, height) - 1 : 0

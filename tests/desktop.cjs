@@ -140,6 +140,20 @@ for (const [width, height] of [[1920, 1200], [3840, 2160], [720, 1280], [480, 36
         assert.equal(rest.x + rest.w / 2, width / 2)
         assert.ok(rest.x >= 6 && rest.y >= 6)
         assert.ok(rest.y + rest.h + (battery ? 30 : 0) + 6 <= height / 2 + 1)
+        // Include centered, side and edge-pinned clocks at both AOD drift limits.
+        for (const x of [0, 0.5, 1]) for (const y of [0, 0.05, 1]) for (const drift of [-6, 6]) {
+            const box = layout.geometry({...placed, x, y}, clockSpec, width, height)
+            const dx = rest.x + drift + rest.w / 2 - box.x - box.w / 2
+            const dy = rest.y + drift + rest.h / 2 - box.y - box.h / 2
+            const lift = layout.clockLift(dx, dy, height, box.y, rest.y + drift)
+            assert.ok(lift >= 0 && lift <= 0.22 * height)
+            if (Math.abs(dx) > 100) assert.ok(lift > 0)
+            for (let i = 0; i <= 50; i++) {
+                const t = i / 50
+                const top = (1 - t) * box.y + t * (rest.y + drift) - lift * t * (1 - t)
+                assert.ok(top >= 0 && top + (1 - t) * box.h + t * rest.h <= height + 1e-6)
+            }
+        }
     }
 }
 for (const [source, minute] of [

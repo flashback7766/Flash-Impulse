@@ -55,8 +55,12 @@ DeskArea {
     readonly property bool stacked: useClassic ? classic.styleLocked === "digital" && classic.digital.vertical
         : prefs.arrangement === 1 || !prefs.arrangement && box.h >= box.w * 1.15
     readonly property var rest: Layout.ambientClock(parent.width, parent.height, Battery.available, stacked)
-    readonly property real cx: box.x + box.w / 2 + (rest.x - x + driftX + rest.w / 2 - box.x - box.w / 2) * phase
-    readonly property real cy: box.y + box.h / 2 + (rest.y - y + driftY + rest.h / 2 - box.y - box.h / 2) * phase
+    // Lift the clock clear of the sun as the eclipse opens.
+    readonly property real dx: rest.x - x + driftX + rest.w / 2 - box.x - box.w / 2
+    readonly property real dy: rest.y - y + driftY + rest.h / 2 - box.y - box.h / 2
+    readonly property real lift: Layout.clockLift(dx, dy, parent.height, y + box.y, rest.y + driftY)
+    readonly property real cx: box.x + box.w / 2 + dx * phase
+    readonly property real cy: box.y + box.h / 2 + dy * phase - lift * phase * (1 - phase)
     readonly property color ink: prefs.ink || (tint >= 0.5 || dark === Impulse.dark
         ? Impulse.ink : dark ? "#f5f4f1" : "#22252b")
     readonly property color accent: prefs.accent || (tint >= 0.5 || dark === Impulse.dark

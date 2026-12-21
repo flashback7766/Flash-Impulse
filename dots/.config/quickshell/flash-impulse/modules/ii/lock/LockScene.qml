@@ -20,6 +20,8 @@ Item {
     }
     property var departure: []
     property real desktopLevel: 0
+    property vector2d desktopTilt: Qt.vector2d(0, 0)
+    readonly property real handoff: Impulse.phase(desktopLevel, 0, 1)
     readonly property rect clockBox: clock.bounds
     readonly property bool gpu: GraphicsInfo.api !== GraphicsInfo.Software
     readonly property bool live: gpu && WallpaperSource.orbit && !failed
@@ -43,8 +45,11 @@ Item {
     Item {
         id: landscape
         anchors.centerIn: parent
-        width: Math.round(parent.width * root.zoom)
-        height: Math.round(parent.height * root.zoom)
+        // Orbit on the desktop uses fractional cover geometry. Rounding
+        // its offset here can move thin edges by a pixel at handoff.
+        anchors.alignWhenCentered: !root.live
+        width: root.live ? parent.width * root.zoom : Math.round(parent.width * root.zoom)
+        height: root.live ? parent.height * root.zoom : Math.round(parent.height * root.zoom)
         scale: root.live ? 1 : 1 + (root.extra - 1) * root.activeLock
         Loader {
             id: orbit
@@ -55,6 +60,8 @@ Item {
                 ambient: root.ambient
                 framing: root.framing
                 interactive: root.interactive
+                pointer: Qt.vector2d(depthX + (root.desktopTilt.x - depthX) * root.handoff,
+                    depthY + (root.desktopTilt.y - depthY) * root.handoff)
                 aim: Qt.point(root.aim.x - landscape.x, root.aim.y - landscape.y)
                 // The release layer already caches the whole scene.
                 layer.enabled: !root.frozen

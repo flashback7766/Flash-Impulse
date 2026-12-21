@@ -39,6 +39,13 @@ function ambientClock(w, h, battery, stacked) {
         w: width, h: height}
 }
 
+// The vertical bend is a quadratic with a control point above the straight
+// path. Keep the top of the interpolated clock on-screen, even at the edge.
+function clockLift(dx, dy, screenHeight, startTop, endTop) {
+    return Math.min(Math.abs(dx) * 0.38 + Math.max(0, dy), screenHeight * 0.22,
+        Math.max(0, startTop + endTop))
+}
+
 function geometry(item, spec, width, height) {
     const w = Math.min(width, Math.max(spec.minW, item.w))
     const h = Math.min(height, Math.max(spec.minH, item.h))

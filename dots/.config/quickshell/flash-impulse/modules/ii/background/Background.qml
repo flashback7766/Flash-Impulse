@@ -62,6 +62,12 @@ Variants {
         onVisibleChanged: if (!visible && editing) GlobalStates.desktopEditor = ""
         Connections {
             target: GlobalStates
+            function onCollectLockLayout(parts, tilts) {
+                // Sample the displayed parallax once, before hover leaves
+                // the desktop. The pointer may still be easing into place.
+                if (orbit.item && bgRoot.visible && !bgRoot.activeWorkspaceWithFullscreen)
+                    tilts[bgRoot.modelData.name] = orbit.item.pointer
+            }
             function onScreenLockedChanged() {
                 if (GlobalStates.screenLocked) GlobalStates.desktopEditor = ""
             }

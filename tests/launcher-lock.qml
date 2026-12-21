@@ -17,6 +17,8 @@ ShellRoot {
     property int gameEntry: 0
     property int gameWake: 0
     property int gameExit: 0
+    property bool shapedExit: false
+    property bool sawTilt: false
     property int departureFrames: 0
     property int manualFrames: 0
     property bool sawWindow: false
@@ -31,7 +33,8 @@ ShellRoot {
     }
     Connections {
         target: GlobalStates
-        function onCollectLockLayout(parts) {
+        function onCollectLockLayout(parts, tilts) {
+            tilts[Quickshell.screens[0].name] = Qt.vector2d(-0.75, 0.25)
             parts.push({output: Quickshell.screens[0].name, kind: "card", radius: 10,
                 box: {x: 80, y: 50, w: 320, h: 180}, fill: "#222427", alpha: 40, blur: 0})
         }
@@ -46,14 +49,31 @@ ShellRoot {
     Overview {}
     Lock {
         id: guard
-        onLockedPhaseChanged: if (GameMode.active && lockedPhase > 0 && lockedPhase < 1)
+        onPoseChanged: {
+            if (pose.x < 0 || pose.x > 1 || pose.y < 0 || pose.y > pose.x)
+                console.error("SURFACES_FAIL invalid Orbit pose", pose)
+            if (awaitingFrame && pose.x !== 0)
+                console.error("SURFACES_FAIL skipped first lock frame")
+            if (!GameMode.active || pose.x <= 0 || pose.x >= 1) return
+            // The final game-mode test enters AOD directly from the desktop.
+            if (GlobalStates.ambientDisplay && pose.x !== pose.y)
+                console.error("SURFACES_FAIL direct AOD crossed the password screen", pose)
             root.gameEntry++
+        }
+        onReleaseChanged: {
+            if (release < 0 || release > 1)
+                console.error("SURFACES_FAIL out of bounds on exit", release)
+            if (GameMode.active && leaving && Math.abs(release - exitProgress) > 0.005)
+                root.shapedExit = true
+        }
         onAmbientPhaseChanged: if (GameMode.active && !GlobalStates.ambientDisplay && ambientPhase > 0 && ambientPhase < 1)
             root.gameWake++
         onExitProgressChanged: if (GameMode.active && exitProgress > 0 && exitProgress < 1)
             root.gameExit++
         onDesktopLevelChanged: if (desktopLevel > 0 && desktopLevel < 1 && departure.length) {
             root.departureFrames++
+            const tilt = desktopTilts[Quickshell.screens[0].name]
+            if (tilt && tilt.x === -0.75 && tilt.y === 0.25) root.sawTilt = true
             if (departure.some(p => p.kind === "window")) root.sawWindow = true
             if (JSON.stringify(departure).includes("private fixture"))
                 console.error("SURFACES_FAIL application title copied")
@@ -71,7 +91,8 @@ ShellRoot {
         // The headless compositor has a keyboard and no hardware pointer.
         function pointAt(output: string): void { guard.pointerOutput = output }
         function departure(): string {
-            return !guard.departure.length && guard.desktopLevel === 0 && root.sawWindow && root.departureFrames > 1 ? "finished" : "pending"
+            return !guard.departure.length && !Object.keys(guard.desktopTilts).length && guard.desktopLevel === 0
+                && root.sawWindow && root.sawTilt && root.departureFrames > 1 ? "finished" : "pending"
         }
         function windows(): string {
             if (guard.revealOutputs.length) return guard.leaving ? "ready" : "fading"
@@ -95,7 +116,7 @@ ShellRoot {
         function motion(): string {
             if (!GameMode.active || Impulse.motion || Impulse.continuous || Impulse.ms(200)) return "game effects on"
             if (!WallpaperSource.animateLock) return "off"
-            return root.gameEntry > 1 && root.gameWake > 1 && root.gameExit > 1 ? "played" : "orbit"
+            return root.gameEntry > 1 && root.gameWake > 1 && root.gameExit > 1 && root.shapedExit ? "played" : "orbit"
         }
         function phase(): string {
             if (guard.leaving) return "finishing"

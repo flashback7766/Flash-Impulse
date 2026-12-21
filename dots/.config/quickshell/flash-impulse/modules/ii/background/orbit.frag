@@ -74,6 +74,12 @@ void over(inout vec3 rgb, vec4 s, float cov, float gain) {
     rgb = mix(rgb, s.rgb * gain, cov * s.a);
 }
 
+// Normalized from (t^3 * (1-t))^3. The maximum is at 3/4.
+float impulse(float t) {
+    float f = (256.0 / 27.0) * t * t * t * (1.0 - t);
+    return f * f * f;
+}
+
 void main() {
     // Centered cover mapping from viewport to 1600x1000 viewBox
     vec2 vp = max(viewport, vec2(1.0));
@@ -112,32 +118,54 @@ void main() {
     }
     vec2 dSky = -par * vec2(18.0, 12.0) + vec2(95.0, 48.0) * (dawn - travel);
 
-    // The sun clears the horizon first. The near edge of the ring follows
-    // a lower arc, then turns edge-on as the eclipse closes.
+    // A short counter-motion near each pose. The pulse is strongest a
+    // quarter of the way out, with zero displacement and slope at both ends.
+    // Deriving it from the pose means a mid-flight wake or
+    // unlock starts with the very same tilt, even on a direct AOD path.
+    float lift = impulse(1.0 - l);
+    float settle = impulse(l - a);
+    float tuck = impulse(a);
+    // Carry just the near layers into the return of the desktop widgets.
+    float follow = impulse(1.0 - reveal);
+
+    // The horizon rises to meet the sun, then rolls back underneath it.
     vec2 dSun = vec2(67.0, -194.0) * open + vec2(67.0, -55.0) * amb
-              - vec2(62.0, 70.0) * dawn - vec2(86.0, 42.0) * dive
-              - vec2(81.0, 116.0) * bypass + par * vec2(19.0, 13.0);
-    float sunScale = 1.0 - 0.025 * open - 0.37 * amb + 0.086 * dawn + 0.055 * travel;
+              - vec2(124.0, 45.0) * dawn - vec2(145.0, 92.0) * dive
+              - vec2(108.0, 139.0) * bypass + par * vec2(19.0, 13.0)
+              + vec2(-9.0, 38.0) * lift + vec2(23.0, -15.0) * settle + vec2(11.0, 21.0) * tuck
+              + vec2(8.0, 7.0) * follow;
+    float sunScale = 1.0 - 0.025 * open - 0.37 * amb + 0.12 * dawn + 0.11 * travel
+                   - 0.045 * lift + 0.044 * settle - 0.026 * tuck;
     vec2 sunC = vec2(733.0, 706.0) + dSun;
     float sunR = 222.0 * sunScale;
 
-    // The band swings out on a different plane to the rising sun. Its
-    // far edge banks first and the near edge settles into the foreground.
-    vec2 dOrbit = vec2(-708.0, 92.0) * lp + vec2(0.0, 138.0) * amb
-                + vec2(-37.0, -28.0) * dawn + vec2(325.0, 124.0) * dive
-                + vec2(306.0, 119.0) * bypass + par * vec2(46.0, 28.0);
-    float dAng = 12.0 * open + 44.0 * amb - 20.0 * dawn + 5.0 * dive - 16.0 * bypass
+    // The band swings ahead of the sun. Leave the last part of the
+    // stroke for the bank to unwind, without overshooting the eclipse.
+    vec2 phase = vec2(l, a);
+    vec2 lead = smoothstep(vec2(0.0), vec2(0.96), phase + 0.31 * phase * (1.0 - phase));
+    float bank = lead.x;
+    float folded = lead.y;
+    float swing = 4.0 * bank * (1.0 - bank);
+    float roll = 4.0 * folded * (bank - folded);
+    vec2 dOrbit = vec2(-708.0, 92.0) * bank + vec2(0.0, 138.0) * folded
+                + vec2(-57.0, -54.0) * roll + vec2(152.0 + 202.0 * (1.0 - bank), 135.0) * swing
+                + vec2(33.0, 12.0) * lift - vec2(61.0, 28.0) * settle
+                + vec2(51.0, 26.0) * tuck - vec2(14.0, 5.0) * follow + par * vec2(46.0, 28.0);
+    float direct = 4.0 * (1.0 - bank) * folded;
+    float dAng = 12.0 * bank + 32.0 * folded - 25.0 * roll + 14.0 * swing
+               - 23.0 * direct - 6.0 * (lift + settle) + 8.0 * tuck + follow
                + par.x * (1.8 + 5.0 * open) - par.y * 3.0 * open;
     float outA = -34.0 + dAng;
     vec2 outC = vec2(1508.0, 421.0) + dOrbit;
-    vec2 outR = vec2(805.0, 564.0) - vec2(104.0, 394.0) * lp - vec2(224.0, 63.0) * amb;
-    vec2 inR = vec2(420.0, 227.0) + vec2(137.0, -147.0) * lp - vec2(133.0, -2.0) * amb;
-    outR += vec2(63.0, -42.0) * dawn - vec2(54.0, 66.0) * travel;
-    inR += vec2(35.0, -30.0) * dawn - vec2(19.0, 28.0) * travel;
+    vec2 outR = vec2(805.0, 564.0) - vec2(104.0, 394.0) * bank - vec2(224.0, 63.0) * folded;
+    vec2 inR = vec2(420.0, 227.0) + vec2(137.0, -147.0) * bank - vec2(133.0, -2.0) * folded;
+    outR += vec2(63.0, -42.0) * roll - vec2(54.0, 66.0) * swing;
+    inR += vec2(35.0, -30.0) * roll - vec2(19.0, 28.0) * swing;
     float orbScale = outR.x / 805.0;
     vec2 dBlue = vec2(258.0, 247.0) * lp + vec2(413.0, 84.0) * amb
-               + vec2(-117.0, -54.0) * travel + vec2(-80.0, 39.0) * dawn
-               + par * vec2(68.0, 42.0);
+               + vec2(-117.0, -28.0) * travel + vec2(-80.0, 39.0) * dawn
+               + vec2(55.0, -40.0) * lift + vec2(-36.0, 51.0) * settle
+               + vec2(-16.0, 13.0) * follow + par * vec2(68.0, 42.0);
     vec2 blueC = vec2(-75.0, 2078.0) + dBlue;
 
     vec3 rgb = vec3(0.0);
@@ -177,7 +205,7 @@ void main() {
     float farSide = 1.0 - smoothstep(-0.8 * inR.y, 0.8 * inR.y, local.y);
     // Swap depth while the ring clears the edge of the disk, so the
     // far side never dissolves through its face on the way to desktop.
-    float depth = smoothstep(0.31, 0.44, lp);
+    float depth = smoothstep(0.24, 0.30, l);
     float occlusion = 1.0 - farSide * covSun * depth;
     covOrbit *= occlusion;
     float rim = min(abs(outside), abs(inside));
@@ -185,7 +213,9 @@ void main() {
     // A moving caustic follows an ellipse, so it foreshortens naturally
     // as the ring banks. Its thinner wake peels away from the outer rim.
     // Avoid atan (and its seam) by projecting into an orbiting basis.
-    float sweep = 4.38 * amb - 0.53 * open + 3.68 * (1.0 - lp) - 1.93 * bypass;
+    float sweep = 4.38 * amb - 0.53 * open + 3.68 * (1.0 - lp) - 1.93 * bypass
+                + 0.68 * tuck - 0.43 * settle + 0.45 * lift;
+    transit += (1.0 - transit) * 0.56 * tuck;
     vec2 ray = vec2(cos(sweep), sin(sweep));
     vec2 track = vec2(dot(oval, ray), dot(oval, vec2(-ray.y, ray.x)));
     float runner = 0.0;
@@ -277,7 +307,7 @@ void main() {
             // The moon slips sideways before clearing the sun. Illuminate
             // the advancing terminator, leaving a hairline crescent at rest.
             vec2 axis = rot(vec2(0.68, -0.74), 29.0 * eclipse);
-            vec2 moon = n - axis * (0.085 + 2.215 * smoothstep(0.0, 0.78, 1.0 - a));
+            vec2 moon = n - axis * (0.085 + 2.215 * smoothstep(0.0, 0.78, 1.0 - a) + 0.082 * tuck);
             float limb = (length(moon) - 1.0) * sunR;
             float daylight = smoothstep(-1.7, 1.7, limb);
             float glow = smoothstep(-0.7, 0.9, dot(n, vec2(-0.73, 0.69)));
@@ -318,14 +348,15 @@ void main() {
             float reflection = exp2(-glintX * glintX - 0.032 * horizon);
             rgb += mix(cold, warm, 0.65) * transit * reflection * mix(0.45, 1.0, k)
                 * (0.24 + 0.90 * exp2(-horizon * 0.50));
-            rgb += exposed * transit * warm * glint * (0.82 * exp2(-abs(s) * 0.029) + 0.17);
+            rgb += exposed * transit * warm * mix(0.46, 1.0, k) * glint * (0.82 * exp2(-abs(s) * 0.029) + 0.17);
         }
     }
 
     // Once the controls are interactive again the reflection travels
     // a little farther across the two rims. No animation at rest.
     if (reveal > 0.0 && reveal < 1.0) {
-        float t = 1.0 - (1.0 - reveal) * (1.0 - reveal);
+        float t = smoothstep(0.0, 1.0, reveal);
+        t += 0.50 * t * (1.0 - t);
         float carry = 4.0 * t * (1.0 - t);
         float shine = (p.x - 797.0 + 722.0 * t) / 206.0;
         float sweepY = (p.y - 672.0 + 585.0 * t) / 172.0;

@@ -57,7 +57,7 @@ Singleton {
     // every output. Preload after authentication, still behind that cover.
     // Collect geometry and public indicators. The secure surface never reads
     // a desktop texture, window title, terminal buffer or clipboard.
-    signal collectLockLayout(var parts)
+    signal collectLockLayout(var parts, var tilts)
     property bool desktopSuspended: false
     property real desktopReveal: 1
     // The animation can finish while the shell is unloading singletons.
@@ -85,8 +85,13 @@ Singleton {
             closeLauncher()
         } else {
             ambientDisplay = false
-            if (desktopReveal < 1 && WallpaperSource.animateLock) restoreDesktop.restart()
-            else desktopReveal = 1
+            // Start the reveal after teardown has drained the last
+            // locked frame. A relock in the same turn cancels it.
+            if (desktopReveal < 1 && WallpaperSource.animateLock) {
+                Qt.callLater(() => {
+                    if (!root.screenLocked && root.desktopReveal < 1) restoreDesktop.restart()
+                })
+            } else desktopReveal = 1
         }
     }
     property bool screenLockContainsCharacters: false

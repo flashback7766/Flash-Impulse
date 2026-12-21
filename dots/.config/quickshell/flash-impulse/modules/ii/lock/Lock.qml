@@ -23,6 +23,8 @@ LockScreen {
             // for a fresh enter before taking the form back.
             if (root.pointerOutput && !Quickshell.screens.some(s => s.name === root.pointerOutput))
                 root.pointerOutput = ""
+            for (const output of root.pendingOutputs)
+                if (!Quickshell.screens.some(s => s.name === output)) root.frameReady(output)
         }
     }
     readonly property string formOutput: {
@@ -31,9 +33,30 @@ LockScreen {
         const focused = Hyprland.focusedMonitor?.name
         return screens.find(s => s.name === focused)?.name ?? screens[0]?.name ?? ""
     }
-    property real lockedPhase: 0
-    property real ambientPhase: 0
+    // A single interpolator keeps the two weights identical on the direct
+    // desktop ↔ AOD path, including the first frame on a new output.
+    property point pose: Qt.point(0, 0)
+    readonly property real lockedPhase: pose.x
+    readonly property real ambientPhase: pose.y
+    readonly property bool betweenPoses: lockedPhase > 0 && lockedPhase < 1
+        || ambientPhase > 0 && ambientPhase < 1
+    // Shape visual time only. Authentication and the protocol release keep
+    // their own deadline. Give the sweep more frames than the small wind-up.
+    readonly property real release: {
+        const t = exitProgress
+        if (!WallpaperSource.orbit) return t
+        const u = 1 - t
+        // The pose at an interrupted wake can already be moving quickly.
+        if (betweenPoses) return t * (1 - u * u * u * u * u)
+        return t + 0.35 * t * u * (1 - 2 * t)
+    }
+    property real formExit: leaving ? exitProgress : 0
+    Behavior on formExit {
+        enabled: !root.leaving && GlobalStates.screenLocked
+        NumberAnimation { duration: WallpaperSource.lockMs(190); easing.type: Easing.OutCubic }
+    }
     property var departure: []
+    property var desktopTilts: ({})
     property real desktopLevel: 0
     property var revealOutputs: []
     readonly property real reveal: Impulse.phase(GlobalStates.desktopReveal, 0, 0.74)
@@ -86,18 +109,25 @@ LockScreen {
         to: 0
         duration: WallpaperSource.lockMs(340)
         easing.type: Easing.Linear
-        onFinished: root.departure = []
+        onFinished: {
+            root.departure = []
+            root.desktopTilts = ({})
+        }
     }
     function clearDeparture() {
         dismiss.stop()
         desktopLevel = 0
         departure = []
+        desktopTilts = ({})
     }
     function prepareDeparture() {
         clearDeparture()
         if (!GlobalStates.screenLocked || !WallpaperSource.animateLock || !GlobalStates.desktopReveal) return
         const parts = []
-        GlobalStates.collectLockLayout(parts)
+        const tilts = Object.create(null)
+        GlobalStates.collectLockLayout(parts, tilts)
+        for (const output of fadingOutputs) delete tilts[output]
+        desktopTilts = tilts
         const windows = DesktopClocks.windowShapes()
         const full = windows.filter(w => w.full).map(w => w.output)
         // A fullscreen client also covers the bar on its own display.
@@ -107,22 +137,44 @@ LockScreen {
         // A fully covered output has already faded. Recreating the
         // outlines of its apps or widgets would flash them a second time.
         departure = visible.filter(part => !fadingOutputs.includes(part.output))
-        if (!departure.length) return
+        if (!departure.length && !Object.keys(tilts).length) return
         desktopLevel = GlobalStates.desktopReveal
-        dismiss.start()
+        if (!awaitingFrame) dismiss.start()
+    }
+
+    // A cold lock surface can take several refresh intervals to map.
+    // Lock immediately, but play the entire wind-up from its first frame.
+    property var pendingOutputs: []
+    readonly property bool awaitingFrame: pendingOutputs.length > 0
+    function frameReady(output) {
+        if (!pendingOutputs.includes(output)) return
+        if (pendingOutputs.length === 1) beginMotion()
+        else pendingOutputs = pendingOutputs.filter(name => name !== output)
+    }
+    function beginMotion() {
+        if (!awaitingFrame) return
+        pendingOutputs = []
+        if (desktopLevel > 0) dismiss.start()
+        transition()
+    }
+    Timer {
+        // Some outputs stop presenting frames during a suspend or hotplug.
+        running: root.awaitingFrame
+        interval: 200
+        onTriggered: root.beginMotion()
     }
     onLeavingChanged: {
         if (leaving) {
-            enter.stop()
-            fade.stop()
-            clearDeparture()
+            flight.stop()
+            // A quick fingerprint can arrive during the short departure.
+            // Let those last public indicators finish fading on the lock.
             // Pre-map the last frame behind the lock after successful auth.
             // A layer created after protocol release is one frame too late.
             if (WallpaperSource.animateLock && GlobalStates.desktopReveal === 0)
                 revealOutputs = [...new Set(DesktopClocks.windowShapes().map(w => w.output))]
         } else if (GlobalStates.screenLocked) {
-            lockedPhase *= 1 - exitProgress
-            ambientPhase *= 1 - exitProgress
+            const remaining = 1 - release
+            pose = Qt.point(lockedPhase * remaining, ambientPhase * remaining)
             revealOutputs = []
             transition()
         }
@@ -131,29 +183,33 @@ LockScreen {
     // Input goes to the veil only while manually locking. On the way
     // back, the workspace is immediately usable after protocol release.
     Variants {
-        model: root.preparing ? Quickshell.screens
-            : root.revealOutputs.length && root.reveal < 1
-                ? Quickshell.screens.filter(s => root.revealOutputs.includes(s.name)) : []
-        PanelWindow {
-            id: cover
-            required property var modelData
-            screen: modelData
-            anchors { top: true; bottom: true; left: true; right: true }
-            exclusionMode: ExclusionMode.Ignore
-            WlrLayershell.namespace: "quickshell:lockReveal"
-            WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: root.preparing
-                ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-            mask: Region { item: root.preparing ? cover.contentItem : null }
-            color: "transparent"
-            LockScene {
-                anchors.fill: parent
-                output: cover.modelData?.name ?? ""
-                locked: 0
-                ambient: 0
-                frozen: true
-                layer.enabled: true
-                opacity: root.preparing ? (root.fadingOutputs.includes(output) ? root.veil : 0) : 1 - root.reveal
+        // Keep the same mapped layer on a fast unlock while the manual
+        // fade is still up. Only its input region and opacity change.
+        model: Quickshell.screens
+        LazyLoader {
+            id: coverLoader
+            required property ShellScreen modelData
+            active: !!modelData && (root.preparing || (root.reveal < 1 && root.revealOutputs.includes(modelData.name)))
+            component: PanelWindow {
+                id: cover
+                screen: coverLoader.modelData
+                anchors { top: true; bottom: true; left: true; right: true }
+                exclusionMode: ExclusionMode.Ignore
+                WlrLayershell.namespace: "quickshell:lockReveal"
+                WlrLayershell.layer: WlrLayer.Overlay
+                WlrLayershell.keyboardFocus: root.preparing
+                    ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+                mask: Region { item: root.preparing ? cover.contentItem : null }
+                color: "transparent"
+                LockScene {
+                    anchors.fill: parent
+                    output: coverLoader.modelData?.name ?? ""
+                    locked: 0
+                    ambient: 0
+                    frozen: true
+                    layer.enabled: true
+                    opacity: root.preparing ? (root.fadingOutputs.includes(output) ? root.veil : 0) : 1 - root.reveal
+                }
             }
         }
     }
@@ -161,16 +217,24 @@ LockScreen {
     // lockedPhase is the weight of the two secured states together.
     // Interpolate from the current frame so changing direction cannot jump
     // through the password screen, even halfway through a direct AOD lock.
-    NumberAnimation { id: enter; target: root; property: "lockedPhase"; to: 1 }
-    NumberAnimation { id: fade; target: root; property: "ambientPhase" }
+    PropertyAnimation {
+        id: flight
+        target: root
+        property: "pose"
+        property bool reversing: false
+        // Orbit eases its geometry at both ends. Accelerate the first lean
+        // slightly, or ease away from the current frame after a reversal.
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: !WallpaperSource.orbit ? [0, 0, 1, 1, 1, 1]
+            : reversing ? [0.14, 0, 0.38, 0.46, 1, 1]
+            : [0.19, 0.29, 0.55, 0.63, 1, 1]
+    }
 
     function transition() {
-        if (leaving && GlobalStates.screenLocked) return
-        enter.stop()
-        fade.stop()
+        if (awaitingFrame || (leaving && GlobalStates.screenLocked)) return
+        flight.stop()
         if (!GlobalStates.screenLocked) {
-            lockedPhase = 0
-            ambientPhase = 0
+            pose = Qt.point(0, 0)
             return
         }
         const resting = GlobalStates.ambientDisplay
@@ -179,17 +243,16 @@ LockScreen {
         // Give the horizon and the last reflection time to settle on wake.
         // The form accepts input from the very first frame.
         const wake = WallpaperSource.orbit ? 780 : 630
-        const duration = Math.round(WallpaperSource.lockMs(resting ? 890 : ambientPhase > 0 ? wake : 710) * distance)
+        const span = WallpaperSource.orbit && betweenPoses ? Math.sqrt(distance) : distance
+        const duration = Math.round(WallpaperSource.lockMs(resting ? 890 : ambientPhase > 0 ? wake : 710) * span)
         if (!duration) {
-            lockedPhase = 1
-            ambientPhase = target
+            pose = Qt.point(1, target)
             return
         }
-        enter.duration = duration
-        fade.duration = duration
-        fade.to = target
-        if (lockedPhase < 1) enter.start()
-        if (ambientPhase !== target) fade.start()
+        flight.reversing = betweenPoses
+        flight.duration = duration
+        flight.to = Qt.point(1, target)
+        flight.start()
     }
     Component.onCompleted: if (GlobalStates.screenLocked) transition()
     Connections {
@@ -205,6 +268,10 @@ LockScreen {
                 root.pointerOutput = ""
                 if (root.preparing) root.endManual()
             }
+            // Snapshot just the displays present at lock. Wait for both
+            // panels without restarting the flight on a later hotplug.
+            root.pendingOutputs = GlobalStates.screenLocked && WallpaperSource.animateLock && WallpaperSource.orbit
+                ? Quickshell.screens.map(s => s?.name).filter(Boolean) : []
             root.transition()
             root.prepareDeparture()
         }
@@ -214,14 +281,20 @@ LockScreen {
     lockSurface: Item {
         id: surface
         readonly property string output: parent?.outputName ?? ""
+        Connections {
+            target: surface.Window.window
+            enabled: root.awaitingFrame
+            function onFrameSwapped() { root.frameReady(surface.output) }
+        }
         LockScene {
             id: scene
             anchors.fill: parent
             output: surface.output
             departure: root.departure.filter(part => part.output === surface.output)
             desktopLevel: root.desktopLevel
-            locked: root.lockedPhase * (1 - root.exitProgress)
-            ambient: root.ambientPhase * (1 - root.exitProgress)
+            desktopTilt: root.desktopTilts[surface.output] ?? Qt.vector2d(0, 0)
+            locked: root.lockedPhase * (1 - root.release)
+            ambient: root.ambientPhase * (1 - root.release)
             interactive: !root.leaving
             aim: form.aim
         }
@@ -232,8 +305,8 @@ LockScreen {
             showDock: !!surface.output && surface.output === root.formOutput
             onPointerHere: if (surface.output && !root.leaving) root.pointerOutput = surface.output
             enabled: !root.leaving
-            opacity: 1 - Impulse.phase(root.exitProgress, 0, 0.44)
-            transform: Translate { y: root.exitProgress * 32 }
+            opacity: 1 - Impulse.phase(root.formExit, 0, 0.44)
+            transform: Translate { y: 22 * (1 - form.opacity) }
             context: root.context
             ambient: GlobalStates.ambientDisplay
             dim: 1 - Math.max(0, root.lockedPhase - root.ambientPhase)
