@@ -10,11 +10,14 @@ cleanup() {
 trap cleanup EXIT
 unset HYPRLAND_INSTANCE_SIGNATURE SWAYSOCK DISPLAY
 export XDG_RUNTIME_DIR="$tmp" XDG_CONFIG_HOME="$tmp/config" XDG_CACHE_HOME="$tmp/cache" XDG_STATE_HOME="$tmp/state"
+export HOME="$tmp/home" XDG_DATA_HOME="$tmp/data"
 export WLR_BACKENDS=headless WLR_RENDERER=pixman WAYLAND_DISPLAY=wayland-1
 export QT_QPA_PLATFORM=wayland LIBGL_ALWAYS_SOFTWARE=1 QS_NO_RELOAD_POPUP=1
-mkdir -p "$tmp"/{state,config,cache}
+mkdir -p "$tmp"/{state,config,cache,home,data}
 cp -R dots/.config/quickshell/flash-impulse "$tmp/shell"
 cp tests/surfaces.qml "$tmp/shell/check.qml"
+# The bar can load its assistant badge. Keep test runs off the desktop keyring.
+echo 'import json; print(json.dumps({"status": "ok", "data": {}}))' > "$tmp/shell/scripts/keyring/storage.py"
 mkdir "$tmp/fake"
 for command in hyprctl loginctl systemctl pkill reboot fprintd-list notify-send; do
     ln -s /bin/false "$tmp/fake/$command"

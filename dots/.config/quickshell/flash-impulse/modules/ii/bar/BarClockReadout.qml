@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Layouts
 import qs
 import qs.modules.common
 import qs.modules.common.widgets
@@ -64,9 +63,10 @@ MouseArea {
             ImpulseText {
                 id: timeText
                 anchors.right: parent.right
+                // Centre the larger digits on the date. Revealing either label
+                // changes only its width and opacity, never the baseline.
                 y: content.baseTop + content.topPart - baselineOffset
-                // Align the larger digits with the date without moving the date.
-                transform: Translate { y: 2 * clock.dateReveal }
+                    + (font.pixelSize - dateText.font.pixelSize) / 2
                 text: DateTime.time
                 font.pixelSize: 16
                 weight: 680

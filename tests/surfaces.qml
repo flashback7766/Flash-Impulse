@@ -64,10 +64,10 @@ ShellRoot {
             property real initialWidth
             property int samples: 0
 
-            function find(item, type) {
-                if (item instanceof type) return item
+            function find(item, type, accept = null) {
+                if (item instanceof type && (!accept || accept(item))) return item
                 for (let child of item.children) {
-                    const match = find(child, type)
+                    const match = find(child, type, accept)
                     if (match) return match
                 }
                 return null
@@ -80,6 +80,23 @@ ShellRoot {
                 }
             }
         }
+        Bar.BarClockReadout {
+            id: clock
+            showDate: true
+            property Item timeLabel
+            property real initialBaseline
+            function labelBaseline(label) {
+                // Include transforms as well as layout offsets.
+                return label.mapToItem(clock, 0, label.baselineOffset).y
+            }
+            function checkAlignment() {
+                const date = bar.find(clock, Text, t => t.font.pixelSize === 14)
+                timeLabel = bar.find(clock, Text, t => t.font.pixelSize === 16)
+                root.check(date && timeLabel, "clock labels")
+                initialBaseline = labelBaseline(timeLabel)
+                root.check(Math.abs(initialBaseline - labelBaseline(date) - 1) < 0.1, "clock optical alignment")
+            }
+        }
         LockSurface { id: dock; anchors.fill: parent; context: mock }
     }
 
@@ -90,6 +107,8 @@ ShellRoot {
             const state = Persistent.states.overlay
             switch (root.step++) {
             case 0:
+                clock.checkAlignment()
+                clock.showDate = false
                 Config.options.bar.layout = "floating"
                 Config.options.bar.modules.activeWindow = true
                 Config.options.bar.modules.workspaces = true
@@ -102,6 +121,9 @@ ShellRoot {
                 osd.triggerOsd("volume", "test")
                 break
             case 1:
+                root.check(clock.dateReveal === 0 && clock.labelBaseline(clock.timeLabel) === clock.initialBaseline, "time moved when date hid")
+                clock.showDate = true
+                clock.duplicate = 3
                 bar.title = bar.find(bar, Bar.ActiveWindow)
                 bar.desktops = bar.find(bar, Bar.DesktopStrip)
                 root.check(bar.title && bar.desktops, "left bar controls")
@@ -122,6 +144,8 @@ ShellRoot {
                 osd.hide()
                 break
             case 2:
+                root.check(clock.implicitWidth === 0 && !clock.enabled, "hidden clock occupies space")
+                clock.duplicate = 0
                 root.check(glyph.mix === 0 && (!Impulse.motion || glyph.interpolated), "workspace number fade")
                 root.check(!osd.shown && osd.reveal === 0, "OSD dismissed")
                 state.open = ["notes", "retired"]
@@ -129,6 +153,8 @@ ShellRoot {
                 state.notes.pinned = true
                 break
             case 3:
+                root.check(clock.active && clock.shownReveal === 1 && clock.implicitWidth === clock.fullWidth, "clock failed to return")
+                clock.checkAlignment()
                 bar.initialX = bar.desktops.mapToItem(bar, 0, 0).x
                 bar.capsule = bar.title.parent.parent
                 bar.initialWidth = bar.capsule.width
