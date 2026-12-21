@@ -142,7 +142,8 @@ Item {
                             anchors.fill: parent
                             visible: slot.modelData !== "clock"
                             radius: Impulse.cardRadius
-                            color: Qt.alpha(Impulse.base, (board.editing ? board.backdrop : (board.saved?.backdrop ?? 90)) / 100)
+                            readonly property int opacityPercent: board.editing ? board.backdrop : (board.saved?.backdrop ?? 90)
+                            color: Qt.alpha(Impulse.base, Math.max(slot.modelData === "terminal" ? 10 : 0, opacityPercent) / 100)
                             border.width: 1
                             border.color: Impulse.line
                             Behavior on color { ColorAnimation { duration: Impulse.ms(145) } }

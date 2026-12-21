@@ -107,7 +107,7 @@ Item {
         anchors.fill: parent
         radius: Impulse.cardRadius
         color: "transparent"
-        border.color: view.activeFocus && !root.editing ? Impulse.accent : "#36373a"
+        border.color: view.activeFocus && !root.editing ? Impulse.accent : Impulse.line
     }
     RowLayout {
         id: header
@@ -117,13 +117,13 @@ Item {
         MaterialSymbol { text: "terminal"; iconSize: 18; color: Impulse.accent }
         ImpulseText {
             Layout.fillWidth: true
-            color: "#edeae5"
+            color: Impulse.ink
             text: root.pendingPaste ? Translation.tr("Paste multiple lines?") : Translation.tr("Terminal")
             weight: 620
         }
         ImpulseText {
             visible: !root.pendingPaste
-            color: "#aaaeb4"
+            color: Impulse.muted
             font.pixelSize: 12
             text: (root.offset ? "↑ " + root.offset + "   " : "") + root.cols + " × " + root.rows
         }
@@ -132,7 +132,7 @@ Item {
             implicitWidth: 32
             implicitHeight: 30
             enabled: !root.editing
-            MaterialSymbol { anchors.centerIn: parent; text: parent.symbol; iconSize: 17; color: "#edeae5" }
+            MaterialSymbol { anchors.centerIn: parent; text: parent.symbol; iconSize: 17; color: Impulse.ink }
         }
         Tool {
             visible: !!root.pendingPaste
@@ -176,7 +176,7 @@ Item {
         persistentSelection: true
         textFormat: TextEdit.RichText
         text: root.screenHtml
-        color: "#edeae5"
+        color: Impulse.ink
         selectionColor: "#875635"
         selectedTextColor: "white"
         font.family: Appearance.font.family.monospace
@@ -262,7 +262,7 @@ Item {
     }
     ImpulseText {
         anchors.centerIn: parent
-        color: "#aaaeb4"
+        color: Impulse.muted
         visible: !root.committed || root.ended
         text: !root.committed ? Translation.tr("Save to start a shell")
             : root.missing ? Translation.tr("Install tmux to use the terminal") : Translation.tr("Session closed")

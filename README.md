@@ -111,7 +111,8 @@ and hidden on the lock screen. Removing the note widget keeps its text.
 you save the layout. Install `tmux` and Python 3 on existing installations.
 Click inside to type. Drag to select, use Ctrl+Shift+C/V to copy and paste,
 and scroll with the wheel or Shift+PageUp/PageDown. Confirm multiline paste
-with the check mark. The card opacity slider changes the background alone.
+with the check mark. The card opacity slider changes the background alone. The terminal has a
+10% minimum background opacity and follows the shell text theme.
 Programs requesting mouse input receive clicks, drags, wheel events and
 motion in SGR or legacy format. Hold Shift to select text locally.
 

@@ -42,7 +42,6 @@ MAX_CLUSTER_CHARS = 32
 _PRE_OPEN = (
     '<pre style="'
     "margin:0;padding:0;white-space:pre;"
-    f"color:{DEFAULT_FG};"
     '">'
 )
 _PRE_CLOSE = "</pre>"
