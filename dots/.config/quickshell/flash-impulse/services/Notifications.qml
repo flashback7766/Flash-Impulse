@@ -133,7 +133,8 @@ Singleton {
             }
             // A single replacement can change several fields in one turn.
             property Connections updates: Connections {
-                target: wrapper.notification
+                // A reload can retire the wrapper before the connection.
+                target: wrapper?.notification ?? null
                 function onActionsChanged() { Qt.callLater(wrapper.replace) }
                 function onTransientChanged() { Qt.callLater(wrapper.replace) }
                 function onAppIconChanged() { Qt.callLater(wrapper.replace) }
