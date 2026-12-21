@@ -8,7 +8,7 @@ _prefix='flash-impulse'
 _pkgname=quickshell
 pkgname="$_prefix-$_pkgname-git"
 pkgver=0.1.0.r1
-pkgrel=13
+pkgrel=14
 pkgdesc="$_pkgname-git pinned commit and extra deps for $_prefix"
 arch=(x86_64 aarch64)
 # Renamed from illogical-impulse-*. `replaces` is what makes pacman swap the old
@@ -65,13 +65,15 @@ conflicts=("$_pkgname" "$_pkgname-git" "illogical-impulse-quickshell-git")
 _pkgsrc="$_pkgname"
 source=("$_pkgsrc::git+$url.git#commit=$_commit"
   quickshell-check.hook
-  lock-zero-size.patch)
+  lock-zero-size.patch
+  lock-render.patch)
 sha256sums=('SKIP'
   '8543e21aeaaa5441b73a679160e7601a957f16c433e8d6bd9257e80bd0e94083'
-  'daf1e9c9502883e2391006a9f772c6ff022819219192398a0c271b6ada14d5fe')
+  'daf1e9c9502883e2391006a9f772c6ff022819219192398a0c271b6ada14d5fe'
+  'e05fed053af5513aba2793a671d0df3da1864c81ca9307d30bd56c5450f73f3f')
 
 prepare() {
-  git -C "$_pkgname" apply "$srcdir/lock-zero-size.patch"
+  git -C "$_pkgname" apply "$srcdir/lock-zero-size.patch" "$srcdir/lock-render.patch"
 }
 
 build() {

@@ -27,7 +27,7 @@ else
     # Keep git revision detection working with a detached checkout.
     git clone -q --no-checkout --local "$mirror" "$src/.checkout"
     git -C "$src/.checkout" checkout -q --detach "$revision"
-    git -C "$src/.checkout" apply "$pkg/lock-zero-size.patch"
+    git -C "$src/.checkout" apply "$pkg/lock-zero-size.patch" "$pkg/lock-render.patch"
     cmake -S "$src/.checkout" -B "$src/build" -G Ninja \
         -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE="-O2 -DNDEBUG" \
         -DDISTRIBUTOR="Flash-Impulse (local rebuild)" -DDISTRIBUTOR_DEBUGINFO_AVAILABLE=NO

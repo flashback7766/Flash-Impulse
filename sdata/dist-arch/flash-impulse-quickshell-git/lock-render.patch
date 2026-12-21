@@ -1,0 +1,52 @@
+diff --git a/src/wayland/CMakeLists.txt b/src/wayland/CMakeLists.txt
+--- a/src/wayland/CMakeLists.txt
++++ b/src/wayland/CMakeLists.txt
+@@ -112,4 +112,5 @@
+ if (WAYLAND_SESSION_LOCK)
+-	target_sources(quickshell-wayland PRIVATE session_lock.cpp)
+-	add_subdirectory(session_lock)
++	target_sources(quickshell-wayland PRIVATE session_lock.cpp)
++	target_link_libraries(quickshell-wayland PRIVATE Qt6::QuickPrivate)
++	add_subdirectory(session_lock)
+ endif()
+diff --git a/src/wayland/session_lock.cpp b/src/wayland/session_lock.cpp
+--- a/src/wayland/session_lock.cpp
++++ b/src/wayland/session_lock.cpp
+@@ -3,2 +3,5 @@
+ #include <private/qwaylandscreen_p.h>
++#include <private/qquickwindow_p.h>
++#include <private/qsgrenderloop_p.h>
++#include <utility>
+ #include <qcolor.h>
+@@ -173,13 +176,20 @@
+ void WlSessionLock::unlock() {
+-	this->lockTarget = false;
+-
+-	for (auto* surface: this->surfaces) {
+-		surface->deleteLater();
+-	}
+-
+-	this->surfaces.clear();
+-
+-	auto wasLocked = this->isLocked();
+-	if (this->manager) this->manager->unlock();
+-	if (wasLocked) emit this->lockStateChanged();
++	this->lockTarget = false;
++
++	// Scene graph shutdown can invoke QML callbacks synchronously.
++	const auto retiring = std::exchange(this->surfaces, {});
++	for (auto* surface: retiring) {
++		// Stop drawing while the compositor can still answer the last frame
++		// request. Keep the lock buffer mapped until unlock_and_destroy.
++		if (auto* window = surface->contentItem()->window(); window && window->isVisible()) {
++			auto* quick = QQuickWindowPrivate::get(window);
++			quick->updatesEnabled = false;
++			if (quick->windowManager) quick->windowManager->hide(window);
++		}
++		surface->deleteLater();
++	}
++
++	auto wasLocked = this->isLocked();
++	if (this->manager) this->manager->unlock();
++	if (wasLocked) emit this->lockStateChanged();
+ }
