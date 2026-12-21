@@ -37,9 +37,12 @@ Item {
         function test_finger() {
             const t=touchEvent(view)
             t.press(0,view,90,80).commit()
-            t.move(0,view,135,115).commit()
-            t.move(0,view,165,140).commit()
-            t.move(0,view,182,160).commit()
+            // Give the drag handler distinct frames for crossing the drag
+            // threshold and translating. Qt may coalesce same-frame moves.
+            for (const [x,y] of [[135,115], [165,140], [182,160]]) {
+                wait(20)
+                t.move(0,view,x,y).commit()
+            }
             tryVerify(()=>view.offsetX>0 && view.offsetY>0)
             const x=view.offsetX
             t.release(0,view,182,160).commit()
@@ -49,7 +52,10 @@ Item {
         function test_pinch() {
             const t=touchEvent(view)
             t.press(0,view,150,200).press(1,view,350,200).commit()
-            for(let i=1;i<=8;i++) t.move(0,view,150-10*i,200).move(1,view,350+10*i,200).commit()
+            for(let i=1;i<=8;i++) {
+                wait(20)
+                t.move(0,view,150-10*i,200).move(1,view,350+10*i,200).commit()
+            }
             tryVerify(()=>view.zoom>1.1)
             fuzzyCompare(view.offsetX+250*view.zoom,250,1)
             const z=view.zoom
