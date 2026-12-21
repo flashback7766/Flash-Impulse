@@ -6,8 +6,7 @@ import QtQuick.Layouts
 
 /**
  * A blockquote, with the accent bar that Qt's markdown renderer doesn't draw.
- * Shares the muted service-block background used by reasoning and tool output —
- * only the accent tells them apart.
+ * Matches the AI sidebar's card surface; only the warm accent bar tells it apart.
  */
 Item {
     id: root
@@ -28,21 +27,24 @@ Item {
         id: background
         anchors.left: parent.left
         anchors.right: parent.right
-        implicitHeight: quoteText.implicitHeight + 12
-        color: Appearance.colors.colLayer2
-        radius: Appearance.rounding.small
+        implicitHeight: quoteText.implicitHeight + 16
+        color: Impulse.card
+        border.width: 1
+        border.color: Impulse.line
+        radius: Impulse.cardRadius
+        clip: true
 
         Rectangle { // Accent bar
             anchors {
                 left: parent.left
                 top: parent.top
                 bottom: parent.bottom
-                topMargin: 4
-                bottomMargin: 4
+                topMargin: 8
+                bottomMargin: 8
             }
             width: 3
-            radius: Appearance.rounding.full
-            color: Appearance.colors.colPrimary
+            radius: Impulse.smallRadius
+            color: Impulse.warm
         }
 
         TextArea {
@@ -52,24 +54,31 @@ Item {
                 right: parent.right
                 top: parent.top
                 leftMargin: 12
-                rightMargin: 8
-                topMargin: 6
+                rightMargin: 10
+                topMargin: 8
             }
+            background: null
             padding: 0
+            leftPadding: 0
+            rightPadding: 0
+            topPadding: 0
+            bottomPadding: 0
             readOnly: !root.editing
             selectByMouse: root.enableMouseSelection || root.editing
             renderType: Text.NativeRendering
             font.family: Appearance.font.family.reading
             font.hintingPreference: Font.PreferNoHinting
-            font.pixelSize: Appearance.font.pixelSize.small
+            font.pixelSize: 15
             font.italic: true
-            color: Appearance.colors.colOnLayer1
-            selectedTextColor: Appearance.colors.colOnSecondaryContainer
-            selectionColor: Appearance.colors.colSecondaryContainer
+            horizontalAlignment: TextEdit.AlignLeft
+            color: Impulse.ink
+            palette.text: Impulse.ink
+            palette.link: Impulse.blue
+            selectedTextColor: Impulse.ink
+            selectionColor: Qt.alpha(Impulse.blue, Impulse.dark ? 0.35 : 0.22)
             wrapMode: TextEdit.Wrap
             textFormat: root.renderMarkdown ? TextEdit.MarkdownText : TextEdit.PlainText
             text: root.segmentContent
-            background: null
 
             onTextChanged: if (root.editing) root.segmentContent = text
             onLinkActivated: link => Qt.openUrlExternally(link)

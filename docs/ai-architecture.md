@@ -1,106 +1,109 @@
-# Flash-Impulse AI subsystem architecture
+# Flash-Impulse assistant
 
-Audience: anyone touching `dots/.config/quickshell/flash-impulse/services/Ai.qml` or
-`services/ai/*`. Read this before changing the AI stack; update it when you do.
+## Connecting a provider
 
-## Big picture
+Press **Super+A**, then **Ctrl+M → Providers**. Pick a preset or **Custom provider**,
+choose the API format and enter the server address. Use HTTPS for remote accounts.
+The local-only privacy setting restricts model addresses to loopback.
 
-```
-AiChat.qml (UI, slash commands)
-    │
-    ▼
-Ai.qml (orchestrator, ~2k lines)
-    │  models map ──► AiModel {api_format, model, requires_key, ...}
-    │  apiStrategies map: api_format ──► ApiStrategy instance
-    ▼
-ApiStrategy (contract, services/ai/ApiStrategy.qml)
-    ├── GeminiApiStrategy      HTTP streamGenerateContent (curl)
-    ├── OpenAiApiStrategy      HTTP chat/completions SSE (curl)
-    ├── AnthropicApiStrategy   HTTP /v1/messages SSE (curl), prompt caching
-    └── ClaudeCodeApiStrategy  local `claude` CLI, stream-json events
-```
+**Load models** requests the catalogue when you ask for it. Select multiple entries
+or paste an exact ID for a server without a list endpoint. The first selection becomes
+active. Use **…** on a model to edit its display name, copy its API ID or select
+a supported reasoning level. Clear the name to use the provider's label or a formatted
+ID again. The model and provider filters share the same search box.
 
-Request lifecycle (all providers):
+* `services/ai/ModelCatalog.qml` combines saved profiles, fallback models, legacy
+  entries and installed local backends. It constructs objects for selected models.
+  Raw API IDs are case-sensitive and scoped to the provider.
+* `providerProfiles.js` resolves endpoints, protocols, effort and compatibility
+  with older chat IDs. `prettyNames.js` only affects labels.
+* `scripts/ai/provider_catalog.py` receives the request on stdin. It handles paging,
+  response limits, errors and server capabilities. It refuses redirects.
+  For OpenCode Go, the [model list](https://opencode.ai/docs/console/api/models/)
+  determines the [inference format](https://opencode.ai/docs/console/api/inference/)
+  per model. The chat list excludes embedding and decision models.
+* Profile settings live in `ai.providers` and aliases in `ai.modelNames`.
+  `KeyringStorage` stores credentials in the system keyring. A different base URL
+  or protocol uses a separate key slot. A custom slot is cleared on provider removal.
+  Built-in key slots can also be used by legacy models.
 
-1. `Ai.qml` builds the message array, calls `strategy.buildRequestData(...)`.
-2. A **bash script** is assembled (normally a `curl --no-buffer` call) and executed as a
-   Quickshell `Process` via a heredoc (nothing sensitive written to disk).
-3. Each stdout line goes to `strategy.parseResponseLine(line, message)`, which mutates
-   `message.rawContent` and returns `{finished?, functionCall?, tokenUsage?, errorCode?}`.
-4. `functionCall` results dispatch to `Ai.handleFunctionCall(...)`; `finished` closes the
-   turn; `tokenUsage` feeds the cost tracker (`modelPricing` table).
+## Request lifecycle
 
-## Claude Code bridge (`ClaudeCodeApiStrategy.qml`)
+1. `Ai.qml` builds the transcript and lists the tools offered for this request.
+   Each strategy adapts history and attachments for its API. The five strategies
+   cover Chat Completions, Responses, Gemini, Anthropic and Claude Code.
+2. `AiRequest.qml` passes HTTP headers and JSON on stdin. Curl receives the
+   credentials on a separate descriptor. Background Gemini helpers only run
+   for the matching Google account.
+3. Strategies stream text, reasoning and usage into the current message. Pricing
+   is an estimate for known entries. The service waits for a complete response
+   and a successful transport exit before dispatching one advertised tool.
+   An interrupted or ambiguous call needs a new turn.
+4. The tool result returns to the requesting model. While an action is pending,
+   new messages wait in the queue. Stop cancels pending approval and queue state.
 
-The `claude-code` api_format replaces the HTTP call entirely: `finalizeScriptContent()`
-discards the curl script and builds
+## Local action review
 
-```
-claude -p --output-format stream-json --verbose \
-  --model <alias> --permission-mode <mode> \
-  --append-system-prompt <bridge prompt> [--resume <session_id>] <<'EOF'
-<prompt>
-EOF
-```
+**Shift+Tab** or **/mode** selects the permission mode. Claude Code runs its own
+tools and implements its own permission mode. The optional CLI override in Settings
+takes precedence. Other providers use the following sidebar controls.
 
-Key mechanics, all verified against claude CLI 2.1.217:
+| Mode | Behaviour |
+|---|---|
+| Plan | The sidebar offers no executable tools. |
+| Default | Ask before every shell, file, setting or MCP action. |
+| Auto | Evaluate locally. Run supported low-risk actions. Show a reason and wait for approval for other actions. |
+| Yolo | Bypass review, including for destructive operations. Use with care. |
 
-- **Sessions**: the `init` event carries `session_id`; we store it on the strategy and
-  pass `--resume` on the next turn, sending only the newest user message. Claude Code
-  sessions are **per working directory**, so the script pins `cd "$HOME"`. The session is
-  cleared in `Ai.resetSessionState()` (new/clear/load chat). If the shell restarts and the
-  session is lost, `buildRequestData` falls back to replaying a compact transcript.
-- **Events parsed**: `system/init` (session capture), `assistant` (content blocks:
-  `thinking` → `<think>` markup, `text` → chat text, `tool_use` → rendered as a
-  ```command``` annotation via `summarizeToolUse`), `result` (finish + token/cache usage).
-  Everything else (`rate_limit_event`, `thinking_tokens`, `stream_event`) is ignored.
-- **AskUserQuestion**: Claude Code's native question tool is detected among `tool_use`
-  blocks and rendered as a numbered options list; the user answers with a plain message
-  (full button UI is a roadmap item, ROADMAP §3.3).
-- **stderr** is redirected to `~/.local/share/flash-impulse/logs/claude-code-bridge.log`
-  so the JSON stdout stream stays clean.
-- **Models**: `cc-haiku`/`cc-sonnet`/`cc-opus`/`cc-fable` use CLI aliases
-  (`haiku`/`sonnet`/`opus`/`fable`), `requires_key: false`. The direct Anthropic API
-  models remain available for API-key users.
-- **Permission mode** comes from `Config.options.ai.claudeCodePermissionMode`
-  (default `acceptEdits`). A GUI permission-prompt bridge (MCP permission-prompt tool
-  feeding QML approve/deny cards) is the planned next step.
+Select **/tool none** to disable provider function calls. With tools enabled,
+web search, page retrieval and conversation memory are separate features.
+Review limits apply to shell commands, file operations, configuration updates
+and external MCP calls. A tool result can be sent to the selected provider.
 
-## Command safety pipeline (`CommandSafety.qml`)
+`CommandSafety.qml` starts an isolated Python process on demand. Its protocol
+uses newline-delimited JSON, request IDs and a mode check. A failed or unavailable
+review leaves a manual decision. The timeout is 1.8 seconds. The worker exits
+after ten idle seconds.
 
-Applies to the sidebar's own `run_shell_command` function tool (Gemini/OpenAI/local
-providers — Claude Code runs its *own* tools under its *own* permission system).
+`command_guard.py` parses operators, arguments and paths without executing
+the proposed command. A compact classifier scores intent and filename features.
+The allowed command grammar also checks arguments, every pipeline stage,
+private locations and side effects. Approved shell actions use a reconstructed
+command with absolute executable paths, a bounded runtime and noninteractive
+sudo for a small set of diagnostics. Unknown syntax, arbitrary writes and
+privileged changes require review. The classifier is conservative and cannot
+guarantee that every diagnostic or file is safe.
 
-Evaluation order for `evaluate(cmd, geminiKey, onAllow, onConfirm)`:
+Auto supports absolute brightness from 10 to 100%, output volume up to 80%,
+muting output, selecting a power profile and a small set of bar settings.
+The undo button on a setting card checks that the value has not since changed.
+Process listings can be reduced to names. Common credential patterns are masked
+in automatic diagnostic output. Unrecognised secrets can still appear in output.
 
-1. **YOLO** (`/yolo on`) — everything auto-approved. Explicit, session-only, loud UI
-   warning.
-2. **Blacklist** — destructive patterns (rm -rf variants, dd to devices, pipe-to-shell,
-   fork bombs, destructive git, credential exfiltration). Always manual approval; the
-   judge can never override this tier.
-3. **Gemini judge** — `gemini-3.5-flash-lite` reviews every remaining command (yes, even
-   whitelisted ones) with a strict allow/confirm JSON verdict, temperature 0, 8s timeout.
-4. **Fallback** (no key / judge error): whitelisted read-only commands auto-run,
-   everything else asks.
+### Temporary private reads
 
-The whitelist only matches single plain invocations — any shell metacharacter
-(`;&|<>$()` …) disqualifies the fast path.
+On a direct read of a small, eligible file such as `.env.local`, check the
+model and destination shown on the approval card. Only enable repeat reads
+if **every** secret in the requested text is expired, device-only or LAN-only
+and the recipient is trusted. A local service address alone cannot establish this.
+A remote model receives the text when you approve the read.
 
-**Audit**: every decision appends
-`timestamp | tier | decision | command` to
-`~/.local/share/flash-impulse/logs/command-audit.log`.
+The grant covers one file version, tool, range, chat, recipient and mode.
+A changed file needs approval again. Locking the screen, changing model or
+mode, switching chat, or **Ctrl+, → Clear file permissions** clears the grants.
+The file helper checks the opened file before and after reading. Each private
+result is injected once into a request-only copy of the tool message.
+Model responses may still repeat a value and be saved in chat history.
+Ordinary approved reads are part of chat history.
 
-## Keys & config
+`~/.local/share/flash-impulse/logs/command-audit.log` records review time,
+action kind, verdict and reason. Older entries from earlier versions can
+contain commands. New entries omit commands and paths.
 
-- API keys live in the system keyring via the existing `KeyringStorage` service
-  (`KeyringStorage.keyringData.apiKeys.<provider>`); `/key` writes there. The installer's
-  `secrets` subcommand stores keys under the `flash-impulse` service via `secret-tool`.
-- Fork-wide install state lives in `~/.config/flash-impulse/` (installer manifest);
-  logs in `~/.local/share/flash-impulse/logs/`.
+## Tests and model maintenance
 
-## Model roster policy
-
-Model IDs and pricing are point-in-time facts (last verified 2026-07-24, official
-provider docs). Never "update" them from memory — check the docs, and date the commit.
-The default model is the cheapest Gemini Flash-Lite tier because of its free tier;
-`summarizerModelId` (context condensation) and the safety judge follow the same model.
+Rebuild the weights with `python3 tests/train_guard.py`. The training data
+is synthetic and versioned. No shell history or server is needed. Run
+`python3 -m unittest discover -s tests` and the Node tests listed in
+`.github/workflows/ci.yml`. The policy tests treat example commands as data
+and use temporary files and a local fixture for integration checks.

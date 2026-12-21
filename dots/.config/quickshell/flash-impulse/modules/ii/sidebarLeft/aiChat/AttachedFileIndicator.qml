@@ -1,190 +1,116 @@
 pragma ComponentBehavior: Bound
-
 import QtQuick
 import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
-import Quickshell.Io
+import Quickshell
+import Quickshell.Widgets
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
 
+// A recycled message only reads metadata already saved with it. Never launch
+// file or ImageMagick for history rows, and never fetch a remote preview.
 Rectangle {
     id: root
-
     signal remove()
     property bool canRemove: true
     property string filePath: ""
     property string mimeType: ""
-    property real maxHeight: 200
-    property real imageWidth: -1
-    property real imageHeight: -1
-    property real scale: (imageWidth > 0 && imageHeight > 0)
-        ? Math.min(root.maxHeight / imageHeight, root.width / imageWidth)
-        : 1
-    onFilePathChanged: refresh()
+    readonly property bool shown: !!filePath
+    readonly property bool reading: canRemove && Ai.attachmentEncoding
+    readonly property bool isImage: mimeType.startsWith("image/")
+        || (!mimeType && /\.(png|webp|jpe?g|bmp|gif|avif)$/i.test(filePath))
+    readonly property string path: filePath.startsWith("file://") ? filePath.substring(7) : filePath
+    readonly property string uri: path.startsWith("/") ? "file://" + path.split("/").map(encodeURIComponent).join("/") : ""
+    readonly property bool expanded: !canRemove && preview.status === Image.Ready
+    readonly property string typeLabel: reading ? Translation.tr("Reading file…")
+        : canRemove && Ai.pendingFileTruncated ? Translation.tr("First 100 KB of text")
+        : mimeType || Translation.tr("File")
+    radius: Impulse.controlRadius
+    color: canRemove ? Impulse.raised : Impulse.card
+    implicitHeight: expanded ? Math.min(188, preview.implicitHeight) + 52 : 48
+    visible: shown
+    clip: true
+    property real entry: 1
+    opacity: entry
+    transform: Translate { y: (1 - root.entry) * 5 }
+    onShownChanged: if (shown && canRemove) reveal.restart()
+    ImpulseMove { id: reveal; target: root; property: "entry"; from: 0; to: 1; time: 160 }
 
-    readonly property bool shown: filePath !== ""
-    // Attaching and detaching happen right under your eyes, at the moment you
-    // are looking at the composer, so the chip fades and lifts into place. It
-    // stays mapped until the fade finishes, which also means the input area
-    // shrinks after the chip has gone rather than pulling it out from under it.
-    visible: opacity > 0
-    opacity: shown ? 1 : 0
-    Behavior on opacity {
-        animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-    }
-    transform: Translate {
-        y: (1 - root.opacity) * -6
-    }
-
-    function refresh() {
-        root.mimeType = "";
-        root.imageWidth = -1;
-        root.imageHeight = -1;
-        fileTypeProc.exec(["file", "-b", "--mime-type", filePath]);
-    }
-
-    Process {
-        id: fileTypeProc
-        command: ["file", "-b", "--mime-type", filePath]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root.mimeType = this.text;
-                if (root.mimeType.startsWith("image/"))
-                    imageSizeProc.exec(["identify", "-format", "%wx%h", filePath]);
-            }
+    ClippingRectangle {
+        id: clipper
+        x: Impulse.iconGap
+        y: Impulse.iconGap
+        width: root.expanded ? parent.width - 2 * x : 36
+        height: root.expanded ? parent.height - 52 : 36
+        radius: Impulse.smallRadius
+        color: Impulse.field
+        Image {
+            id: preview
+            anchors.fill: parent
+            asynchronous: true
+            cache: false
+            sourceSize: root.canRemove ? Qt.size(96, 96) : Qt.size(800, 376)
+            source: root.isImage && !root.reading ? root.uri : ""
+            fillMode: root.canRemove ? Image.PreserveAspectCrop : Image.PreserveAspectFit
+            opacity: status === Image.Ready ? 1 : 0
+            Behavior on opacity { ImpulseMove { time: 150 } }
+        }
+        MaterialSymbol {
+            anchors.centerIn: parent
+            visible: preview.status !== Image.Ready
+            iconSize: 20
+            color: Impulse.accent
+            text: root.reading ? "hourglass_top" : root.isImage ? "image"
+                : root.mimeType === "application/pdf" ? "picture_as_pdf"
+                : root.mimeType.startsWith("audio/") ? "music_note"
+                : root.mimeType.startsWith("video/") ? "movie" : "description"
+            animateChange: true
         }
     }
-
-    Process {
-        id: imageSizeProc
-        command: ["identify", "-format", "%wx%h", filePath]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const dimensions = this.text.split("x");
-                root.imageWidth = parseInt(dimensions[0]);
-                root.imageHeight = parseInt(dimensions[1]);
+    RowLayout {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.leftMargin: root.expanded ? Impulse.controlInset : 52
+        anchors.rightMargin: Impulse.tightGap
+        height: root.expanded ? 44 : 48
+        spacing: Impulse.tightGap
+        ImpulseButton {
+            id: file
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            implicitHeight: Impulse.rowHeight
+            Accessible.name: Translation.tr("Copy file path")
+            onClicked: {
+                Quickshell.clipboardText = root.path
+                copied.restart()
             }
+            Timer { id: copied; interval: 1250 }
+            contentItem: ColumnLayout {
+                spacing: 0
+                ImpulseText {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    elide: Text.ElideMiddle
+                    text: root.path.split("/").pop()
+                    weight: 620
+                }
+                ImpulseText {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    font.pixelSize: 12
+                    color: copied.running ? Impulse.accent : Impulse.muted
+                    text: copied.running ? Translation.tr("Path copied") : root.typeLabel
+                    animateChange: true
+                }
+            }
+            StyledToolTip { text: root.path }
         }
-    }
-
-    // Styles/widgets
-    property real horizontalPadding: Impulse.controlInset
-    property real verticalPadding: Impulse.controlInset
-    radius: Appearance.rounding.small - anchors.margins
-    color: Appearance.colors.colLayer2
-    implicitHeight: shown ? (contentItem.implicitHeight + verticalPadding * 2) : 0
-
-    ColumnLayout {
-        id: contentItem
-        anchors {
-            fill: parent
-            leftMargin: root.horizontalPadding
-            rightMargin: root.horizontalPadding
-            topMargin: root.verticalPadding
-            bottomMargin: root.verticalPadding
-        }
-
-        RowLayout {
-            MaterialSymbol {
-                Layout.alignment: Qt.AlignTop
-                text: {
-                    if (root.mimeType.startsWith("image/"))
-                        return "image";
-                    if (root.mimeType.startsWith("audio/"))
-                        return "music_note";
-                    if (root.mimeType.startsWith("video/"))
-                        return "movie";
-                    if (root.mimeType === "application/pdf")
-                        return "picture_as_pdf";
-                    if (root.mimeType.startsWith("text/"))
-                        return "description";
-                    return "file_present";
-                }
-                iconSize: Appearance.font.pixelSize.hugeass
-            }
-
-            StyledText {
-                id: fileNameText
-                // The full path is what you'd want to copy, not what you want to
-                // read — nobody sending a photo wants to see where in the
-                // filesystem it happened to sit.
-                Layout.fillWidth: true
-                Layout.topMargin: 4
-                text: root.filePath.substring(root.filePath.lastIndexOf("/") + 1)
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                font.family: Appearance.font.family.monospace
-                wrapMode: Text.Wrap
-
-                MouseArea {
-                    id: fileNameArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    acceptedButtons: Qt.NoButton
-                }
-                StyledToolTip {
-                    extraVisibleCondition: false
-                    alternativeVisibleCondition: fileNameArea.containsMouse
-                    text: root.filePath
-                }
-            }
-
-            RippleButton {
-                visible: root.canRemove
-                Layout.alignment: Qt.AlignTop
-                buttonRadius: Appearance.rounding.small
-                colBackground: Appearance.colors.colLayer2
-                implicitHeight: 28
-                implicitWidth: 28
-                contentItem: MaterialSymbol {
-                    anchors.centerIn: parent
-                    text: "close"
-                    horizontalAlignment: Text.AlignHCenter
-                    iconSize: Appearance.font.pixelSize.larger
-                    color: Appearance.colors.colOnSurfaceVariant
-                }
-
-                onClicked: root.remove()
-            }
-        }
-
-        Loader {
-            id: imagePreviewLoader
-            active: root.imageWidth > 0 && root.imageHeight > 0
-            visible: active
-            Layout.alignment: Qt.AlignHCenter
-            sourceComponent: Item {
-                implicitHeight: root.imageHeight * root.scale
-                implicitWidth: imagePreview.implicitWidth
-                StyledImage {
-                    id: imagePreview
-                    anchors.fill: parent
-                    source: root.filePath === "" ? "" : (root.filePath.startsWith("file://") ? root.filePath : ("file://" + root.filePath))
-                    fillMode: Image.PreserveAspectFit
-                    antialiasing: true
-                    width: root.imageWidth * root.scale
-                    height: root.imageHeight * root.scale
-                    sourceSize.width: root.imageWidth * root.scale
-                    sourceSize.height: root.imageHeight * root.scale
-
-                    layer.enabled: true
-                    layer.effect: OpacityMask {
-                        maskSource: Rectangle {
-                            width: imagePreview.width
-                            height: imagePreview.height
-                            radius: Appearance.rounding.normal
-                        }
-                    }
-
-                    Rectangle {
-                        anchors.fill: parent
-                        color: "transparent"
-                        border.width: 1
-                        border.color: Appearance.colors.colOutlineVariant
-                        radius: Appearance.rounding.normal
-                    }
-                }
-            }
+        ChatIcon {
+            visible: root.canRemove
+            hint: Translation.tr("Remove attachment")
+            symbol: "close"
+            onClicked: root.remove()
         }
     }
 }

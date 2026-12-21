@@ -14,38 +14,42 @@ import QtQuick.Layouts
  * "will ask first" and "already ran it" is the one thing you must never have to
  * guess about.
  */
-RippleButton {
+ImpulseButton {
     id: root
 
     readonly property var info: Ai.permissionModeInfo
     readonly property bool risky: Ai.permissionMode === "yolo"
     readonly property bool planning: Ai.permissionMode === "plan"
 
-    implicitHeight: 30
-    implicitWidth: chipRow.implicitWidth + 20
-    buttonRadius: Appearance.rounding.small
+    property bool compact: false
+    property int size: Impulse.rowHeight
+    implicitHeight: size
+    Accessible.name: info?.name ?? ""
+    implicitWidth: compact ? size : chipRow.implicitWidth + 14
+    Behavior on implicitWidth { ImpulseMove { time: 165 } }
+    buttonRadius: Impulse.controlRadius
 
     colBackground: root.risky ? Appearance.colors.colErrorContainer
-        : root.planning ? Appearance.colors.colTertiaryContainer
-        : Appearance.colors.colLayer2
+        : root.planning ? Qt.alpha(Impulse.blue, 0.14)
+        : "transparent"
     colBackgroundHover: root.risky ? Appearance.colors.colErrorContainerHover
-        : root.planning ? Appearance.colors.colTertiaryContainerHover
-        : Appearance.colors.colLayer2Hover
+        : root.planning ? Qt.alpha(Impulse.blue, 0.20)
+        : Impulse.raised
 
     readonly property color foreground: root.risky ? Appearance.colors.colOnErrorContainer
-        : root.planning ? Appearance.colors.colOnTertiaryContainer
-        : Appearance.colors.colOnLayer2
+        : root.planning ? Impulse.blue
+        : Impulse.ink
 
     onClicked: Ai.cyclePermissionMode()
     altAction: () => Ai.cyclePermissionMode(true)
 
     contentItem: RowLayout {
         id: chipRow
-        spacing: Impulse.iconGap
+        spacing: Impulse.tightGap
 
         MaterialSymbol {
-            Layout.alignment: Qt.AlignVCenter
-            iconSize: Appearance.font.pixelSize.normal
+            Layout.alignment: Qt.AlignCenter
+            iconSize: root.compact ? 19 : 17
             color: root.foreground
             text: root.info?.icon ?? "bolt"
 
@@ -60,16 +64,18 @@ RippleButton {
             }
         }
 
-        StyledText {
+        ImpulseText {
+            visible: !root.compact
+            animateChange: true
             Layout.alignment: Qt.AlignVCenter
-            font.pixelSize: Appearance.font.pixelSize.smaller
-            font.weight: Font.DemiBold
+            font.pixelSize: 13
+            weight: 620
             color: root.foreground
             text: root.info?.name ?? ""
         }
     }
 
     StyledToolTip {
-        text: `${root.info?.hint ?? ""}\n${Translation.tr("Shift+Tab to cycle")}`
+        text: `${root.info?.name ?? ""}\n${root.info?.hint ?? ""}\n${Translation.tr("Shift+Tab to cycle")}`
     }
 }

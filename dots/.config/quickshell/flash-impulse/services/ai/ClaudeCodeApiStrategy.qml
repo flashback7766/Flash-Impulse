@@ -65,9 +65,6 @@ ApiStrategy {
         return ""; // No HTTP endpoint — finalizeScriptContent() replaces the whole script.
     }
 
-    function buildAuthorizationHeader(apiKeyEnvVarName: string): string {
-        return "";
-    }
 
     function buildRequestData(model: AiModel, messages, systemPrompt: string, temperature: real, tools, filePath: string) {
         pendingModel = model.model;
@@ -125,11 +122,11 @@ ApiStrategy {
             "-p",
             "--output-format stream-json",
             "--verbose",
-            `--model '${root.pendingModel}'`,
-            `--permission-mode '${permissionMode}'`,
+            `--model '${CF.StringUtils.shellSingleQuoteEscape(root.pendingModel)}'`,
+            `--permission-mode '${CF.StringUtils.shellSingleQuoteEscape(permissionMode)}'`,
             `--append-system-prompt '${CF.StringUtils.shellSingleQuoteEscape(appendedPrompt)}'`,
         ];
-        if (root.sessionId.length > 0) args.push(`--resume '${root.sessionId}'`);
+        if (root.sessionId.length > 0) args.push(`--resume '${CF.StringUtils.shellSingleQuoteEscape(root.sessionId)}'`);
 
         // Guard against heredoc delimiter collision in user text.
         const promptBody = root.pendingPrompt.split(heredoc).join("FI_CLAUDE_PROMPT_");
@@ -139,9 +136,8 @@ ApiStrategy {
             // Claude Code sessions are stored per working directory — pin it so
             // --resume always finds the conversation regardless of who spawns us.
             + `cd '${CF.StringUtils.shellSingleQuoteEscape(root.sessionCwd)}' || cd "$HOME"\n`
-            + `mkdir -p '${root.logDir}'\n`
-            + `exec 2>>'${root.logDir}/claude-code-bridge.log'\n`
-            + `echo "[$(date -Iseconds)] model=${root.pendingModel} resume=${root.sessionId}" >&2\n`
+            + `mkdir -p '${CF.StringUtils.shellSingleQuoteEscape(root.logDir)}'\n`
+            + `exec 2>>'${CF.StringUtils.shellSingleQuoteEscape(root.logDir)}/claude-code-bridge.log'\n`
             + `claude ${args.join(" ")} <<'${heredoc}'\n`
             + promptBody + "\n"
             + heredoc + "\n";

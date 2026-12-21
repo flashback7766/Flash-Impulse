@@ -22,7 +22,8 @@ ColumnLayout {
 
     signal picked(string prompt)
 
-    spacing: Impulse.iconGap
+    spacing: 0
+    property int limit: 4
 
     // What the machine is currently in a position to complain about. Read from
     // state the shell already keeps, so opening an empty chat costs nothing.
@@ -72,90 +73,61 @@ ColumnLayout {
     }
 
     Repeater {
-        model: root.suggestions
-
-        delegate: Rectangle {
-            id: card
+        model: root.suggestions.slice(0, root.limit)
+        delegate: ImpulseButton {
+            id: row
             required property var modelData
             required property int index
-
             Layout.fillWidth: true
-            implicitHeight: Impulse.touchHeight
-            radius: Appearance.rounding.small
-            color: cardArea.containsMouse ? Appearance.colors.colLayer2Hover : Appearance.colors.colLayer2
-
-            Behavior on color {
-                animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
-            }
-
-            // Every other button in this sidebar gives some kind of press
-            // feedback (a ripple, a scale); this was the one thing you could
-            // click that didn't visibly react until the prompt was already sent.
-            scale: cardArea.pressed ? 0.97 : 1
-            Behavior on scale {
-                NumberAnimation { duration: 100; easing.type: Easing.OutCubic }
-            }
-
-            // Staggered so the set assembles rather than appearing all at once.
-            opacity: 0
-            Component.onCompleted: cardReveal.start()
-            SequentialAnimation {
-                id: cardReveal
-                PauseAnimation { duration: card.index * 45 }
-                NumberAnimation {
-                    target: card
-                    property: "opacity"
-                    from: 0
-                    to: 1
-                    duration: 240
-                    easing.type: Easing.OutCubic
-                }
-            }
-
-            MouseArea {
-                id: cardArea
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                // The pool's prompts are English data; the model reads them
-                // just as well in the interface language, and the owner asked
-                // for the cards translated whole.
-                onClicked: root.picked(Translation.tr(card.modelData.prompt))
-            }
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 12
-                anchors.rightMargin: 10
-                spacing: Impulse.gap
-
+            implicitHeight: Math.max(48, label.implicitHeight + Impulse.panelInset)
+            Accessible.name: label.text
+            colBackgroundHover: Impulse.surface
+            // Prefill the composer. A suggestion may describe a system change,
+            // so users get a chance to review the full prompt before sending.
+            onClicked: root.picked(Translation.tr(modelData.prompt))
+            contentItem: RowLayout {
+                spacing: Impulse.groupGap
                 MaterialSymbol {
-                    Layout.alignment: Qt.AlignVCenter
-                    iconSize: Appearance.font.pixelSize.large
-                    color: Appearance.colors.colPrimary
-                    text: card.modelData.icon
+                    Layout.leftMargin: Impulse.controlInset
+                    iconSize: 19
+                    color: row.hovered ? Impulse.accent : Impulse.muted
+                    text: row.modelData.icon
+                    Behavior on color { ColorAnimation { duration: Impulse.ms(115) } }
                 }
-
-                StyledText {
+                ImpulseText {
+                    id: label
                     Layout.fillWidth: true
-                    Layout.alignment: Qt.AlignVCenter
-                    elide: Text.ElideRight
-                    maximumLineCount: 1
-                    font.pixelSize: Appearance.font.pixelSize.small
-                    color: Appearance.colors.colOnLayer2
-                    text: Translation.tr(card.modelData.label)
+                    Layout.minimumWidth: 0
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 2
+                    text: Translation.tr(row.modelData.label)
                 }
-
                 MaterialSymbol {
-                    Layout.alignment: Qt.AlignVCenter
-                    iconSize: Appearance.font.pixelSize.normal
-                    color: Appearance.colors.colSubtext
-                    opacity: cardArea.containsMouse ? 1 : 0
-                    text: "arrow_forward"
-                    Behavior on opacity {
-                        animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                    }
+                    Layout.rightMargin: Impulse.controlInset
+                    iconSize: 16
+                    text: "north_west"
+                    color: row.hovered ? Impulse.accent : Impulse.muted
+                    rotation: row.hovered ? 90 : 0
+                    Behavior on rotation { ImpulseMove { time: 180 } }
                 }
+            }
+            Rectangle {
+                visible: row.index > 0 && !row.hovered
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.leftMargin: Impulse.controlInset
+                anchors.rightMargin: Impulse.controlInset
+                height: 1
+                color: Impulse.line
+            }
+            property real arrival: 0
+            opacity: Impulse.motion ? arrival : 1
+            transform: Translate { y: 7 * (1 - row.opacity) }
+            SequentialAnimation {
+                running: true
+                PauseAnimation { duration: Impulse.ms(45 + row.index * 32) }
+                ImpulseMove { target: row; property: "arrival"; to: 1; time: 200 }
             }
         }
     }

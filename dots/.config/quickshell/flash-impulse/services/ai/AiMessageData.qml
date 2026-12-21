@@ -44,6 +44,9 @@ QtObject {
     property var functionCall
     property string functionResponse
     property bool functionPending: false
+    // Not serialized. Only the user can grant another read of this exact version.
+    property var readOffer: null
+    property var settingUndo: null
     property var functionCallParts
     // Gemini 3's "thought signature", carried on whichever part of a streamed
     // turn the model attaches it to — which in practice is often an earlier
@@ -89,9 +92,9 @@ QtObject {
     // Code does is what makes the two look like the same product.
     property string commandTitle
     property bool commandShowPrompt: true
-    // Set by the file tools: the script that carries out what commandText
-    // describes. Empty for run_shell_command, where the two are the same thing.
-    property string commandRunScript
+    // Transient. Only the exact reviewed request is eligible for execution.
+    property var commandArgs: null
+    property bool commandExternal: false
 
     // Claude Code runs many tools in one turn under its own permission system,
     // so the single command above can't describe it. Each entry is

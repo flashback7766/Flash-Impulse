@@ -1,45 +1,27 @@
 import qs.modules.common
 import qs.modules.common.widgets
-import qs.services
 import QtQuick
-import QtQuick.Layouts
 
-GroupButton {
+ImpulseButton {
     id: button
     property string buttonIcon
     property bool activated: false
+    property bool destructive: false
     toggled: activated
-    
-    Layout.fillWidth: false
-    Layout.fillHeight: false
-    
-    // 28, not 32: these set the height of the action strip under every message
-    // and of every code and command header, so four pixels here are four pixels
-    // on each of them.
-    implicitWidth: 28
-    implicitHeight: 28
-    baseWidth: 28
-    baseHeight: 28
-    
-    colBackgroundHover: Appearance.colors.colSecondaryContainerHover
-    colBackgroundActive: Appearance.colors.colSecondaryContainerActive
-
-    // The visual icon stays 28px so the action strip's height doesn't change
-    // everywhere else it's reused, but the clickable area extends a few
-    // pixels past it — a row of these packed together is an easy row to miss
-    // by a couple of pixels and hit nothing at all.
-    mouseArea.anchors.margins: -4
-
+    implicitWidth: Impulse.compactHeight
+    implicitHeight: Impulse.compactHeight
+    colBackgroundHover: Impulse.raised
+    colBackgroundToggled: destructive ? Qt.alpha(Impulse.danger, 0.16) : Impulse.warmTint
+    colBackgroundToggledHover: Qt.alpha(destructive ? Impulse.danger : Impulse.accent, 0.22)
     contentItem: MaterialSymbol {
         horizontalAlignment: Text.AlignHCenter
-        iconSize: Appearance.font.pixelSize.larger
-        text: buttonIcon
-        color: button.activated ? Appearance.colors.colOnPrimary :
-            button.enabled ? Appearance.colors.colOnSurface :
-            Appearance.colors.colOnLayer1Inactive
-
-        Behavior on color {
-            animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
-        }
+        verticalAlignment: Text.AlignVCenter
+        iconSize: 18
+        text: button.buttonIcon
+        animateChange: true
+        animationDistanceY: 4
+        color: button.activated || button.hovered
+            ? (button.destructive ? Impulse.danger : Impulse.accent) : Impulse.muted
+        Behavior on color { ColorAnimation { duration: Impulse.ms(120) } }
     }
 }

@@ -54,8 +54,10 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         implicitHeight: flick.implicitHeight
-        radius: Appearance.rounding.small
-        color: Appearance.colors.colLayer1
+        radius: Impulse.cardRadius
+        color: Impulse.card
+        border.width: 1
+        border.color: Impulse.line
         clip: true
 
         Flickable {
@@ -77,9 +79,9 @@ Item {
                     animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
                 }
                 contentItem: Rectangle {
-                    implicitHeight: 5
-                    radius: Appearance.rounding.full
-                    color: Appearance.colors.colLayer2Active
+                    implicitHeight: 6
+                    radius: Impulse.controlRadius
+                    color: Qt.alpha(Impulse.muted, 0.6)
                 }
             }
 
@@ -104,26 +106,27 @@ Item {
                         Layout.fillHeight: true
                         // Wide enough to be readable, capped so one verbose column
                         // can't push everything else off the edge.
-                        Layout.minimumWidth: Math.min(90, cellText.implicitWidth + 20)
-                        Layout.maximumWidth: 320
-                        implicitWidth: Math.min(320, cellText.implicitWidth + 20)
-                        implicitHeight: cellText.implicitHeight + 14
+                        Layout.minimumWidth: Math.min(72, cellText.implicitWidth + 16)
+                        Layout.maximumWidth: Math.max(320, flick.width)
+                        implicitWidth: Math.min(320, cellText.implicitWidth + 16)
+                        implicitHeight: cellText.implicitHeight + 12
 
-                        color: cell.isHeader ? Appearance.colors.colLayer2
-                            : (cell.modelData.row % 2 === 0) ? Appearance.colors.colLayer2Hover
+                        color: cell.isHeader ? Impulse.surface
+                            : (cell.modelData.row % 2 === 0) ? Impulse.raised
                             : "transparent"
 
                         StyledText {
                             id: cellText
                             anchors.fill: parent
-                            anchors.leftMargin: 10
-                            anchors.rightMargin: 10
-                            anchors.topMargin: 7
-                            anchors.bottomMargin: 7
+                            anchors.leftMargin: 8
+                            anchors.rightMargin: 8
+                            anchors.topMargin: 6
+                            anchors.bottomMargin: 6
                             font.family: Appearance.font.family.reading
-                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            font.pixelSize: 15
                             font.weight: cell.isHeader ? Font.DemiBold : Font.Normal
-                            color: cell.isHeader ? Appearance.colors.colOnLayer2 : Appearance.colors.colOnLayer1
+                            color: Impulse.ink
+                            linkColor: Impulse.blue
                             wrapMode: Text.Wrap
                             textFormat: root.renderMarkdown ? Text.MarkdownText : Text.PlainText
                             horizontalAlignment: cell.align === "right" ? Text.AlignRight

@@ -1,166 +1,100 @@
 pragma ComponentBehavior: Bound
-
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Quickshell
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
-import QtQuick
-import QtQuick.Layouts
 
-/**
- * One model in the picker.
- *
- * Extracted because the built-in and custom lists were two near-identical
- * copies of fifty lines, which is how the two drifted apart — only one of them
- * ever learned to fall back to a guessed icon.
- */
-RippleButton {
+ImpulseButton {
     id: root
-
     required property string modelId
-    property bool pendingDelete: false
-
-    signal chosen
-
-    readonly property bool removable: Ai.isRemovableModel(root.modelId)
-    readonly property bool current: Ai.currentModelId === root.modelId
-    readonly property bool favourite: Ai.isFavouriteModel(root.modelId)
-    readonly property var model: Ai.models[root.modelId] ?? null
-
-    Layout.fillWidth: true
-    implicitHeight: 52
-    buttonRadius: Appearance.rounding.normal
-    toggled: root.current
-    colBackground: root.current ? Qt.alpha(Appearance.colors.colPrimaryContainer, 0.85) : "transparent"
-    colBackgroundHover: Qt.alpha(Appearance.colors.colLayer2Hover, 0.8)
-
-    onClicked: {
-        if (root.pendingDelete) {
-            root.pendingDelete = false;
-            return;
-        }
-        Ai.setModel(root.modelId, false);
-        root.chosen();
-    }
-
-    Timer {
-        id: deleteResetTimer
-        interval: 2500
-        onTriggered: root.pendingDelete = false
-    }
-
+    readonly property var entry: Ai.models[modelId] ?? null
+    readonly property bool current: Ai.currentModelId === modelId
+    readonly property bool favourite: Ai.isFavouriteModel(modelId)
+    readonly property bool ready: Ai.catalog.ready(entry)
+    signal chosen()
+    signal details()
+    implicitHeight: 62
+    toggled: current
+    Accessible.name: (entry?.name || modelId) + " · " + (entry?.providerName || "")
+    colBackground: highlighted ? Impulse.surface : "transparent"
+    colBackgroundHover: Impulse.raised
+    onClicked: root.chosen()
     contentItem: RowLayout {
-        anchors.fill: parent
-        anchors.leftMargin: 10
-        anchors.rightMargin: 10
-        spacing: Impulse.groupGap
-
-        Rectangle {
-            width: 32
-            height: 32
-            radius: Impulse.controlRadius
-            color: Qt.alpha(Appearance.colors.colSubtext, 0.1)
-
+        spacing: Impulse.tightGap
+        Item {
+            Layout.leftMargin: Impulse.controlInset
+            Layout.rightMargin: Impulse.iconGap
+            implicitWidth: 21
+            implicitHeight: 21
             CustomIcon {
-                anchors.centerIn: parent
-                visible: (root.model?.icon ?? "").length > 0
-                width: 20
-                height: 20
-                source: root.model?.icon ?? ""
+                anchors.fill: parent
+                visible: !!source
+                source: root.entry?.icon ?? ""
                 colorize: true
-                color: root.current ? Appearance.colors.colPrimary : Appearance.colors.colOnSurface
-                Behavior on color { ColorAnimation { duration: 150 } }
+                color: root.current ? Impulse.accent : Impulse.ink
             }
-
             MaterialSymbol {
                 anchors.centerIn: parent
-                visible: (root.model?.icon ?? "").length === 0
-                text: Ai.guessModelLogo(root.modelId)
+                visible: !root.entry?.icon
+                text: "neurology"
                 iconSize: 20
-                color: root.current ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+                color: Impulse.muted
             }
         }
-
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 0
-
-            StyledText {
+            Layout.minimumWidth: 0
+            spacing: Impulse.textGap
+            RowLayout {
                 Layout.fillWidth: true
-                font.pixelSize: Appearance.font.pixelSize.small + 2
-                font.weight: Font.DemiBold
-                color: root.current ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnSurface
-                text: root.model?.name ?? root.modelId
-                elide: Text.ElideRight
+                spacing: Impulse.tightGap
+                ImpulseText {
+                    id: label
+                    Layout.minimumWidth: 0
+                    text: root.entry?.name ?? ""
+                    color: root.current ? Impulse.accent : Impulse.ink
+                    weight: 650
+                    font.pixelSize: 15
+                }
+                MaterialSymbol {
+                    visible: root.current || !root.ready
+                    iconSize: 15
+                    color: root.entry?.invalid ? Impulse.danger : root.current ? Impulse.accent : Impulse.muted
+                    text: root.entry?.invalid ? "warning" : !root.ready ? "key" : "check"
+                    animateChange: true
+                }
+                Item { Layout.fillWidth: true }
             }
-
-            StyledText {
+            ImpulseText {
+                id: rawId
                 Layout.fillWidth: true
-                visible: text.length > 0
-                font.pixelSize: Appearance.font.pixelSize.smaller + 1
-                color: root.current ? Qt.alpha(Appearance.colors.colOnPrimaryContainer, 0.75)
-                    : Appearance.colors.colSubtext
-                text: (root.model?.description ?? "").split("\n")[0] ?? ""
-                elide: Text.ElideRight
+                Layout.minimumWidth: 0
+                text: root.entry?.model ?? ""
+                font.pixelSize: 12
+                elide: Text.ElideMiddle
+                color: Impulse.muted
             }
         }
-
-        // Always there, dim until used. Hiding it until hover makes pinning
-        // undiscoverable, and unreachable entirely without a pointer that
-        // hovers — which is most ways of driving this.
-        MaterialSymbol {
-            visible: !root.pendingDelete
-            text: root.favourite ? "star" : "star_outline"
-            iconSize: 18
-            color: root.favourite ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
-            opacity: root.favourite ? 1 : (root.hovered ? 0.7 : 0.35)
-            Behavior on opacity {
-                animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-            }
-            MouseArea {
-                anchors.fill: parent
-                anchors.margins: -4
-                cursorShape: Qt.PointingHandCursor
-                onClicked: Ai.toggleFavouriteModel(root.modelId)
-            }
+        ChatIcon {
+            size: Impulse.controlHeight
+            symbol: root.favourite ? "star" : "star_outline"
+            hint: root.favourite ? Translation.tr("Remove from favourites") : Translation.tr("Add to favourites")
+            ink: root.favourite || hovered ? Impulse.accent : Impulse.muted
+            onClicked: Ai.toggleFavouriteModel(root.modelId)
         }
-
-        // No separate check mark for the current model: the row is already
-        // filled and bold, and a fourth fixed item pushed the star off the end.
-
-        RowLayout { // Delete confirmation, custom models only
-            visible: root.pendingDelete
-            spacing: Impulse.gap
-            StyledText {
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                color: Appearance.m3colors.m3error
-                text: Translation.tr("Remove?")
-            }
-            MaterialSymbol {
-                text: "delete_forever"
-                iconSize: 20
-                color: Appearance.m3colors.m3error
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: Ai.removeModel(root.modelId)
-                }
-            }
+        ChatIcon {
+            size: Impulse.controlHeight
+            Layout.rightMargin: Impulse.tightGap
+            symbol: "more_horiz"
+            hint: Translation.tr("Model details")
+            ink: hovered ? Impulse.accent : Impulse.muted
+            onClicked: root.details()
         }
-
-        MaterialSymbol {
-            visible: root.removable && !root.pendingDelete && !root.current
-            text: "close"
-            iconSize: 18
-            color: Appearance.colors.colSubtext
-            opacity: 0.5
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    root.pendingDelete = true;
-                    deleteResetTimer.restart();
-                }
-            }
-        }
+    }
+    StyledToolTip {
+        text: (label.truncated || rawId.truncated) ? (label.text + "\n" + rawId.text) : ""
     }
 }

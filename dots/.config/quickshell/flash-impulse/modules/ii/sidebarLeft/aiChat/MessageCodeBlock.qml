@@ -8,6 +8,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import org.kde.syntaxhighlighting
 
 ColumnLayout {
@@ -21,6 +22,7 @@ ColumnLayout {
     property var messageData: {}
     property var displayLang: segmentLang
 
+    readonly property int codeFontSize: 14
     readonly property int lineCount: String(root.segmentContent ?? "").split("\n").length
     property int collapseThreshold: 22
     readonly property bool collapsible: root.lineCount > root.collapseThreshold
@@ -32,7 +34,7 @@ ColumnLayout {
     // horizontal scrollbar is there for the occasional long line.
     property bool wrapCode: false
 
-    readonly property real lineHeight: Math.round((Appearance.font.pixelSize.small + 2) * 1.35)
+    readonly property real lineHeight: Math.round(root.codeFontSize * 1.35)
     readonly property real collapsedHeight: root.lineHeight * root.collapseThreshold
 
     readonly property string languageLabel: {
@@ -40,77 +42,83 @@ ColumnLayout {
         // KSyntaxHighlighting answers "None" for anything it doesn't know
         // (ini, toml, conf, ...) — showing the fence's own language beats
         // labelling a perfectly good snippet "None".
-        const known = Repository.definitionForName(root.displayLang).name;
+        const known = Repository.definitionForName(root.displayLang)?.name;
         return (known && known !== "None") ? known : root.displayLang;
     }
 
-    property real codeBlockBackgroundRounding: Appearance.rounding.small
-    property real codeBlockHeaderPadding: 3
-    property real codeBlockComponentSpacing: 2
+    property real codeBlockBackgroundRounding: Impulse.cardRadius
+    property real codeBlockHeaderPadding: 10
+    property real codeBlockComponentSpacing: 0
 
-    spacing: codeBlockComponentSpacing
+    Layout.fillWidth: true
+    spacing: root.codeBlockComponentSpacing
 
     Rectangle { // Header bar
         id: codeBlockHeader
         Layout.fillWidth: true
-        topLeftRadius: codeBlockBackgroundRounding
-        topRightRadius: codeBlockBackgroundRounding
-        bottomLeftRadius: Appearance.rounding.unsharpen
-        bottomRightRadius: Appearance.rounding.unsharpen
-        color: Appearance.colors.colSurfaceContainerHighest
-        implicitHeight: codeBlockTitleBarRowLayout.implicitHeight + codeBlockHeaderPadding * 2
+        topLeftRadius: root.codeBlockBackgroundRounding
+        topRightRadius: root.codeBlockBackgroundRounding
+        bottomLeftRadius: 0
+        bottomRightRadius: 0
+        color: Impulse.surface
+        implicitHeight: 36
 
         RowLayout {
             id: codeBlockTitleBarRowLayout
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: codeBlockHeaderPadding
-            anchors.rightMargin: codeBlockHeaderPadding
-            spacing: Impulse.iconGap
+            anchors.fill: parent
+            anchors.leftMargin: root.codeBlockHeaderPadding
+            anchors.rightMargin: root.codeBlockHeaderPadding
+            spacing: Impulse.tightGap
 
             MaterialSymbol {
-                Layout.leftMargin: 10
+                Layout.alignment: Qt.AlignVCenter
                 visible: root.segmentFilename.length > 0
-                iconSize: Appearance.font.pixelSize.normal
-                color: Appearance.colors.colSubtext
+                iconSize: 16
+                color: Impulse.muted
                 text: "description"
             }
 
             StyledText {
                 id: codeBlockTitle
-                Layout.alignment: Qt.AlignLeft
-                Layout.fillWidth: false
-                Layout.maximumWidth: codeBlockTitleBarRowLayout.width * 0.55
-                Layout.topMargin: 7
-                Layout.bottomMargin: 7
-                Layout.leftMargin: root.segmentFilename.length > 0 ? 0 : 10
-                font.pixelSize: Appearance.font.pixelSize.small + 2
-                font.weight: Font.DemiBold
-                color: Appearance.colors.colOnLayer2
-                elide: Text.ElideLeft // A path's tail is the part that identifies it
+                Layout.alignment: Qt.AlignVCenter
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                font.pixelSize: 13
+                font.weight: root.segmentFilename.length > 0 ? Font.DemiBold : Font.Medium
+                color: root.segmentFilename.length > 0 ? Impulse.ink : Impulse.muted
+                elide: root.segmentFilename.length > 0 ? Text.ElideLeft : Text.ElideRight
+                maximumLineCount: 1
                 text: root.segmentFilename.length > 0 ? root.segmentFilename : root.languageLabel
             }
 
             StyledText { // Language, once the title is taken by a file name
-                visible: root.segmentFilename.length > 0
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                color: Appearance.colors.colSubtext
+                visible: root.segmentFilename.length > 0 && codeBlockHeader.width >= 340
+                Layout.maximumWidth: 72
+                Layout.alignment: Qt.AlignVCenter
+                font.pixelSize: 13
+                color: Impulse.muted
+                elide: Text.ElideRight
+                maximumLineCount: 1
                 text: root.languageLabel
             }
 
             StyledText {
-                visible: root.collapsed
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                color: Appearance.colors.colSubtext
+                visible: root.collapsed && codeBlockHeader.width >= 340
+                Layout.maximumWidth: 64
+                Layout.alignment: Qt.AlignVCenter
+                font.pixelSize: 13
+                color: Impulse.muted
+                elide: Text.ElideRight
+                maximumLineCount: 1
                 text: Translation.tr("%1 lines").arg(root.lineCount)
             }
 
-            Item { Layout.fillWidth: true }
-
-            ButtonGroup {
+            RowLayout {
+                spacing: Impulse.textGap
                 AiMessageControlButton {
                     id: wrapButton
+                    implicitWidth: 36
+                    implicitHeight: 36
                     activated: root.wrapCode
                     buttonIcon: "wrap_text"
                     onClicked: root.wrapCode = !root.wrapCode
@@ -120,6 +128,8 @@ ColumnLayout {
                 }
                 AiMessageControlButton {
                     id: collapseButton
+                    implicitWidth: 36
+                    implicitHeight: 36
                     visible: root.collapsible
                     buttonIcon: root.collapsed ? "unfold_more" : "unfold_less"
                     onClicked: root.collapsed = !root.collapsed
@@ -129,6 +139,8 @@ ColumnLayout {
                 }
                 AiMessageControlButton {
                     id: copyCodeButton
+                    implicitWidth: 36
+                    implicitHeight: 36
                     buttonIcon: activated ? "inventory" : "content_copy"
                     onClicked: {
                         Quickshell.clipboardText = root.segmentContent
@@ -145,25 +157,33 @@ ColumnLayout {
                 }
                 AiMessageControlButton {
                     id: saveCodeButton
+                    implicitWidth: 36
+                    implicitHeight: 36
                     buttonIcon: activated ? "check" : "save"
+                    enabled: !saveSnippet.running && (root.messageData?.done ?? true)
                     onClicked: {
-                        const downloadPath = FileUtils.trimFileProtocol(Directories.downloads)
-                        // A named fence already says what the file is called; only fall
-                        // back to code.<lang> when the model didn't tell us.
-                        const name = root.segmentFilename.length > 0
-                            ? root.segmentFilename.split("/").pop()
-                            : `code.${root.segmentLang || "txt"}`;
-                        const target = `${downloadPath}/${name}`;
-                        Quickshell.execDetached(["bash", "-c",
-                            `printf '%s' '${StringUtils.shellSingleQuoteEscape(root.segmentContent)}' > '${StringUtils.shellSingleQuoteEscape(target)}'`
-                        ])
-                        Quickshell.execDetached(["notify-send",
-                            Translation.tr("Code saved to file"),
-                            Translation.tr("Saved to %1").arg(target),
-                            "-a", "Shell"
-                        ])
-                        saveCodeButton.activated = true
-                        saveIconTimer.restart()
+                        const name = root.segmentFilename || ("code." + (root.segmentLang || "txt"))
+                        saveSnippet.command = ["python3", Quickshell.shellPath("scripts/ai/save_snippet.py"),
+                            FileUtils.trimFileProtocol(Directories.downloads), name.replace(/\\/g, "/").split("/").pop().slice(0, 256)]
+                        saveSnippet.stdinEnabled = true
+                        saveSnippet.running = true
+                    }
+                    Process {
+                        id: saveSnippet
+                        onRunningChanged: if (running) {
+                            write(String(root.segmentContent))
+                            stdinEnabled = false
+                        }
+                        stdout: StdioCollector {
+                            onStreamFinished: {
+                                const target = text.trim()
+                                saveCodeButton.activated = !!target
+                                saveIconTimer.restart()
+                                Quickshell.execDetached(["notify-send", "-a", "Flash-Impulse",
+                                    target ? Translation.tr("Code saved to file") : Translation.tr("Could not save the code"),
+                                    target ? Translation.tr("Saved to %1").arg(target) : Translation.tr("Check your Downloads folder")])
+                            }
+                        }
                     }
                     Timer {
                         id: saveIconTimer
@@ -186,7 +206,7 @@ ColumnLayout {
             : codeBodyLoader.implicitHeight
 
         Behavior on implicitHeight {
-            animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+            ImpulseMove { time: 175 }
         }
 
         // Use a Loader to ensure proper layout (fixes 'invisible code' bug)
@@ -197,27 +217,35 @@ ColumnLayout {
             anchors.top: parent.top
 
             sourceComponent: RowLayout {
-                spacing: root.codeBlockComponentSpacing
+                spacing: 0
 
                 Rectangle { // Line numbers
-                    implicitWidth: 40
+                    implicitWidth: 38
                     implicitHeight: lineNumberColumnLayout.implicitHeight
                     Layout.fillHeight: true
                     Layout.fillWidth: false
-                    topLeftRadius: Appearance.rounding.unsharpen
+                    topLeftRadius: 0
                     bottomLeftRadius: root.codeBlockBackgroundRounding
-                    topRightRadius: Appearance.rounding.unsharpen
-                    bottomRightRadius: Appearance.rounding.unsharpen
-                    color: Appearance.colors.colLayer2
+                    topRightRadius: 0
+                    bottomRightRadius: 0
+                    color: Impulse.card
+
+                    Rectangle { // Gutter separator
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        width: 1
+                        color: Impulse.line
+                    }
 
                     ColumnLayout {
                         id: lineNumberColumnLayout
                         anchors {
                             left: parent.left
                             right: parent.right
-                            rightMargin: 5
+                            rightMargin: 8
                             top: parent.top
-                            topMargin: 6
+                            topMargin: 8
                         }
                         spacing: 0
                         Repeater {
@@ -229,8 +257,8 @@ ColumnLayout {
                                 Layout.fillWidth: true
                                 Layout.alignment: Qt.AlignRight
                                 font.family: Appearance.font.family.monospace
-                                font.pixelSize: Appearance.font.pixelSize.small + 2
-                                color: Appearance.colors.colSubtext
+                                font.pixelSize: root.codeFontSize
+                                color: Impulse.muted
                                 horizontalAlignment: Text.AlignRight
                                 text: index + 1
                             }
@@ -240,11 +268,11 @@ ColumnLayout {
 
                 Rectangle { // Code background
                     Layout.fillWidth: true
-                    topLeftRadius: Appearance.rounding.unsharpen
-                    bottomLeftRadius: Appearance.rounding.unsharpen
-                    topRightRadius: Appearance.rounding.unsharpen
+                    topLeftRadius: 0
+                    bottomLeftRadius: 0
+                    topRightRadius: 0
                     bottomRightRadius: root.codeBlockBackgroundRounding
-                    color: Appearance.colors.colLayer2
+                    color: Impulse.card
                     implicitHeight: codeColumnLayout.implicitHeight
 
                     ColumnLayout {
@@ -255,7 +283,7 @@ ColumnLayout {
                             id: codeScrollView
                             Layout.fillWidth: true
                             implicitWidth: parent.width
-                            implicitHeight: codeTextArea.implicitHeight + 1
+                            implicitHeight: codeTextArea.implicitHeight + 2
                             contentWidth: codeTextArea.width - 1
                             clip: true
 
@@ -274,7 +302,7 @@ ColumnLayout {
                                 anchors.bottom: parent.bottom
                                 anchors.left: parent.left
                                 anchors.right: parent.right
-                                padding: Impulse.iconGap
+                                padding: 1
                                 policy: root.wrapCode ? ScrollBar.AlwaysOff : ScrollBar.AsNeeded
                                 opacity: visualSize == 1 ? 0 : 1
                                 visible: opacity > 0
@@ -286,9 +314,9 @@ ColumnLayout {
                                     }
                                 }
                                 contentItem: Rectangle {
-                                    implicitHeight: 6
-                                    radius: Appearance.rounding.small
-                                    color: Appearance.colors.colLayer2Active
+                                    implicitHeight: 4
+                                    radius: Impulse.controlRadius
+                                    color: Qt.alpha(Impulse.muted, 0.6)
                                 }
                             }
 
@@ -299,21 +327,29 @@ ColumnLayout {
                                 // control's default background sat on top of it and
                                 // showed as a second panel on a dark theme.
                                 background: null
+                                padding: 0
+                                leftPadding: 10
+                                rightPadding: 10
+                                topPadding: 8
+                                bottomPadding: 8
                                 readOnly: !root.editing
                                 selectByMouse: root.enableMouseSelection || root.editing
                                 renderType: Text.NativeRendering
                                 font.family: Appearance.font.family.monospace
                                 font.hintingPreference: Font.PreferNoHinting
-                                font.pixelSize: Appearance.font.pixelSize.small + 2
-                                selectedTextColor: Appearance.colors.colOnSecondaryContainer
-                                selectionColor: Appearance.colors.colSecondaryContainer
-                                color: Appearance.colors.colOnLayer1
+                                font.pixelSize: root.codeFontSize
+                                horizontalAlignment: TextEdit.AlignLeft
+                                selectedTextColor: Impulse.ink
+                                selectionColor: Qt.alpha(Impulse.blue, Impulse.dark ? 0.35 : 0.22)
+                                color: Impulse.ink
+                                palette.text: Impulse.ink
+                                palette.link: Impulse.blue
                                 wrapMode: root.wrapCode ? TextEdit.WrapAnywhere : TextEdit.NoWrap
                                 text: root.segmentContent
-                                onTextChanged: { root.segmentContent = text }
+                                onTextChanged: if (root.editing) root.segmentContent = text
 
                                 Keys.onPressed: (event) => {
-                                    if (event.key === Qt.Key_Tab) {
+                                    if (root.editing && event.key === Qt.Key_Tab) {
                                         const cursor = codeTextArea.cursorPosition;
                                         codeTextArea.insert(cursor, "    ");
                                         codeTextArea.cursorPosition = cursor + 4;
@@ -329,7 +365,7 @@ ColumnLayout {
                                     textEdit: codeTextArea
                                     repository: Repository
                                     definition: Repository.definitionForName(root.displayLang || "plaintext")
-                                    theme: Appearance.syntaxHighlightingTheme
+                                    theme: Impulse.dark ? Appearance.syntaxHighlightingTheme : "Breeze Light"
                                 }
                             }
                         }
@@ -343,10 +379,12 @@ ColumnLayout {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             height: 36
+            bottomLeftRadius: root.codeBlockBackgroundRounding
+            bottomRightRadius: root.codeBlockBackgroundRounding
             visible: root.collapsed
             gradient: Gradient {
-                GradientStop { position: 0.0; color: ColorUtils.transparentize(Appearance.colors.colLayer2, 1) }
-                GradientStop { position: 1.0; color: Appearance.colors.colLayer2 }
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop { position: 1.0; color: Impulse.card }
             }
 
             MouseArea {

@@ -10,45 +10,58 @@ import Quickshell
 import Quickshell.Io
 
 /**
- * Chat history, as a sheet that covers the conversation.
- *
- * It covers it completely and opaquely: as a half-width drawer over a themed
- * translucent surface, the chat underneath stayed legible straight through the
- * panel — the input field and the empty-state artwork read as part of the list.
- *
- * Titles are matched live from the store index, which is cheap. Matching message
- * *text* means opening every chat file, so that runs out of process and only
- * once the query is long enough to be worth it — results merge into the same
- * list rather than living in a separate popup.
+ * Chat history sheet. Opaque so the conversation behind it never shows through.
+ * Titles and previews are filtered in memory; message text is searched out of
+ * process and only once the query is long enough to be worth it.
  */
 Item {
     id: root
 
     property bool shown: false
-    // Latches on the first open: see the Loader below.
-    property bool everShown: false
+    // Shared across recycled rows so only one delete can be armed at a time.
+    property string armedDeleteId: ""
+    property string renaming: ""
+    property bool openError: false
+    function cancelRename() {
+        root.renaming = ""
+        contentLoader.item?.focusSearch()
+    }
+
+    readonly property int totalCount: Ai.chatIndex?.length ?? 0
 
     signal requestClose
 
     function open(focusSearch) {
-        root.everShown = true;
         root.shown = true;
-        if (focusSearch) Qt.callLater(() => contentLoader.item?.focusSearch());
+        if (focusSearch) Qt.callLater(() => { if (root.shown) contentLoader.item?.focusSearch() })
     }
 
     function close() {
+        if (!root.shown) return;
         root.shown = false;
+        root.renaming = ""
+        root.openError = false
+        root.armedDeleteId = "";
+        deleteConfirmTimer.stop();
         contentLoader.item?.clearSearch();
         root.requestClose();
     }
 
-    visible: opacity > 0
-    enabled: root.shown
-
-    opacity: root.shown ? 1 : 0
-    Behavior on opacity {
-        animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+    function armDelete(id) {
+        if (root.armedDeleteId === id) {
+            root.armedDeleteId = "";
+            deleteConfirmTimer.stop();
+            Ai.deleteChat(id);
+        } else {
+            root.armedDeleteId = id;
+            deleteConfirmTimer.restart();
+        }
     }
+
+    visible: root.shown || opacity > 0
+    enabled: root.shown
+    opacity: root.shown ? 1 : 0
+    Behavior on opacity { ImpulseMove { time: root.shown ? 175 : 125 } }
 
     Connections {
         target: Ai
@@ -57,6 +70,12 @@ Item {
             if (root.shown) root.close();
             else root.open(true);
         }
+    }
+
+    Timer {
+        id: deleteConfirmTimer
+        interval: 2000
+        onTriggered: root.armedDeleteId = ""
     }
 
     // ---- searching ---------------------------------------------------------
@@ -107,24 +126,25 @@ Item {
 
     onQueryChanged: {
         root.contentMatches = [];
+        contentSearchDebounce.stop();
+        contentSearch.running = false;
         // One character matches nearly everything; don't spawn a scan for it.
         if (root.query.length >= 2) contentSearchDebounce.restart();
-        else contentSearchDebounce.stop();
     }
 
     Timer {
         id: contentSearchDebounce
         interval: 200
         onTriggered: {
+            contentSearch.requestedQuery = root.query;
             contentSearch.running = false;
-            contentSearch.buffer = "";
             contentSearch.running = true;
         }
     }
 
     Process {
         id: contentSearch
-        property string buffer: ""
+        property string requestedQuery: ""
         command: ["python3", "-c", `
 import glob, json, os, sys
 needle = sys.argv[2].lower()
@@ -139,13 +159,17 @@ for path in glob.glob(os.path.join(sys.argv[1], "chat_*.json")):
         if needle in (m.get("rawContent") or "").lower():
             hits.append(chat.get("id") or os.path.basename(path)[5:-5])
             break
-print(json.dumps(hits))
-`, Directories.aiChats, root.query]
+print(json.dumps({"query": sys.argv[2], "hits": hits}))
+`, Directories.aiChats, contentSearch.requestedQuery]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
                     const parsed = JSON.parse(text);
-                    if (Array.isArray(parsed)) root.contentMatches = parsed;
+                    // Echoing the query guards against a slow scan for a previous
+                    // query landing after the field has moved on.
+                    if (parsed?.query === root.query && Array.isArray(parsed.hits)) {
+                        root.contentMatches = parsed.hits;
+                    }
                 } catch (e) {
                     // A failed scan just means title-only results; not worth surfacing.
                 }
@@ -157,135 +181,219 @@ print(json.dumps(hits))
 
     Rectangle {
         id: panel
-        anchors.fill: parent
-        // Deliberately not colLayer1: the layer colours are semi-transparent by
-        // design, and this one has to hide the conversation behind it.
-        color: Appearance.colors.colLayer1Base
-        radius: Appearance.rounding.normal
+        width: root.width
+        height: root.height
+        transform: Translate { y: 12 * (1 - root.opacity) }
+        // Opaque, unlike the layer colours which are semi-transparent by design.
+        color: Impulse.base
+        radius: Impulse.panelRadius
 
-        // A short rise on open; the fade does most of the work.
-        transform: Translate {
-            y: root.shown ? 0 : 12
-            Behavior on y {
-                animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-            }
-        }
-
-        // hoverEnabled too, not just the fill: otherwise this only swallows
-        // clicks, and a hovered control underneath keeps reporting itself
-        // hovered — its tooltip ends up floating over this panel.
+        // hoverEnabled swallows hover as well as clicks, so controls underneath
+        // don't keep showing tooltips over the sheet.
         MouseArea { anchors.fill: parent; hoverEnabled: true }
 
         // Built on first open, like the settings sheet.
         Loader {
             id: contentLoader
             anchors.fill: parent
-            anchors.margins: Impulse.cardInset
-            active: root.everShown
+            anchors.margins: Impulse.panelInset
+            active: root.shown || root.opacity > 0
             sourceComponent: ColumnLayout {
                 property alias searchText: searchField.text
+                ImpulseText {
+                    Layout.fillWidth: true
+                    visible: root.openError || !Ai.canSwitchChat
+                    color: root.openError ? Impulse.danger : Impulse.accent
+                    wrapMode: Text.Wrap
+                    text: root.openError ? Translation.tr("Could not open this chat") : Translation.tr("Finish or stop the current reply first")
+                }
                 function focusSearch() { searchField.forceActiveFocus(); }
                 function clearSearch() { searchField.text = ""; }
+
                 spacing: Impulse.gap
 
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Impulse.tightGap
 
-                    StyledText {
+                    ImpulseText {
                         Layout.fillWidth: true
-                        font.pixelSize: Appearance.font.pixelSize.larger
-                        font.weight: Font.DemiBold
-                        color: Appearance.colors.colOnLayer1
+                        elide: Text.ElideRight
+                        maximumLineCount: 1
+                        font.pixelSize: 21
+                        weight: Font.DemiBold
+                        color: Impulse.ink
                         text: Translation.tr("Chats")
                     }
 
-                    StyledText {
-                        Layout.rightMargin: 4
-                        font.pixelSize: Appearance.font.pixelSize.smaller
-                        color: Appearance.colors.colSubtext
-                        text: (Ai.chatIndex?.length ?? 0) > 0 ? String(Ai.chatIndex.length) : ""
+                    ImpulseText {
+                        Layout.alignment: Qt.AlignVCenter
+                        Layout.rightMargin: Impulse.tightGap
+                        font.pixelSize: 13
+                        weight: Font.Medium
+                        color: Impulse.muted
+                        text: root.query.length > 0
+                            ? root.results.length + " / " + root.totalCount
+                            : String(root.totalCount)
                     }
 
-                    RippleButton {
-                        implicitWidth: 34
-                        implicitHeight: 34
-                        buttonRadius: Appearance.rounding.small
+                    ImpulseButton {
+                        implicitWidth: Impulse.touchHeight
+                        implicitHeight: Impulse.touchHeight
+                        buttonRadius: Impulse.controlRadius
+                        colBackground: Impulse.warmTint
+                        colBackgroundHover: Qt.alpha(Impulse.accent, 0.22)
+                        enabled: Ai.canSwitchChat
                         onClicked: {
                             Ai.newChat();
                             root.close();
                         }
                         contentItem: MaterialSymbol {
                             horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
                             text: "add"
-                            iconSize: Appearance.font.pixelSize.larger
-                            color: Appearance.colors.colOnLayer1
+                            iconSize: 22
+                            color: Impulse.accent
                         }
                         StyledToolTip { text: Translation.tr("New chat") }
                     }
 
-                    RippleButton {
-                        implicitWidth: 34
-                        implicitHeight: 34
-                        buttonRadius: Appearance.rounding.small
+                    ImpulseButton {
+                        implicitWidth: Impulse.touchHeight
+                        implicitHeight: Impulse.touchHeight
+                        buttonRadius: Impulse.controlRadius
+                        colBackground: "transparent"
+                        colBackgroundHover: Impulse.raised
                         onClicked: root.close()
                         contentItem: MaterialSymbol {
                             horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
                             text: "close"
-                            iconSize: Appearance.font.pixelSize.larger
-                            color: Appearance.colors.colOnLayer1
+                            iconSize: 22
+                            color: Impulse.ink
                         }
                         StyledToolTip { text: Translation.tr("Close (Esc)") }
                     }
                 }
 
-                MaterialTextField {
-                    id: searchField
+                Rectangle {
+                    id: searchBox
                     Layout.fillWidth: true
-                    placeholderText: Translation.tr("Search chats")
-                    wrapMode: TextEdit.NoWrap
+                    implicitHeight: Impulse.rowHeight
+                    radius: Impulse.controlRadius
+                    color: Impulse.field
+                    border.width: 1
+                    border.color: searchField.activeFocus ? Impulse.accent : Impulse.line
 
-                    Keys.onPressed: event => {
-                        if (event.key === Qt.Key_Escape) {
-                            root.close();
-                            event.accepted = true;
-                        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                            if (root.results.length > 0) root.openChat(root.results[0].id);
-                            event.accepted = true;
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: Impulse.controlInset
+                        anchors.rightMargin: Impulse.tightGap
+                        spacing: Impulse.iconGap
+
+                        MaterialSymbol {
+                            Layout.alignment: Qt.AlignVCenter
+                            text: "search"
+                            iconSize: 18
+                            color: searchField.activeFocus ? Impulse.accent : Impulse.muted
+                        }
+
+                        TextField {
+                            id: searchField
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            background: null
+                            padding: 0
+                            leftPadding: 0
+                            rightPadding: 0
+                            topPadding: 0
+                            bottomPadding: 0
+                            verticalAlignment: TextInput.AlignVCenter
+                            font.family: Appearance.font.family.main
+                            font.pixelSize: 14
+                            color: Impulse.ink
+                            placeholderTextColor: Impulse.muted
+                            selectionColor: Impulse.warm
+                            selectedTextColor: Impulse.warmInk
+                            selectByMouse: true
+                            clip: true
+                            placeholderText: Translation.tr("Search chats")
+                            Keys.onPressed: event => {
+                                if (event.key === Qt.Key_Escape) {
+                                    root.close();
+                                    event.accepted = true;
+                                } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                                    if (root.results.length > 0) root.openChat(root.results[0].id);
+                                    event.accepted = true;
+                                }
+                            }
+                        }
+
+                        ImpulseButton {
+                            visible: searchField.text.length > 0
+                            Layout.alignment: Qt.AlignVCenter
+                            implicitWidth: 32
+                            implicitHeight: 32
+                            buttonRadius: Impulse.smallRadius
+                            colBackground: "transparent"
+                            colBackgroundHover: Impulse.raised
+                            onClicked: {
+                                searchField.text = "";
+                                searchField.forceActiveFocus();
+                            }
+                            contentItem: MaterialSymbol {
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                                text: "close"
+                                iconSize: 16
+                                color: Impulse.muted
+                            }
+                            StyledToolTip { text: Translation.tr("Clear search") }
                         }
                     }
                 }
 
-                ColumnLayout { // Empty state
+                Item {
                     Layout.fillWidth: true
-                    Layout.topMargin: 40
+                    Layout.fillHeight: true
                     visible: root.rows.length === 0
-                    spacing: Impulse.iconGap
 
-                    MaterialSymbol {
-                        Layout.alignment: Qt.AlignHCenter
-                        iconSize: 48
-                        color: Appearance.colors.colOnLayer1Inactive
-                        text: root.query.length > 0 ? "search_off" : "forum"
-                    }
-                    StyledText {
-                        Layout.fillWidth: true
-                        horizontalAlignment: Text.AlignHCenter
-                        color: Appearance.colors.colSubtext
-                        font.pixelSize: Appearance.font.pixelSize.small
-                        text: root.query.length > 0 ? Translation.tr("Nothing matched") : Translation.tr("No chats yet")
+                    ColumnLayout {
+                        anchors.centerIn: parent
+                        width: Math.max(0, parent.width - Impulse.panelInset * 2)
+                        spacing: Impulse.iconGap
+
+                        MaterialSymbol {
+                            Layout.alignment: Qt.AlignHCenter
+                            iconSize: 44
+                            color: Impulse.muted
+                            text: root.query.length > 0 ? "search_off" : "forum"
+                        }
+
+                        ImpulseText {
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.Wrap
+                            font.pixelSize: 14
+                            weight: Font.Medium
+                            color: Impulse.muted
+                            text: root.query.length > 0
+                                ? Translation.tr("Nothing matched")
+                                : Translation.tr("No chats yet")
+                        }
                     }
                 }
 
                 ListView {
                     id: chatList
-                    ScrollEdgeFade { target: chatList; color: Appearance.colors.colLayer1Base }
+                    visible: root.rows.length > 0
+                    ScrollEdgeFade { target: chatList; color: Impulse.base }
                     boundsBehavior: Flickable.StopAtBounds
                     ScrollBar.vertical: StyledScrollBar { implicitWidth: 10 }
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true
-                    spacing: 1
+                    spacing: 2
 
                     model: ScriptModel {
                         values: root.rows
@@ -302,15 +410,20 @@ print(json.dumps(hits))
                                 width: ListView.view ? ListView.view.width : 0
                                 implicitHeight: 30
 
-                                StyledText {
+                                ImpulseText {
                                     anchors.left: parent.left
-                                    anchors.leftMargin: 12
+                                    anchors.right: parent.right
+                                    anchors.leftMargin: 10
+                                    anchors.rightMargin: 10
                                     anchors.bottom: parent.bottom
                                     anchors.bottomMargin: 4
-                                    font.pixelSize: Appearance.font.pixelSize.smallest
-                                    font.weight: Font.DemiBold
+                                    elide: Text.ElideRight
+                                    maximumLineCount: 1
+                                    font.pixelSize: 11
+                                    weight: Font.DemiBold
                                     font.capitalization: Font.AllUppercase
-                                    color: Appearance.colors.colSubtext
+                                    font.letterSpacing: 0.6
+                                    color: Impulse.muted
                                     text: sectionHeader.modelData.label
                                 }
                             }
@@ -321,36 +434,47 @@ print(json.dumps(hits))
                             Rectangle {
                                 id: chatRow
                                 required property var modelData
+                                readonly property bool editing: root.renaming === chatRow.entry.id
+                                function saveName() {
+                                    const value = titleEdit.text.trim()
+                                    if (!value) return
+                                    const id = chatRow.entry.id
+                                    root.cancelRename()
+                                    Ai.renameChat(id, value)
+                                }
 
                                 readonly property var entry: chatRow.modelData.entry
                                 readonly property bool isCurrent: chatRow.entry.id === Ai.currentChatId
+                                readonly property bool armed: root.armedDeleteId === chatRow.entry.id
 
                                 width: ListView.view ? ListView.view.width : 0
-                                implicitHeight: rowColumn.implicitHeight + 18
-                                radius: Appearance.rounding.small
-                                color: rowMouseArea.containsMouse ? Appearance.colors.colLayer2Hover
-                                    : chatRow.isCurrent ? Appearance.colors.colLayer2
+                                implicitHeight: rowColumn.implicitHeight + 20
+                                radius: Impulse.cardRadius
+                                color: chatRow.isCurrent ? Impulse.warmTint
+                                    : rowMouseArea.containsMouse ? Impulse.raised
                                     : "transparent"
+                                border.width: chatRow.isCurrent ? 1 : 0
+                                border.color: Qt.alpha(Impulse.accent, 0.35)
 
                                 Behavior on color {
-                                    animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
+                                    ColorAnimation { duration: Impulse.ms(120) }
                                 }
 
-                                scale: rowMouseArea.pressed ? 0.98 : 1
+                                scale: rowMouseArea.pressed ? 0.985 : 1
                                 Behavior on scale {
-                                    NumberAnimation { duration: 100; easing.type: Easing.OutCubic }
+                                    NumberAnimation { duration: Impulse.ms(100); easing.type: Easing.OutCubic }
                                 }
 
                                 Rectangle { // Marks the conversation you're in
                                     anchors.left: parent.left
-                                    anchors.leftMargin: 3
+                                    anchors.leftMargin: 2
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: 3
-                                    height: chatRow.isCurrent ? parent.height - 16 : 0
-                                    radius: Appearance.rounding.full
-                                    color: Appearance.colors.colPrimary
+                                    height: chatRow.isCurrent ? parent.height - 20 : 0
+                                    radius: 2
+                                    color: Impulse.accent
                                     Behavior on height {
-                                        animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+                                        NumberAnimation { duration: Impulse.ms(120) }
                                     }
                                 }
 
@@ -358,6 +482,7 @@ print(json.dumps(hits))
                                     id: rowMouseArea
                                     anchors.fill: parent
                                     hoverEnabled: true
+                                    enabled: !chatRow.editing && (Ai.canSwitchChat || chatRow.isCurrent)
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: root.openChat(chatRow.entry.id)
                                 }
@@ -365,90 +490,130 @@ print(json.dumps(hits))
                                 RowLayout {
                                     anchors.fill: parent
                                     anchors.leftMargin: 12
-                                    anchors.rightMargin: 4
-                                    anchors.topMargin: 9
-                                    anchors.bottomMargin: 9
+                                    anchors.rightMargin: Impulse.tightGap
+                                    anchors.topMargin: 10
+                                    anchors.bottomMargin: 10
                                     spacing: Impulse.tightGap
 
                                     ColumnLayout {
                                         id: rowColumn
                                         Layout.fillWidth: true
+                                        Layout.minimumWidth: 0
                                         spacing: Impulse.textGap
 
-                                        StyledText {
+                                        TextField {
+                                            id: titleEdit
+                                            Layout.fillWidth: true
+                                            Layout.minimumWidth: 0
+                                            implicitHeight: Impulse.rowHeight
+                                            visible: chatRow.editing
+                                            color: Impulse.ink
+                                            selectionColor: Impulse.warm
+                                            selectedTextColor: Impulse.warmInk
+                                            Accessible.name: Translation.tr("Rename chat")
+                                            selectByMouse: true
+                                            font.family: Appearance.font.family.main
+                                            font.pixelSize: 14
+                                            background: Rectangle {
+                                                radius: Impulse.controlRadius
+                                                color: Impulse.base
+                                                border.color: Impulse.accent
+                                            }
+                                            onAccepted: chatRow.saveName()
+                                            Keys.onEscapePressed: root.cancelRename()
+                                        }
+                                        ImpulseText {
+                                            id: nameLabel
+                                            visible: !chatRow.editing
                                             Layout.fillWidth: true
                                             elide: Text.ElideRight
                                             maximumLineCount: 1
-                                            font.pixelSize: Appearance.font.pixelSize.small
-                                            font.weight: chatRow.isCurrent ? Font.DemiBold : Font.Normal
-                                            color: chatRow.isCurrent ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
-                                            // ?? only catches null, and both fields are
-                                            // empty strings on a chat with no user turn
-                                            // in it — which drew a row with a blank gap
-                                            // where the name should be.
+                                            font.pixelSize: 14
+                                            weight: chatRow.isCurrent ? Font.DemiBold : Font.Medium
+                                            color: chatRow.isCurrent ? Impulse.accent : Impulse.ink
+                                            // Both fields are empty strings on a chat
+                                            // with no user turn, so ?? would still
+                                            // leave a blank title.
                                             text: (chatRow.entry.title ?? "").length > 0 ? chatRow.entry.title
                                                 : (chatRow.entry.preview ?? "").length > 0 ? chatRow.entry.preview
                                                 : Translation.tr("Untitled chat")
                                         }
 
-                                        StyledText {
+                                        ImpulseText {
                                             Layout.fillWidth: true
                                             visible: text.length > 0
                                             elide: Text.ElideRight
                                             maximumLineCount: 1
-                                            font.pixelSize: Appearance.font.pixelSize.smaller
-                                            color: Appearance.colors.colOnLayer1Inactive
+                                            font.pixelSize: 13
+                                            weight: Font.Normal
+                                            color: Impulse.muted
                                             // Already shown as the name when there's no
-                                            // title; repeating it as the subtitle too
-                                            // printed the same line twice.
+                                            // title; repeating it would print it twice.
                                             text: (chatRow.entry.title ?? "").length > 0
                                                 ? (chatRow.entry.preview ?? "") : ""
                                         }
 
-                                        StyledText {
+                                        ImpulseText {
                                             Layout.fillWidth: true
-                                            Layout.topMargin: 1
                                             elide: Text.ElideRight
                                             maximumLineCount: 1
-                                            font.pixelSize: Appearance.font.pixelSize.smallest
-                                            color: Appearance.colors.colSubtext
+                                            font.pixelSize: 11
+                                            weight: Font.Normal
+                                            color: Impulse.muted
                                             text: root.describeEntry(chatRow.entry)
                                         }
                                     }
 
-                                    RippleButton {
-                                        id: deleteButton
-                                        property bool armed: false
-                                        Layout.alignment: Qt.AlignVCenter
-                                        opacity: rowMouseArea.containsMouse || deleteButton.armed ? 1 : 0
-                                        visible: opacity > 0
-                                        implicitWidth: 30
-                                        implicitHeight: 30
-                                        buttonRadius: Appearance.rounding.small
+                                    ChatIcon {
+                                        ink: chatRow.editing ? Impulse.accent : Impulse.muted
+                                        size: Impulse.controlHeight
+                                        glyphSize: 18
+                                        hint: chatRow.editing ? Translation.tr("Save") : Translation.tr("Rename chat")
+                                        symbol: chatRow.editing ? "check" : "edit"
                                         onClicked: {
-                                            if (deleteButton.armed) {
-                                                Ai.deleteChat(chatRow.entry.id);
-                                            } else {
-                                                deleteButton.armed = true;
-                                                deleteConfirmTimer.restart();
+                                            if (chatRow.editing) chatRow.saveName()
+                                            else {
+                                                root.armedDeleteId = ""
+                                                root.renaming = chatRow.entry.id
+                                                titleEdit.text = nameLabel.text
+                                                titleEdit.forceActiveFocus()
+                                                titleEdit.selectAll()
                                             }
                                         }
-                                        Behavior on opacity {
-                                            animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                                        }
-                                        Timer {
-                                            id: deleteConfirmTimer
-                                            interval: 2000
-                                            onTriggered: deleteButton.armed = false
-                                        }
+                                    }
+                                    ChatIcon {
+                                        visible: chatRow.editing
+                                        size: Impulse.controlHeight
+                                        hint: Translation.tr("Cancel")
+                                        symbol: "close"
+                                        onClicked: root.cancelRename()
+                                    }
+                                    ImpulseButton {
+                                        id: deleteButton
+                                        visible: !chatRow.editing
+                                        enabled: Ai.canSwitchChat || !chatRow.isCurrent
+                                        Accessible.name: Translation.tr("Delete chat")
+                                        Layout.alignment: Qt.AlignVCenter
+                                        implicitWidth: Impulse.rowHeight
+                                        implicitHeight: Impulse.rowHeight
+                                        buttonRadius: Impulse.controlRadius
+                                        colBackground: chatRow.armed
+                                            ? Qt.alpha(Impulse.danger, 0.16)
+                                            : "transparent"
+                                        colBackgroundHover: chatRow.armed
+                                            ? Qt.alpha(Impulse.danger, 0.24)
+                                            : Impulse.raised
+                                        onClicked: root.armDelete(chatRow.entry.id)
                                         contentItem: MaterialSymbol {
                                             horizontalAlignment: Text.AlignHCenter
-                                            text: deleteButton.armed ? "delete_forever" : "delete"
-                                            iconSize: Appearance.font.pixelSize.large
-                                            color: deleteButton.armed ? Appearance.m3colors.m3error : Appearance.colors.colSubtext
+                                            verticalAlignment: Text.AlignVCenter
+                                            animateChange: true
+                                            text: chatRow.armed ? "delete_forever" : "delete"
+                                            iconSize: 20
+                                            color: chatRow.armed ? Impulse.danger : Impulse.muted
                                         }
                                         StyledToolTip {
-                                            text: deleteButton.armed ? Translation.tr("Click again to delete")
+                                            text: chatRow.armed ? Translation.tr("Click again to delete")
                                                 : Translation.tr("Delete chat")
                                         }
                                     }
@@ -462,13 +627,14 @@ print(json.dumps(hits))
     }
 
     function openChat(id) {
+        if (!Ai.canSwitchChat && id !== Ai.currentChatId) return
         if (id === Ai.currentChatId) {
             root.close();
             return;
         }
         Ai.persistCurrentChat();
-        Ai.loadChatById(id);
-        root.close();
+        if (Ai.loadChatById(id)) root.close();
+        else root.openError = true;
     }
 
     function describeEntry(entry) {
@@ -478,7 +644,7 @@ print(json.dumps(hits))
         const count = entry.messageCount ?? 0;
         if (count > 0) parts.push(count === 1 ? Translation.tr("1 message")
             : Translation.tr("%1 messages").arg(count));
-        if ((entry.model ?? "").length > 0) parts.push(Ai.models[entry.model]?.name ?? entry.model);
+        if ((entry.model ?? "").length > 0) parts.push(Ai.catalog.historicalName(entry.model));
         return parts.join(" · ");
     }
 

@@ -7,44 +7,31 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 
-/**
- * One message in the chat.
- *
- * Asymmetric on purpose: a question is a short aside and sits in a compact
- * bubble on the right, an answer is the content you came for and runs the full
- * width with no container around it. The old design put both in identical
- * cards under a heavy coloured header bar with five buttons always showing,
- * which made a conversation read as a stack of forms.
- *
- * Controls live under the message and only on hover; authorship is a small
- * icon and a label, and the model is named on every answer rather than only
- * when it changes.
- */
 Item {
     id: root
+    required property string modelData
     property int messageIndex
     property var messageData
-    property var messageInputField
+    signal editRequested(string id)
 
     // Density is spacing only — type size stays put, since fitting more on
     // screen shouldn't cost legibility.
     readonly property bool compact: Ai.compactMessages
-    property real messagePadding: root.compact ? 6 : 8
+    property real messagePadding: root.compact ? Impulse.gap : Impulse.controlInset
     // Author line to body, and the gap the action row sits behind.
-    property real contentSpacing: root.compact ? 2 : 4
+    property real contentSpacing: root.compact ? Impulse.textGap : Impulse.tightGap
     // Between the pieces of one answer — a paragraph, a table, a snippet. Owned
     // here rather than by each block: quote, table and code each carried their
     // own margin, 3, 4 and 7 respectively, so the rhythm of an answer depended
     // on which kinds of block it happened to contain.
-    readonly property real blockSpacing: root.compact ? 5 : 8
+    readonly property real blockSpacing: root.compact ? Impulse.iconGap : Impulse.gap
     // Between one exchange and the next. A question and its answer belong
     // together more than two answers do, so a new speaker gets more room than a
     // continuation, and pure machinery gets least.
-    readonly property real turnSpacing: root.compact ? 8 : 14
+    readonly property real turnSpacing: root.compact ? Impulse.tightGap : Impulse.gap
 
     property bool enableMouseSelection: false
     property bool renderMarkdown: true
-    property bool editing: false
     property bool isContinuation: false
 
     readonly property bool isUser: messageData?.role === "user"
@@ -57,7 +44,9 @@ Item {
     // Quick Controls, they accept hover themselves, and a MouseArea stacked below
     // them stops seeing the pointer the moment it reaches a button. Which meant
     // the row vanished exactly as you went to click something in it.
-    readonly property bool hovered: !root.isDivider && hoverHandler.hovered
+    readonly property bool hovered: !root.isDivider && (hoverHandler.hovered || touchTools.running)
+    readonly property string timeLabel: root.messageData?.timestamp > 0
+        ? new Date(root.messageData.timestamp).toLocaleTimeString(Qt.locale(), Locale.ShortFormat) : ""
 
     // A wide sidebar shouldn't stretch prose to the full window; long lines are
     // hard to track. Code and tables are exempt — they own their own width.
@@ -70,7 +59,21 @@ Item {
         && (((root.messageData?.commandState ?? "").length > 0)
             || ((root.messageData?.toolCalls?.length ?? 0) > 0))
 
-    property list<var> messageBlocks: StringUtils.splitMessageBlocks(root.messageData?.content ?? "")
+    readonly property var messageBlocks: renderMarkdown
+        ? StringUtils.splitMessageBlocks(root.messageData?.content ?? "")
+        : [{type: "text", content: root.messageData?.content ?? ""}]
+
+    readonly property string blockSignature: messageBlocks.map(b => b.type).join(",")
+    onBlockSignatureChanged: syncBlockTypes()
+    Component.onCompleted: syncBlockTypes()
+    function syncBlockTypes() {
+        if (!blockTypes) return
+        let stable = 0
+        while (stable < blockTypes.count && stable < messageBlocks.length
+                && blockTypes.get(stable).type === messageBlocks[stable].type) stable++
+        if (stable < blockTypes.count) blockTypes.remove(stable, blockTypes.count - stable)
+        for (let i = stable; i < messageBlocks.length; i++) blockTypes.append({type: messageBlocks[i].type})
+    }
 
     readonly property var toolCalls: root.messageData?.toolCalls ?? []
     readonly property int toolFoldThreshold: 5
@@ -84,88 +87,36 @@ Item {
 
     anchors.left: parent?.left
     anchors.right: parent?.right
-    implicitHeight: columnLayout.implicitHeight
-
-    function saveMessage() {
-        if (!root.editing) return;
-        let newContent = "";
-        const children = messageContentColumnLayout.children;
-        for (let i = 0; i < children.length; i++) {
-            const child = children[i];
-            if (child["segmentContent"] === undefined) continue;
-            const content = child["segmentContent"] ?? "";
-            const lang = child["segmentLang"];
-            if (child["isQuoteBlock"] === true) {
-                // The markers were stripped for rendering; put them back.
-                newContent += content.split("\n").map(line => "> " + line).join("\n");
-            } else if (lang !== undefined) {
-                const cleanCode = content.replace(/\n+$/, "");
-                // Keep a labelled file name on the fence; dropping it would lose
-                // which file the snippet belongs to on the next render.
-                const filename = child["segmentFilename"] ?? "";
-                const info = (lang ?? "") + (filename.length > 0 ? `:${filename}` : "");
-                newContent += "```" + info + "\n" + cleanCode + "\n```";
-            } else {
-                newContent += content;
-            }
-        }
-        root.editing = false;
-        root.messageData.content = newContent;
-        root.messageData.rawContent = newContent;
-    }
-
-    Keys.onPressed: (event) => {
-        if ( // Prevent de-select
-            event.key === Qt.Key_Control ||
-            event.key == Qt.Key_Shift ||
-            event.key == Qt.Key_Alt ||
-            event.key == Qt.Key_Meta
-        ) {
-            event.accepted = true
-        }
-        // Ctrl + S to save
-        if ((event.key === Qt.Key_S) && event.modifiers == Qt.ControlModifier) {
-            root.saveMessage();
-            event.accepted = true;
-        }
-    }
-
-    ListView.onReused: {
-        root.editing = false;
-        root.renderMarkdown = true;
-        root.enableMouseSelection = false;
-    }
-
-    // `messageData != null` first, and it is not redundant. The list pools and
-    // reuses delegates, so one can briefly hold no message at all — and
-    // `undefined ?? true` is true, which made a delegate with nothing in it
-    // count as visible. With no role it falls through every branch to
-    // "Interface", and with no `done` flag the typing indicator runs forever, so
-    // an empty delegate drew an author line and three pulsing dots on top of
-    // whatever was really there. That's the ghosting.
-    //
-    // Empty tool-call turns are dropped by Ai.hideIfEmpty when they finish, so
-    // there is nothing else to filter here — a delegate that hides itself is
-    // still an item in the list, and a zero-height item still moves the scroll.
-    visible: messageData != null && (messageData.visibleToUser ?? true)
+    implicitHeight: columnLayout.anchors.topMargin + columnLayout.implicitHeight
+    visible: !!messageData && (messageData.visibleToUser ?? true)
     height: visible ? implicitHeight : 0
-    opacity: visible ? 1 : 0
 
-    Behavior on height {
-        animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
+    property real arrival: 1
+    opacity: arrival
+    transform: Translate { y: (1 - root.arrival) * 7 }
+    ImpulseMove { id: enter; target: root; property: "arrival"; from: 0; to: 1; time: 195 }
+    ListView.onAdd: if (Impulse.motion) enter.restart()
+    ListView.onPooled: {
+        enter.stop()
+        arrival = 1
+        copyIconTimer.stop()
+        deleteConfirmTimer.stop()
+        touchTools.stop()
+        copyButton.activated = false
+        deleteButton.activated = false
     }
-    Behavior on opacity {
-        NumberAnimation {
-            duration: Appearance.animation.elementMoveFast.duration
-            easing.type: Easing.InOutQuad
-        }
+    ListView.onReused: {
+        arrival = 1
+        toolsExpanded = false
+        renderMarkdown = true
+        enableMouseSelection = false
     }
-
-    HoverHandler {
-        id: hoverHandler
-        // Covers the whole message including the revealed row, and keeps
-        // reporting while the pointer is over a control inside it.
+    HoverHandler { id: hoverHandler }
+    TapHandler {
+        acceptedDevices: PointerDevice.TouchScreen | PointerDevice.Stylus
+        onTapped: touchTools.restart()
     }
+    Timer { id: touchTools; interval: 4500 }
 
     ColumnLayout {
         id: columnLayout
@@ -173,7 +124,7 @@ Item {
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.topMargin: root.isMechanical ? 2
-            : root.isContinuation ? (root.compact ? 2 : 4)
+            : root.isContinuation ? (root.compact ? Impulse.textGap : Impulse.tightGap)
             : root.turnSpacing
         spacing: root.contentSpacing
 
@@ -184,106 +135,60 @@ Item {
             icon: root.messageData?.dividerIcon ?? ""
         }
 
-        RowLayout { // Authorship
-            id: headerRow
-            visible: !root.isContinuation && !root.isDivider
-            // Height is reserved whether or not anything in it is showing: the
-            // author line fades in on hover, and letting the row collapse made
-            // every message jump down as the pointer crossed it.
-            Layout.preferredHeight: 16
+        RowLayout {
+            visible: !root.isUser && !root.isContinuation && !root.isDivider
             Layout.fillWidth: true
-            // Flush with the body beneath it: inset by two, the name sat a
-            // couple of pixels right of the text it belongs to.
             spacing: Impulse.iconGap
-
-            // Explicit spacers rather than layoutDirection: the timestamp is hidden
-            // until hover, and a RowLayout with no visible filler packs left either
-            // way, which put the user's own name on the wrong side.
-            Item { Layout.fillWidth: true; visible: root.isUser }
-
             Item {
                 implicitWidth: 16
-                implicitHeight: 16
-                // The person icon goes with the name; an answer keeps its provider
-                // mark always, because that one identifies something that varies.
-                opacity: (!root.isUser || root.hovered) ? 1 : 0
-                Behavior on opacity {
-                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                }
-
+                implicitHeight: 18
                 CustomIcon {
                     id: modelIcon
                     anchors.centerIn: parent
-                    visible: root.isAssistant && (Ai.models[root.messageData?.model]?.icon ?? "").length > 0
+                    visible: root.isAssistant && !!source
                     width: 15
                     height: 15
                     source: Ai.models[root.messageData?.model]?.icon ?? ""
                     colorize: true
-                    color: Appearance.colors.colPrimary
+                    color: Impulse.accent
                 }
-
                 MaterialSymbol {
                     anchors.centerIn: parent
                     visible: !modelIcon.visible
                     iconSize: 16
-                    color: root.isUser ? Appearance.colors.colSubtext : Appearance.colors.colPrimary
-                    text: root.isUser ? "person" : root.isInterface ? "settings" : "neurology"
+                    color: Impulse.accent
+                    text: root.isInterface ? "tune" : "neurology"
                 }
             }
-
-            StyledText {
-                // Your own name above your own question tells you nothing the side
-                // of the bubble didn't, so it waits for hover. The model's name
-                // stays put: which one answered is worth knowing at a glance on
-                // every answer, not only where it changed.
-                opacity: root.isUser ? (root.hovered ? 1 : 0) : 1
-                Behavior on opacity {
-                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                }
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                font.weight: Font.DemiBold
-                color: root.isUser ? Appearance.colors.colSubtext : Appearance.colors.colPrimary
-                text: root.isAssistant ? (Ai.models[root.messageData?.model]?.name ?? root.messageData?.model ?? Translation.tr("Assistant"))
-                    : root.isUser ? (SystemInfo.username || Translation.tr("You"))
+            ImpulseText {
+                Layout.minimumWidth: 0
+                Layout.maximumWidth: Math.max(0, root.width - 110)
+                font.pixelSize: 13
+                weight: 660
+                color: Impulse.accent
+                text: root.isAssistant ? (Ai.catalog.historicalName(root.messageData?.model) || Translation.tr("Assistant"))
                     : Translation.tr("Interface")
             }
-
-            Item { // Not sent to the model
+            MaterialSymbol {
                 visible: root.isInterface
-                implicitWidth: 14
-                implicitHeight: 14
-                // StyledToolTip shows unconditionally when its parent has no `hovered`
-                // property, so anything carrying one has to provide it.
-                property bool hovered: interfaceIconArea.containsMouse
-
-                MaterialSymbol {
-                    anchors.centerIn: parent
-                    iconSize: Appearance.font.pixelSize.smaller
-                    color: Appearance.colors.colSubtext
-                    text: "visibility_off"
-                }
-                MouseArea {
-                    id: interfaceIconArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    acceptedButtons: Qt.NoButton
-                }
-                StyledToolTip { text: Translation.tr("Not visible to model") }
-            }
-
-            StyledText { // Timestamp, on hover only
-                opacity: (root.hovered && text.length > 0) ? 1 : 0
-                font.pixelSize: Appearance.font.pixelSize.smallest
-                color: Appearance.colors.colSubtext
-                text: root.messageData?.timestamp > 0
-                    ? new Date(root.messageData.timestamp).toLocaleTimeString(Qt.locale(), Locale.ShortFormat)
-                    : ""
-                Behavior on opacity {
-                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+                iconSize: 15
+                color: Impulse.muted
+                text: "visibility_off"
+                HoverHandler { id: eye }
+                StyledToolTip {
+                    extraVisibleCondition: false
+                    alternativeVisibleCondition: eye.hovered
+                    text: Translation.tr("Not visible to model")
                 }
             }
-
-            Item { Layout.fillWidth: true; visible: !root.isUser }
+            ImpulseText {
+                text: root.timeLabel
+                font.pixelSize: 12
+                color: Impulse.muted
+                opacity: root.hovered ? 1 : 0
+                Behavior on opacity { ImpulseMove { time: 130 } }
+            }
+            Item { Layout.fillWidth: true }
         }
 
         Loader { // Attached file
@@ -291,8 +196,10 @@ Item {
             Layout.maximumWidth: root.textColumnWidth
             Layout.alignment: root.isUser ? Qt.AlignRight : Qt.AlignLeft
             active: (root.messageData?.localFilePath ?? "").length > 0
+            visible: active
             sourceComponent: AttachedFileIndicator {
-                filePath: root.messageData?.localFilePath
+                filePath: root.messageData?.localFilePath ?? ""
+                mimeType: root.messageData?.fileMimeType ?? ""
                 canRemove: false
             }
         }
@@ -327,27 +234,27 @@ Item {
                 visible: false
                 wrapMode: Text.NoWrap
                 font.family: Appearance.font.family.reading
-                font.pixelSize: Appearance.font.pixelSize.small
+                textFormat: Text.PlainText
+                font.pixelSize: 15
                 text: root.isUser ? (root.messageData?.content ?? "") : ""
             }
 
             Rectangle {
                 id: bubble
-                anchors.right: root.isUser ? parent.right : undefined
-                anchors.left: root.isUser ? undefined : parent.left
+                x: root.isUser ? Math.max(0, parent.width - width) : 0
                 width: root.isUser
                     // Ceil plus a few px of slack: contentWidth is fractional and
                     // the rendered block adds a little of its own, and being one
                     // pixel short wraps the last character onto its own line.
                     ? Math.max(48, Math.min(Math.ceil(userWidthProbe.contentWidth) + root.messagePadding * 2 + 6,
-                        parent.width * 0.85))
+                        parent.width * 0.9))
                     : Math.min(parent.width, root.textColumnWidth)
                 implicitHeight: messageContentColumnLayout.implicitHeight + (root.isUser ? root.messagePadding * 2 : 0)
 
                 // The answer needs no container; the question is an aside and reads
                 // better as a compact neutral bubble.
-                color: root.isUser ? Appearance.colors.colLayer2 : "transparent"
-                radius: Appearance.rounding.normal
+                color: root.isUser ? Impulse.surface : "transparent"
+                radius: Impulse.cardRadius
 
                 ColumnLayout {
                     id: messageContentColumnLayout
@@ -364,7 +271,7 @@ Item {
                         visible: implicitHeight > 0
 
                         Behavior on implicitHeight {
-                            animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
+                            ImpulseMove { time: 160 }
                         }
                         FadeLoader {
                             id: loadingIndicatorLoader
@@ -382,49 +289,54 @@ Item {
                                 && !(root.messageData.done ?? true)
                                 && !(root.messageData.reasoningActive ?? false)
                             sourceComponent: TypingDots {
-                                color: Appearance.colors.colPrimary
+                                color: Impulse.accent
                             }
                         }
                     }
+                    // Stream into existing delegates. Replacing the entire model
+                    // on each token resets code wrapping and text selection.
+                    ListModel { id: blockTypes }
                     Repeater {
-                        model: ScriptModel {
-                            values: root.messageBlocks
-                        }
+                        model: blockTypes
                         delegate: DelegateChooser {
                             id: messageDelegate
                             role: "type"
 
                             DelegateChoice { roleValue: "code"; MessageCodeBlock {
-                                editing: root.editing
+                                required property int index
+                                readonly property var block: root.messageBlocks[index] ?? ({})
                                 renderMarkdown: root.renderMarkdown
                                 enableMouseSelection: root.enableMouseSelection
-                                segmentContent: modelData.content
-                                segmentLang: modelData.lang
-                                segmentFilename: modelData.filename ?? ""
+                                segmentContent: block.content ?? ""
+                                segmentLang: block.lang ?? ""
+                                segmentFilename: block.filename ?? ""
                                 messageData: root.messageData
                             } }
                             DelegateChoice { roleValue: "table"; MessageTableBlock {
-                                editing: root.editing
+                                required property int index
+                                readonly property var block: root.messageBlocks[index] ?? ({})
                                 renderMarkdown: root.renderMarkdown
                                 enableMouseSelection: root.enableMouseSelection
-                                segmentContent: modelData.content
-                                header: modelData.header
-                                aligns: modelData.aligns
-                                rows: modelData.rows
+                                segmentContent: block.content ?? ""
+                                header: block.header ?? []
+                                aligns: block.aligns ?? []
+                                rows: block.rows ?? []
                                 messageData: root.messageData
                             } }
                             DelegateChoice { roleValue: "quote"; MessageQuoteBlock {
-                                editing: root.editing
+                                required property int index
+                                readonly property var block: root.messageBlocks[index] ?? ({})
                                 renderMarkdown: root.renderMarkdown
                                 enableMouseSelection: root.enableMouseSelection
-                                segmentContent: modelData.content
+                                segmentContent: block.content ?? ""
                                 messageData: root.messageData
                             } }
                             DelegateChoice { roleValue: "text"; MessageTextBlock {
-                                editing: root.editing
+                                required property int index
+                                readonly property var block: root.messageBlocks[index] ?? ({})
                                 renderMarkdown: root.renderMarkdown
                                 enableMouseSelection: root.enableMouseSelection
-                                segmentContent: modelData.content
+                                segmentContent: block.content ?? ""
                                 messageData: root.messageData
                                 done: root.messageData?.done ?? false
                                 forceDisableChunkSplitting: /```\w*\n/.test(root.messageData?.content ?? "")
@@ -463,15 +375,15 @@ Item {
         // dozen in a turn, and twelve cards saying a thing went fine is a wall
         // between you and the answer. Anything that failed or is still running
         // stays out of the fold — those are the ones you'd have scrolled to find.
-        RippleButton { // The fold
+        ImpulseButton { // The fold
             Layout.fillWidth: true
             Layout.maximumWidth: root.textColumnWidth
             Layout.topMargin: 4
             visible: root.toolsFoldable
             implicitHeight: Impulse.compactHeight
-            buttonRadius: Appearance.rounding.small
-            colBackground: Appearance.colors.colLayer2
-            colBackgroundHover: Appearance.colors.colLayer2Hover
+            buttonRadius: Impulse.controlRadius
+            colBackground: Impulse.surface
+            colBackgroundHover: Impulse.raised
             onClicked: root.toolsExpanded = !root.toolsExpanded
             contentItem: RowLayout {
                 anchors.fill: parent
@@ -480,13 +392,13 @@ Item {
                 spacing: Impulse.iconGap
                 MaterialSymbol {
                     iconSize: Appearance.font.pixelSize.normal
-                    color: Appearance.colors.colSubtext
+                    color: Impulse.muted
                     text: root.toolsExpanded ? "unfold_less" : "unfold_more"
                 }
                 StyledText {
                     Layout.fillWidth: true
                     font.pixelSize: Appearance.font.pixelSize.smaller
-                    color: Appearance.colors.colSubtext
+                    color: Impulse.muted
                     elide: Text.ElideRight
                     text: root.toolsExpanded
                         ? Translation.tr("%1 steps — collapse").arg(root.toolCalls.length)
@@ -512,7 +424,7 @@ Item {
                 messageData: root.messageData
                 approvable: false
                 title: modelData.tool
-                showPrompt: modelData.tool === "Bash" 
+                showPrompt: modelData.tool === "Bash"
                 commandState: modelData.state
                 commandText: modelData.text
                 output: modelData.output
@@ -562,36 +474,29 @@ Item {
             }
         }
 
-        Item { // Actions, revealed on hover
+        Item {
             Layout.fillWidth: true
-            // Not on a turn that only ran a command: there's no text to copy, no
-            // answer to regenerate and nothing to edit, so the reserved strip was
-            // 36 pixels of nothing under every command — the gap that made four
-            // commands in a row take half a screen.
-            visible: !root.isMechanical
-            // The strip is always there, only its contents fade. Collapsing it
-            // meant there was nothing to aim at: the buttons appeared under the
-            // pointer only while the pointer was on the message above them, so
-            // moving down to click one was a race against the row disappearing.
-            // Reserving it also stops the list shifting as the pointer crosses it.
-            implicitHeight: actionRow.implicitHeight
+            visible: !root.isMechanical && !root.isDivider
+            implicitHeight: Impulse.compactHeight
             clip: true
-
+            // Keep a stable target under the pointer while the actions appear.
+            ImpulseText {
+                visible: root.isUser
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.timeLabel
+                color: Impulse.muted
+                font.pixelSize: 12
+                opacity: 1 - actionRow.opacity
+            }
             RowLayout {
                 id: actionRow
-                anchors.right: root.isUser ? parent.right : undefined
-                anchors.left: root.isUser ? undefined : parent.left
-                opacity: root.hovered || root.editing ? 1 : 0
-                // A transparent button is still a button as far as the mouse is
-                // concerned; without this you could click one you couldn't see.
-                enabled: root.hovered || root.editing
-                // 2px between 28px icons is a target you can miss by aiming at the
-                // icon you can see and landing on the edge of its neighbour instead.
-                spacing: Impulse.gap
-
-                Behavior on opacity {
-                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                }
+                x: root.isUser ? Math.max(0, parent.width - width) : 0
+                opacity: root.hovered ? 1 : 0
+                enabled: root.hovered
+                spacing: root.width < 370 ? Impulse.textGap : Impulse.tightGap
+                transform: Translate { y: 3 * (1 - actionRow.opacity) }
+                Behavior on opacity { ImpulseMove { time: root.hovered ? 135 : 180 } }
 
                 AiMessageControlButton {
                     id: copyButton
@@ -613,6 +518,7 @@ Item {
                     id: regenButton
                     buttonIcon: "refresh"
                     visible: root.isAssistant
+                    enabled: Ai.conversationIdle
                     onClicked: Ai.regenerateById(root.modelData)
                     StyledToolTip { text: Translation.tr("Regenerate") }
                 }
@@ -622,6 +528,7 @@ Item {
                 // that doesn't exist.
                 RowLayout {
                     visible: root.messageData?.hasVariants ?? false
+                    enabled: Ai.conversationIdle
                     Layout.leftMargin: 2
                     Layout.rightMargin: 2
                     spacing: 0
@@ -638,7 +545,7 @@ Item {
                         Layout.alignment: Qt.AlignVCenter
                         font.pixelSize: Appearance.font.pixelSize.smaller
                         font.family: Appearance.font.family.monospace
-                        color: Appearance.colors.colSubtext
+                        color: Impulse.muted
                         text: `${(root.messageData?.variantIndex ?? 0) + 1}/${root.messageData?.variantCount ?? 1}`
                     }
 
@@ -653,14 +560,10 @@ Item {
 
                 AiMessageControlButton {
                     id: editButton
-                    activated: root.editing
-                    enabled: root.messageData?.done ?? false
+                    enabled: !!root.messageData?.done && !!root.messageData?.content && Ai.conversationIdle
                     buttonIcon: "edit"
-                    onClicked: {
-                        root.editing = !root.editing
-                        if (!root.editing) root.saveMessage()
-                    }
-                    StyledToolTip { text: root.editing ? Translation.tr("Save") : Translation.tr("Edit") }
+                    onClicked: root.editRequested(root.modelData)
+                    StyledToolTip { text: Translation.tr("Edit") }
                 }
 
                 AiMessageControlButton {
@@ -681,6 +584,8 @@ Item {
 
                 AiMessageControlButton {
                     id: deleteButton
+                    destructive: true
+                    enabled: Ai.conversationIdle
                     buttonIcon: activated ? "delete_forever" : "delete"
                     onClicked: {
                         if (activated) {

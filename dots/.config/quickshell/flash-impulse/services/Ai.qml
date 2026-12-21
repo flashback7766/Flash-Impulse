@@ -9,6 +9,8 @@ import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
 import qs.services.ai
+import "ai/providerProfiles.js" as Profiles
+import "ai/toolOutput.js" as ToolOutput
 
 /**
  * AI chat service for Quickshell desktop. Multi-provider LLM client with:
@@ -21,19 +23,20 @@ Singleton {
     id: root
 
     property Component aiMessageComponent: AiMessageData {}
-    property Component aiModelComponent: AiModel {}
     property Component geminiApiStrategy: GeminiApiStrategy {}
     property Component openaiApiStrategy: OpenAiApiStrategy {}
+    property Component responsesApiStrategy: ResponsesApiStrategy {}
 
     property Component anthropicApiStrategy: AnthropicApiStrategy {}
     property Component claudeCodeApiStrategy: ClaudeCodeApiStrategy {}
     GeminiApiStrategy { id: geminiStrategy }
     readonly property string interfaceRole: "interface"
-    readonly property string apiKeyEnvVarName: "API_KEY"
 
     signal responseFinished()
 
-    property bool isGenerating: requester.running || commandExecutionProc.running
+    readonly property bool isGenerating: requester.running || commandExecutionProc.running
+        || webSearchProc.running || fetchUrlProc.running || commandSafety.checking || !!mcpOwner
+        || pacingTimer.running || requester.retryPending || condensing
     // Mirrored into GlobalStates for the bar button and the sidebar wrapper:
     // they would otherwise be the reason this singleton (and with it the
     // ollama probe, the MCP subprocesses and the chat-store index) exists at
@@ -43,6 +46,14 @@ Singleton {
     property string sessionSummary: "" // Accumulated summary of compressed conversation
     property bool condensing: false // Indicates background summarization is active
     readonly property string summarizerModelId: "gemini-3.5-flash-lite"
+    // Background titles, cache and summaries use Google's endpoint. Never
+    // send a local conversation or a third-party account's key there.
+    readonly property bool googleAccount: Config.options.policies.ai === 1
+        && models[currentModelId]?.requires_key === true
+        && models[currentModelId]?.key_id === "gemini" && !!apiKeys.gemini
+        && models[currentModelId]?.endpoint?.startsWith("https://generativelanguage.googleapis.com/") === true
+    readonly property bool useGoogleHelpers: googleAccount && models[summarizerModelId]?.key_id === "gemini"
+        && models[summarizerModelId]?.endpoint?.startsWith("https://generativelanguage.googleapis.com/") === true
 
     // A message typed while an answer is still streaming is queued rather than
     // interrupting it. Pressing Enter used to abort the running turn, throwing
@@ -58,11 +69,19 @@ Singleton {
         // An attachment is content. A picture with no caption is a complete
         // thing to send — "look at this" is implied by sending it.
         if (message.length === 0 && root.pendingFilePath.length === 0) return false;
+        if (root.attachmentEncoding) return false;
+        // Claim the file now. A reply to a tool or the previous queued turn
+        // must never consume a file from the draft currently being composed.
+        const attachment = root.pendingFilePath ? {
+            path: root.pendingFilePath, mime: root.pendingFileMime,
+            data: root.pendingFileBase64, text: root.pendingFileText
+        } : null;
+        if (attachment) root.clearAttachment();
         if (root.conversationIdle && root.queuedMessages.length === 0) {
-            root.sendUserMessage(message);
+            root.sendUserMessage(message, attachment);
             return false;
         }
-        root.queuedMessages = [...root.queuedMessages, message];
+        root.queuedMessages = [...root.queuedMessages, {text: message, attachment}];
         return true;
     }
 
@@ -81,7 +100,11 @@ Singleton {
         }
         return true;
     }
-    onConversationIdleChanged: GlobalStates.aiConversationIdle = conversationIdle
+    readonly property bool canSwitchChat: conversationIdle && !queuedMessages.length && !attachmentEncoding
+    onConversationIdleChanged: {
+        GlobalStates.aiConversationIdle = conversationIdle
+        if (conversationIdle && queuedMessages.length) queueDrainTimer.restart()
+    }
 
     function clearQueue() {
         root.queuedMessages = [];
@@ -95,7 +118,7 @@ Singleton {
         if (!root.conversationIdle) return;
         const next = root.queuedMessages[0];
         root.queuedMessages = root.queuedMessages.slice(1);
-        root.sendUserMessage(next);
+        root.sendUserMessage(next.text, next.attachment);
     }
 
     onResponseFinished: queueDrainTimer.restart()
@@ -112,10 +135,17 @@ Singleton {
         // Stop means stop: a queue drained after an abort would start the very
         // thing the user just interrupted.
         root.clearQueue();
+        root.privateReply = null
         // Mark aborted so onExited handlers don't auto-restart the conversation
         root.aborted = true;
         // Cancel any pending retry so makeRequest doesn't fire after the user aborted
-        if (retryTimer.running) retryTimer.stop();
+        retryTimer.stop();
+        pacingTimer.stop();
+        root.postCompactHook = null;
+        if (summarizerProc.running) summarizerProc.running = false;
+        if (fetchUrlProc.running) fetchUrlProc.running = false;
+        commandSafety.cancel()
+        root.mcpOwner = null
         if (requester.retryPending) requester.retryPending = false;
         // Drop any deferred follow-up turn that handleFunctionCall queued mid-stream
         requester.dispatchAfterExit = false;
@@ -135,6 +165,7 @@ Singleton {
         // A command still awaiting approval belongs to the turn just stopped;
         // leaving its buttons live would run it long after the user said no.
         if (requester.message?.functionPending) {
+            requester.message.commandArgs = null
             requester.message.functionPending = false;
             requester.message.commandState = "rejected";
         }
@@ -661,7 +692,7 @@ Never translate: code, commands, flags, paths, filenames, config keys, identifie
                 + "so be correspondingly careful: prefer the narrowest command that does the job, "
                 + "and don't chain unrelated work.";
         }
-        return "## Auto mode\nA safety judge clears low-risk commands automatically; anything else "
+        return "## Auto mode\nThe local reviewer clears supported read-only diagnostics. Other actions "
             + "goes to the user for approval. Keep each command to a single purpose.";
     }
 
@@ -694,10 +725,11 @@ The shell (Quickshell config "flash-impulse"):
     readonly property var apiKeysLoaded: KeyringStorage.loaded
     readonly property bool currentModelHasApiKey: {
         const model = models[currentModelId];
-        if (!model || !model.requires_key) return true;
+        if (!model || model.invalid) return false;
+        if (!model.requires_key) return true;
         if (!apiKeysLoaded) return false;
         const key = apiKeys[model.key_id];
-        return (key?.length > 0);
+        return Profiles.validKey(key);
     }
     property var postResponseHook
     property real temperature: Persistent.states?.ai?.temperature ?? 0.5
@@ -727,7 +759,7 @@ The shell (Quickshell config "flash-impulse"):
             id: "auto",
             name: Translation.tr("Auto"),
             icon: "bolt",
-            hint: Translation.tr("Runs what the safety judge clears; asks about the rest.")
+            hint: Translation.tr("Checks commands locally. Asks before risky or unfamiliar actions.")
         },
         {
             id: "yolo",
@@ -798,19 +830,7 @@ The shell (Quickshell config "flash-impulse"):
         })[root.permissionMode] ?? "manual"
     }
 
-    Binding {
-        target: root.commandSafety
-        property: "yoloMode"
-        value: root.permissionMode === "yolo"
-    }
-    Binding {
-        target: root.commandSafety
-        property: "alwaysConfirm"
-        value: root.permissionMode === "default"
-    }
-
     property bool promptCaching: Persistent.states?.ai?.promptCaching ?? true
-    property bool functionsAutoConfirm: true
 
     property QtObject tokenCount: QtObject {
         property int input: -1
@@ -842,7 +862,7 @@ The shell (Quickshell config "flash-impulse"):
     // a default keeps the bar honest for models nobody documented.
     property int contextWindowTokens: {
         const model = models[currentModelId];
-        return model?.contextWindow ?? 131072;
+        return model?.contextWindow || 131072;
     }
 
     // Explicit Gemini head caching. The head of every request — system prompt
@@ -852,25 +872,20 @@ The shell (Quickshell config "flash-impulse"):
     // in the background after each turn, so by the time the next message is
     // sent the reference is usually there. A turn that finds no cache still
     // goes through uncached — the head lands in the next refresh.
-    property var geminiCacheNames: ({})
     property bool geminiCacheBuilding: false
     function headFingerprint(model, systemPrompt, tools) {
         return model.model + "|" + Qt.md5(systemPrompt + "|" + JSON.stringify(tools ?? []));
     }
     function refreshGeminiHeadCache() {
         const model = models[currentModelId];
-        if (!model || model.api_format !== "gemini" || !model.requires_key) return;
+        if (!model || model.api_format !== "gemini" || model.key_id !== "gemini"
+                || !model.requires_key || !root.promptCaching || !root.googleAccount) return;
         if (root.geminiCacheBuilding) return;
         const toolsForFormat = root.tools[model.api_format] ?? root.tools["openai"];
-        const toolSet = root.withMcpTools(toolsForFormat[root.currentTool] ?? [], model.api_format);
+        const toolSet = root.planMode || !model.supportsTools ? [] : root.withMcpTools(toolsForFormat[root.effectiveTool] ?? [], model.api_format);
         const head = root.systemPrompt;
         const key = root.headFingerprint(model, head, toolSet);
-        if (model.cachedContentKey === key && model.cachedContentName) return;
-        if (root.geminiCacheNames[key]) {
-            model.cachedContentName = root.geminiCacheNames[key];
-            model.cachedContentKey = key;
-            return;
-        }
+        if (model.cachedContentKey === key && model.cachedContentName && model.cachedUntil > Date.now()) return;
 
         const apiKey = root.apiKeys ? (root.apiKeys[model.key_id] ?? "") : "";
         if (!apiKey) return;
@@ -880,18 +895,13 @@ The shell (Quickshell config "flash-impulse"):
             tools: toolSet,
             ttl: "1800s"
         };
-        const bashCommand = `bash <<'EOP_CACHE'
-curl -s "https://generativelanguage.googleapis.com/v1beta/cachedContents" -H "x-goog-api-key: ${apiKey}" -H 'Content-Type: application/json' -X POST -d '${CF.StringUtils.shellSingleQuoteEscape(JSON.stringify(payload))}'
-EOP_CACHE
-`;
         root.geminiCacheBuilding = true;
         geminiCacheProc.headKey = key;
         geminiCacheProc.modelId = currentModelId;
-        geminiCacheProc.command = ["bash", "-c", bashCommand];
-        geminiCacheProc.running = true;
+        geminiCacheProc.post("https://generativelanguage.googleapis.com/v1beta/cachedContents", payload, "gemini", apiKey);
     }
 
-    Process {
+    AiRequest {
         id: geminiCacheProc
         property string headKey: ""
         property string modelId: ""
@@ -905,11 +915,10 @@ EOP_CACHE
                 const resp = JSON.parse(geminiCacheProc.buffer);
                 const name = resp.name;
                 if (name && geminiCacheProc.modelId && root.models[geminiCacheProc.modelId]) {
-                    root.geminiCacheNames[geminiCacheProc.headKey] = name;
                     const model = root.models[geminiCacheProc.modelId];
                     model.cachedContentName = name;
                     model.cachedContentKey = geminiCacheProc.headKey;
-                    console.log("[AI] Head cache ready:", name);
+                    model.cachedUntil = Date.now() + 1740 * 1000;
                 }
             } catch (e) { /* a failed cache build costs nothing; the next turn retries */ }
             geminiCacheProc.buffer = "";
@@ -951,10 +960,6 @@ EOP_CACHE
     function idForMessage(message) {
         // Generate a unique ID using high-res timestamp and random entropy
         return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 14);
-    }
-
-    function safeModelName(modelName) {
-        return modelName.replace(/:/g, "_").replace(/ /g, "-").replace(/\//g, "-")
     }
 
     property list<var> defaultPrompts: []
@@ -1036,7 +1041,7 @@ EOP_CACHE
         },
         {
             "name": "read_file", "label": "Read",
-            "description": "Read a text file from disk and return its contents with line numbers. Prefer this over `cat` — it is faster, it does not need approval, and the numbering is what `edit_file` refers to. Read a file before editing it.",
+            "description": "Read a text file from disk and return its contents with line numbers. Prefer this over `cat` — the output is bounded and the numbering is what `edit_file` refers to. Read a file before editing it.",
             "properties": {
                 "path": {"type": "string", "description": "Absolute path to the file."},
                 "offset": {"type": "integer", "description": "First line to return, 1-based. Omit to start at the beginning."},
@@ -1046,7 +1051,7 @@ EOP_CACHE
         },
         {
             "name": "list_files", "label": "Glob",
-            "description": "List files matching a glob pattern, newest first. Use to find where something lives before reading it.",
+            "description": "List files matching a glob pattern within a directory. Use to find where something lives before reading it.",
             "properties": {
                 "pattern": {"type": "string", "description": "Glob pattern, e.g. `**/*.qml` or `*.conf`."},
                 "path": {"type": "string", "description": "Absolute directory to search in. Defaults to the home directory."}
@@ -1058,7 +1063,7 @@ EOP_CACHE
             "description": "Search file contents with a regular expression and return matching lines with their file and line number. Use to find a symbol or a string across a tree.",
             "properties": {
                 "pattern": {"type": "string", "description": "Extended regular expression to search for."},
-                "path": {"type": "string", "description": "Absolute file or directory to search. Defaults to the home directory."},
+                "path": {"type": "string", "description": "Absolute directory to search. Defaults to the home directory."},
                 "glob": {"type": "string", "description": "Only search files matching this glob, e.g. `*.qml`."}
             },
             "required": ["pattern"]
@@ -1122,7 +1127,8 @@ EOP_CACHE
     ]
 
     property var tools: {
-        const specs = root.toolSpecs;
+        const specs = Config.options.policies.ai === 1 ? root.toolSpecs
+            : root.toolSpecs.filter(s => !["switch_to_search_mode", "web_search_preview", "fetch_url"].includes(s.name))
         const render = {
             "gemini": s => ({
                 "name": s.name, "description": s.description,
@@ -1164,392 +1170,77 @@ EOP_CACHE
             }
         };
     }
-    property list<var> availableTools: Object.keys(root.tools[models[currentModelId]?.api_format] ?? root.tools["openai"])
+    readonly property var availableTools: getModel()?.supportsTools === false || root.planMode ? ["none"]
+        : Object.keys(root.tools[models[currentModelId]?.api_format] ?? root.tools["openai"])
+            .filter(t => Config.options.policies.ai === 1 || t !== "search")
+    readonly property string effectiveTool: availableTools.includes(currentTool) ? currentTool : "none"
     property var toolDescriptions: {
         "functions": Translation.tr("Shell commands, config editing, web search.\nModel picks the right tool automatically."),
         "search": Translation.tr("Web search only (fastest for lookup tasks)"),
         "none": Translation.tr("Disable tools")
     }
 
-    // Model properties:
-    // - name: Name of the model
-    // - icon: Icon name of the model
-    // - description: Description of the model
-    // - endpoint: Endpoint of the model
-    // - model: Model name of the model
-    // - requires_key: Whether the model requires an API key
-    // - key_id: The identifier of the API key. Use the same identifier for models that can be accessed with the same key.
-    // - key_get_link: Link to get an API key
-    // - key_get_description: Description of pricing and how to get an API key
-    // - api_format: The API format of the model. Can be "openai" or "gemini". Default is "openai".
-    // - extraParams: Extra parameters to be passed to the model. This is a JSON object.
-    property var models: Config.options.policies.ai === 2 ? {} : {
-        "gemini-3.5-flash-lite": aiModelComponent.createObject(this, {
-            "name": "Gemini Flash-Lite",
-            "icon": "google-gemini-symbolic",
-            "description": Translation.tr("Online | Google's model\nFastest & cheapest. Generous free tier. Best for high-volume tasks and simple queries."),
-            "homepage": "https://aistudio.google.com",
-            "endpoint": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent",
-            "model": "gemini-3.5-flash-lite",
-            "contextWindow": 1048576,
-            "requires_key": true,
-            "key_id": "gemini",
-            "key_get_link": "https://aistudio.google.com/app/apikey",
-            "key_get_description": Translation.tr("**Pricing**: free tier; paid ~$0.30/M input, ~$2.50/M output\n\n**Instructions**: Log into Google account → AI Studio → Get API key"),
-            "api_format": "gemini",
-        }),
-        "gemini-3.8-flash": aiModelComponent.createObject(this, {
-            "name": "Gemini 3.8 Flash",
-            "icon": "google-gemini-symbolic",
-            "description": Translation.tr("Online | Google's model\nLatest Flash generation. Pro-level intelligence at Flash speed, great for agentic workflows and coding."),
-            "homepage": "https://aistudio.google.com",
-            "endpoint": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:streamGenerateContent",
-            "model": "gemini-3.8-flash",
-            "contextWindow": 1048576,
-            "requires_key": true,
-            "key_id": "gemini",
-            "key_get_link": "https://aistudio.google.com/app/apikey",
-            "key_get_description": Translation.tr("**Pricing**: free tier; paid ~$1.50/M input, ~$7.50/M output\n\n**Instructions**: Log into Google account → AI Studio → Get API key"),
-            "api_format": "gemini",
-        }),
-        "gemini-4-argon": aiModelComponent.createObject(this, {
-            "name": "Gemini 4 Argon",
-            "icon": "google-gemini-symbolic",
-            "description": Translation.tr("Online | Google's model\nThe reasoning flagship of the 4 line, without Pro's price tag. Excels at complex problems, coding, and research. 1M context."),
-            "homepage": "https://aistudio.google.com",
-            "endpoint": "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-argon:streamGenerateContent",
-            "model": "gemini-4-argon",
-            "contextWindow": 1048576,
-            "requires_key": true,
-            "key_id": "gemini",
-            "key_get_link": "https://aistudio.google.com/app/apikey",
-            "key_get_description": Translation.tr("**Pricing**: ~$2/M input, ~$12/M output\n\n**Instructions**: Log into Google account → AI Studio → Get API key"),
-            "api_format": "gemini",
-        }),
-        "claude-haiku-4-5": aiModelComponent.createObject(this, {
-            "name": "Claude Haiku",
-            "icon": "anthropic-symbolic",
-            "description": Translation.tr("Online | Anthropic's model, via OpenRouter\nFastest and cheapest Claude: $0.10/M in, $0.50/M out. 1M context."),
-            "homepage": "https://openrouter.ai",
-            "endpoint": "https://openrouter.ai/api/v1/chat/completions",
-            "model": "anthropic/claude-haiku-5.5",
-            "contextWindow": 1000000,
-            "requires_key": true,
-            "key_id": "openrouter",
-            "key_get_link": "https://openrouter.ai/keys",
-            "key_get_description": Translation.tr("Claude Haiku 5.5 — fastest and cheapest Claude. 1M context. **Pricing**: via OpenRouter\n\n**Instructions**: OpenRouter → Keys → Create key"),
-            "api_format": "openai",
-        }),
-        "claude-sonnet-5": aiModelComponent.createObject(this, {
-            "name": "Claude Sonnet",
-            "icon": "anthropic-symbolic",
-            "description": Translation.tr("Online | Anthropic's model, via OpenRouter\nSmart, efficient. Great at coding, analysis and writing. 1M context."),
-            "homepage": "https://openrouter.ai",
-            "endpoint": "https://openrouter.ai/api/v1/chat/completions",
-            "model": "anthropic/claude-sonnet-5.5",
-            "contextWindow": 1000000,
-            "requires_key": true,
-            "key_id": "openrouter",
-            "key_get_link": "https://openrouter.ai/keys",
-            "key_get_description": Translation.tr("Claude Sonnet 5.5 — smart and efficient. 1M context. **Pricing**: via OpenRouter\n\n**Instructions**: OpenRouter → Keys → Create key"),
-            "api_format": "openai",
-        }),
-        "claude-opus-4-8": aiModelComponent.createObject(this, {
-            "name": "Claude Opus",
-            "icon": "anthropic-symbolic",
-            "description": Translation.tr("Online | Anthropic's model, via OpenRouter\nThe heavyweight: deep reasoning and long agentic work. 1M context."),
-            "homepage": "https://openrouter.ai",
-            "endpoint": "https://openrouter.ai/api/v1/chat/completions",
-            "model": "anthropic/claude-opus-5.5",
-            "contextWindow": 1000000,
-            "requires_key": true,
-            "key_id": "openrouter",
-            "key_get_link": "https://openrouter.ai/keys",
-            "key_get_description": Translation.tr("Claude Opus 5.5 — the heavyweight. 1M context. **Pricing**: via OpenRouter\n\n**Instructions**: OpenRouter → Keys → Create key"),
-            "api_format": "openai",
-        }),
-        "claude-fable-5": aiModelComponent.createObject(this, {
-            "name": "Claude Fable",
-            "icon": "anthropic-symbolic",
-            "description": Translation.tr("Online | Anthropic's model, via OpenRouter\nThe long-form specialist: research, writing, whole-repo reasoning. 1M context."),
-            "homepage": "https://openrouter.ai",
-            "endpoint": "https://openrouter.ai/api/v1/chat/completions",
-            "model": "anthropic/claude-fable-5.1",
-            "contextWindow": 1000000,
-            "requires_key": true,
-            "key_id": "openrouter",
-            "key_get_link": "https://openrouter.ai/keys",
-            "key_get_description": Translation.tr("Claude Fable 5.1 — long-form specialist. 1M context. **Pricing**: via OpenRouter\n\n**Instructions**: OpenRouter → Keys → Create key"),
-            "api_format": "openai",
-        }),
-        "gpt-5.6-luna": aiModelComponent.createObject(this, {
-            "name": "GPT 6 Luna",
-            "icon": "openai-symbolic",
-            "description": Translation.tr("Online | OpenAI's model, via OpenRouter\nCheapest GPT: $0.10/M in, $0.50/M out. For simple tasks and high volume. (The API still lists Luna as 6, not 6.1.)"),
-            "homepage": "https://openrouter.ai",
-            "endpoint": "https://openrouter.ai/api/v1/chat/completions",
-            "model": "openai/gpt-6-luna",
-            "contextWindow": 1050000,
-            "requires_key": true,
-            "key_id": "openrouter",
-            "key_get_link": "https://openrouter.ai/keys",
-            "key_get_description": Translation.tr("GPT 6 Luna — cheapest GPT. (In the API it is still 6, not 6.1.) **Pricing**: via OpenRouter\n\n**Instructions**: OpenRouter → Keys → Create key"),
-            "api_format": "openai",
-        }),
-        "gpt-5.6-terra": aiModelComponent.createObject(this, {
-            "name": "GPT 6.1 Terra",
-            "icon": "openai-symbolic",
-            "description": Translation.tr("Online | OpenAI's model, via OpenRouter\nFast and capable. Great balance of speed, quality, and cost."),
-            "homepage": "https://openrouter.ai",
-            "endpoint": "https://openrouter.ai/api/v1/chat/completions",
-            "model": "openai/gpt-6.1-terra",
-            "contextWindow": 1050000,
-            "requires_key": true,
-            "key_id": "openrouter",
-            "key_get_link": "https://openrouter.ai/keys",
-            "key_get_description": Translation.tr("GPT 6.1 Terra — balance of speed, quality, cost. **Pricing**: via OpenRouter\n\n**Instructions**: OpenRouter → Keys → Create key"),
-            "api_format": "openai",
-        }),
-        "gpt-5.6-sol": aiModelComponent.createObject(this, {
-            "name": "GPT 6.1 Sol",
-            "icon": "openai-symbolic",
-            "description": Translation.tr("Online | OpenAI's model, via OpenRouter\nFlagship class. Complex reasoning, coding, professional work."),
-            "homepage": "https://openrouter.ai",
-            "endpoint": "https://openrouter.ai/api/v1/chat/completions",
-            "model": "openai/gpt-6.1-sol",
-            "contextWindow": 1050000,
-            "requires_key": true,
-            "key_id": "openrouter",
-            "key_get_link": "https://openrouter.ai/keys",
-            "key_get_description": Translation.tr("GPT 6.1 Sol — flagship class. **Pricing**: via OpenRouter\n\n**Instructions**: OpenRouter → Keys → Create key"),
-            "api_format": "openai",
-        }),
-
-        "gpt-6-astra": aiModelComponent.createObject(this, {
-            "name": "GPT 6 Astra",
-            "icon": "openai-symbolic",
-            "description": Translation.tr("Online | OpenAI's model, via OpenRouter\nThe top of the 6 line: heaviest reasoning and long agentic work."),
-            "homepage": "https://openrouter.ai",
-            "endpoint": "https://openrouter.ai/api/v1/chat/completions",
-            "model": "openai/gpt-6-astra",
-            "contextWindow": 1050000,
-            "requires_key": true,
-            "key_id": "openrouter",
-            "key_get_link": "https://openrouter.ai/keys",
-            "key_get_description": Translation.tr("GPT 6 Astra — the top of the 6 line. **Pricing**: via OpenRouter\n\n**Instructions**: OpenRouter → Keys → Create key"),
-            "api_format": "openai",
-        }),        "cc-haiku": aiModelComponent.createObject(this, {
-            "name": "Claude Haiku · CLI",
-            "icon": "anthropic-symbolic",
-            "description": Translation.tr("Local CLI | Anthropic's model, no API key\nFastest Claude model. Great for quick tasks and high-volume use."),
-            "homepage": "https://claude.com/claude-code",
-            "model": "haiku",
-            "requires_key": false,
-            "api_format": "claude-code",
-        }),
-        "cc-sonnet": aiModelComponent.createObject(this, {
-            "name": "Claude Sonnet · CLI",
-            "icon": "anthropic-symbolic",
-            "description": Translation.tr("Local CLI | Anthropic's model, no API key\nSmart, efficient. Great at coding, analysis and writing."),
-            "homepage": "https://claude.com/claude-code",
-            "model": "sonnet",
-            "requires_key": false,
-            "api_format": "claude-code",
-        }),
-        "cc-opus": aiModelComponent.createObject(this, {
-            "name": "Claude Opus · CLI",
-            "icon": "anthropic-symbolic",
-            "description": Translation.tr("Local CLI | Anthropic's model, no API key\nMost intelligent generally-available Opus. Best for complex reasoning and coding."),
-            "homepage": "https://claude.com/claude-code",
-            "model": "opus",
-            "requires_key": false,
-            "api_format": "claude-code",
-        }),
-        "cc-fable": aiModelComponent.createObject(this, {
-            "name": "Claude Fable · CLI",
-            "icon": "anthropic-symbolic",
-            "description": Translation.tr("Local CLI | Anthropic's model, no API key\nFrontier Mythos-class model above Opus. Best for the hardest reasoning tasks."),
-            "homepage": "https://claude.com/claude-code",
-            "model": "fable",
-            "requires_key": false,
-            "api_format": "claude-code",
-        }),
+    readonly property ModelCatalog catalog: ModelCatalog {
+        onRebuilt: Qt.callLater(root.restoreModel)
     }
-    property var modelList: Object.keys(root.models)
-    // The saved selection can outlive the roster it points at; a phantom id
-    // would leave every model lookup empty, so it falls back to the first.
-    property var currentModelId: models[Persistent.states?.ai?.model] ? Persistent.states.ai.model : modelList[0]
-    // Track built-in model IDs so we know which ones are removable
-    readonly property var builtinModelIds: [
-        "gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.1-pro",
-        "claude-haiku-4-5", "claude-sonnet-5", "claude-opus-4-8", "claude-fable-5",
-        "gpt-5.6-luna", "gpt-5.6-terra", "gpt-5.6-sol",
-        "cc-haiku", "cc-sonnet", "cc-opus", "cc-fable"
-    ]
+    readonly property var models: catalog?.entries ?? ({})
+    readonly property var modelList: Object.keys(models)
+    property string currentModelId: ""
 
+    function restoreModel() {
+        const preferred = Persistent.states?.ai?.model ?? ""
+        if (!root.conversationIdle) return
+        // A local model can show up asynchronously after the catalogue loads.
+        // Keep the saved id until the user explicitly picks a different model.
+        if (models[preferred] && !models[preferred].invalid) currentModelId = preferred
+        else if (!models[currentModelId] || models[currentModelId].invalid)
+            currentModelId = modelList.find(id => !models[id].invalid) ?? ""
+    }
+    Connections {
+        target: Persistent
+        function onReadyChanged() { if (Persistent.ready) root.restoreModel() }
+    }
     function isRemovableModel(modelId) {
-        return root.builtinModelIds.indexOf(modelId) === -1;
+        const entry = models[modelId]
+        return entry?.source === "extra" || (entry?.source === "provider"
+            && root.catalog.profile(entry.providerId)?.models?.length > 1)
     }
-
     function removeModel(modelId) {
-        if (!root.isRemovableModel(modelId)) return;
-        if (root.currentModelId === modelId) {
-            root.setModel(root.modelList[0]); // Switch to first model
-        }
-        const newModels = Object.assign({}, root.models);
-        delete newModels[modelId];
-        root.models = newModels;
-        root.modelList = Object.keys(root.models);
-        root.addMessage(Translation.tr("Removed model: %1").arg(modelId), root.interfaceRole);
+        if (!root.isRemovableModel(modelId) || !root.canSwitchChat) return
+        if (root.isFavouriteModel(modelId)) root.toggleFavouriteModel(modelId)
+        root.catalog.remove(modelId)
+        root.restoreModel()
+        if (root.currentModelId) root.savePersistentState("model", root.currentModelId)
     }
 
     property var apiStrategies: {
         "openai": openaiApiStrategy.createObject(this),
+        "responses": responsesApiStrategy.createObject(this),
         "gemini": geminiApiStrategy.createObject(this),
         "anthropic": anthropicApiStrategy.createObject(this),
         "claude-code": claudeCodeApiStrategy.createObject(this),
     }
     property ApiStrategy currentApiStrategy: apiStrategies[models[currentModelId]?.api_format || "openai"]
 
-    function addUserModels() {
-        (Config?.options.ai?.extraModels ?? []).forEach(model => {
-            const safeModelName = root.safeModelName(model["model"]);
-            root.addModel(safeModelName, model)
-        });
-    }
-
-    Connections {
-        target: Config
-        function onReadyChanged() {
-            if (!Config.ready) return;
-            root.addUserModels()
-        }
-    }
-
     property string pendingFilePath: ""
     onPendingFilePathChanged: GlobalStates.aiPendingFilePathLength = pendingFilePath.length
 
     Component.onCompleted: {
-        // Ensure temporary directory exists
-        CF.FileUtils.createDir(CF.FileUtils.trimFileProtocol(Directories.temp));
-        
-        // If stored model no longer exists (e.g. ollama model removed), fall back to first
-        const storedId = (Persistent.states?.ai?.model ?? "").toLowerCase();
-        const resolvedId = (storedId.length > 0 && modelList.indexOf(storedId) !== -1)
-            ? storedId
-            : modelList[0];
-        setModel(resolvedId, false, resolvedId !== storedId);
-        root.addUserModels();
-        
-        // Startup opens a fresh empty chat by design — history lives in the chat
-        // list, one file per conversation, and is a click away instead of being
-        // whatever happened to be on screen when the shell last exited.
-        Qt.callLater(() => {
-            chatStore.reloadIndex();
-        });
+        CF.FileUtils.createDir(CF.FileUtils.trimFileProtocol(Directories.temp))
+        root.restoreModel()
+        Qt.callLater(() => chatStore.reloadIndex())
     }
 
-    function guessModelLogo(model) {
-        if (model.includes("llama")) return "ollama-symbolic";
-        if (model.includes("gemma")) return "google-gemini-symbolic";
-        if (model.includes("deepseek")) return "deepseek-symbolic";
-        if (model.includes("claude")) return "anthropic-symbolic";
-        if (/^phi\d*:/i.test(model)) return "microsoft-symbolic";
-        return "ollama-symbolic";
-    }
-
-    function guessModelName(model) {
-        const replaced = model.replace(/-/g, ' ').replace(/:/g, ' ');
-        let words = replaced.split(' ');
-        words[words.length - 1] = words[words.length - 1].replace(/(\d+)b$/, (_, num) => `${num}B`)
-        words = words.map((word) => {
-            return (word.charAt(0).toUpperCase() + word.slice(1))
-        });
-        if (words[words.length - 1] === "Latest") words.pop();
-        else words[words.length - 1] = `(${words[words.length - 1]})`; // Surround the last word with square brackets
-        const result = words.join(' ');
-        return result;
-    }
-
-    function addModel(modelName, data) {
-        root.models = Object.assign({}, root.models, {
-            [modelName]: aiModelComponent.createObject(this, data)
-        });
-    }
-
-    /**
-     * Add a local model with OpenAI-compatible API (Ollama, LM Studio, vLLM, etc.)
-     * @param modelName display name / ID
-     * @param endpoint API endpoint (default: http://localhost:11434/v1/chat/completions for Ollama)
-     * @param modelString the model string to send in the API request
-     */
     function addLocalModel(modelName, endpoint, modelString) {
-        if (!modelName || modelName.length === 0) return;
-        const safeId = root.safeModelName(modelString || modelName);
-        const actualEndpoint = endpoint || "http://localhost:11434/v1/chat/completions";
-        const actualModel = modelString || modelName;
-        root.addModel(safeId, {
-            "name": root.guessModelName(modelName),
-            "icon": root.guessModelLogo(modelName),
-            "description": Translation.tr("Local model | %1\nEndpoint: %2").arg(actualModel).arg(actualEndpoint),
-            "homepage": actualEndpoint,
-            "endpoint": actualEndpoint,
-            "model": actualModel,
-            "requires_key": false,
-            "api_format": "openai",
-        });
-        root.modelList = Object.keys(root.models);
-
-        // Write it to the config as well. addModel only touches the in-memory map,
-        // which is read back from extraModels at every start — so /addlocal used
-        // to report success and then lose the model on the next restart.
-        const existing = (Config?.options.ai?.extraModels ?? []).filter(m =>
-            root.safeModelName(m["model"]) !== safeId);
-        Config.options.ai.extraModels = [...existing, {
-            "api_format": "openai",
-            "name": root.guessModelName(modelName),
-            "icon": root.guessModelLogo(modelName),
-            "description": Translation.tr("Local model | %1\nEndpoint: %2").arg(actualModel).arg(actualEndpoint),
-            "homepage": actualEndpoint,
-            "endpoint": actualEndpoint,
-            "model": actualModel,
-            "requires_key": false,
-        }];
-
-        root.addMessage(Translation.tr("Added local model: **%1**\nEndpoint: `%2`\nModel: `%3`").arg(root.guessModelName(modelName)).arg(actualEndpoint).arg(actualModel), root.interfaceRole);
-    }
-
-    Process {
-        id: getOllamaModels
-        running: true
-        command: ["bash", "-c", `${Directories.scriptPath}/ai/show-installed-ollama-models.sh`.replace(/file:\/\//, "")]
-        stdout: SplitParser {
-            onRead: data => {
-                try {
-                    if (data.length === 0) return;
-                    const dataJson = JSON.parse(data);
-                    root.modelList = [...root.modelList, ...dataJson];
-                    dataJson.forEach(model => {
-                        const safeModelName = root.safeModelName(model);
-                        root.addModel(safeModelName, {
-                            "name": guessModelName(model),
-                            "icon": guessModelLogo(model),
-                            "description": Translation.tr("Local Ollama model | %1").arg(model),
-                            "homepage": `https://ollama.com/library/${model}`,
-                            "endpoint": "http://localhost:11434/v1/chat/completions",
-                            "model": model,
-                            "requires_key": false,
-                            "api_format": "openai",
-                        })
-                    });
-
-                    root.modelList = Object.keys(root.models);
-
-                } catch (e) {
-                    console.log("Could not fetch Ollama models:", e);
-                }
-            }
+        const raw = (modelString || modelName || "").trim()
+        const url = Profiles.endpoint({format: "openai", baseUrl: endpoint || "http://localhost:11434/v1"}, raw)
+        if (!Profiles.validModel(raw) || !Profiles.validUrl(url, Config.options.policies.ai)) {
+            root.addMessage(Translation.tr("Check the server address and model ID"), root.interfaceRole)
+            return
         }
+        const extra = Config.options.ai.extraModels.filter(m => m.model !== raw || m.endpoint !== url)
+        Config.options.ai.extraModels = [...extra, {model: raw, endpoint: url, requires_key: false, api_format: "openai"}]
+        root.addDivider(Translation.tr("Added %1").arg(root.catalog.pretty(raw)), "add", false, "local")
     }
 
     Process {
@@ -1600,8 +1291,8 @@ EOP_CACHE
         promptLoader.reload();
     }
 
-    function addMessage(message, role) {
-        const attached = (role === "user" && root.pendingFilePath.length > 0);
+    function addMessage(message, role, attachment = null) {
+        const attached = role === "user" && !!attachment?.path;
         if (message.length === 0 && !attached) return;
         const aiMessage = aiMessageComponent.createObject(root, {
             "role": role,
@@ -1611,12 +1302,11 @@ EOP_CACHE
             // On the user's own message, where it belongs. It used to be hung on
             // the assistant's reply, which is the wrong speaker for something the
             // user attached and the wrong role for every provider's API.
-            "localFilePath": attached ? root.pendingFilePath : "",
-            "fileMimeType": attached ? root.pendingFileMime : "",
-            "fileBase64": attached ? root.pendingFileBase64 : "",
-            "fileTextContent": attached ? root.pendingFileText : "",
+            "localFilePath": attached ? (attachment.path ?? "") : "",
+            "fileMimeType": attached ? (attachment.mime ?? "") : "",
+            "fileBase64": attached ? (attachment.data ?? "") : "",
+            "fileTextContent": attached ? (attachment.text ?? "") : "",
         });
-        if (attached) root.clearAttachment();
         const id = idForMessage(aiMessage);
         // Set the map entry BEFORE pushing the id — reassigning messageIDs fires the
         // ScriptModel signal synchronously, and delegates would bind messageData to
@@ -1693,6 +1383,7 @@ EOP_CACHE
     }
 
     function addApiKeyAdvice(model) {
+        if (!model) return
         root.addMessage(
             Translation.tr('To set an API key, pass it with the %4 command\n\nTo view the key, pass "get" with the command<br/>\n\n### For %1:\n\n**Link**: %2\n\n%3')
                 .arg(model.name).arg(model.key_get_link).arg(model.key_get_description ?? Translation.tr("<i>No further instruction provided</i>")).arg("/key"), 
@@ -1705,39 +1396,21 @@ EOP_CACHE
     }
 
     function setModel(modelId, feedback = true, setPersistentState = true) {
-        if (!modelId) modelId = ""
-        modelId = modelId.toLowerCase()
-        if (modelList.indexOf(modelId) !== -1) {
-            root.currentModelId = modelId
-            if (setPersistentState) root.savePersistentState("model", modelId)
-
-            // A divider rather than a message: it's an event in the conversation,
-            // not something anyone said, and it belongs exactly where it happened.
-            if (feedback) root.addDivider(Translation.tr("Switched to %1").arg(models[modelId].name),
-                "swap_horiz", false, "model");
-            const model = models[modelId]
-            // See if policy prevents online models
-            if (Config.options.policies.ai === 2 && !model.endpoint.includes("localhost")) {
-                root.addMessage(
-                    Translation.tr("Online models disallowed\n\nControlled by `policies.ai` config option"),
-                    root.interfaceRole
-                );
-                return;
-            }
-            if (setPersistentState) Persistent.states.ai.model = modelId;
-            if (model.requires_key) {
-                // If key not there show advice
-                if (root.apiKeysLoaded && (!root.apiKeys[model.key_id] || root.apiKeys[model.key_id].length === 0)) {
-                    root.addApiKeyAdvice(model)
-                }
-            }
-        } else {
-            if (feedback) root.addMessage(Translation.tr("Invalid model. Supported:\n```\n") + modelList.join("\n") + "\n```", Ai.interfaceRole)
+        const model = root.models[modelId]
+        if (!model || model.invalid || !root.conversationIdle) {
+            if (feedback) root.addDivider(!root.conversationIdle
+                ? Translation.tr("Finish or stop the current reply first")
+                : Translation.tr("Check the server address and model ID"), "info")
+            return false
         }
+        root.currentModelId = modelId
+        if (setPersistentState) root.savePersistentState("model", modelId)
+        if (feedback) root.addDivider(Translation.tr("Switched to %1").arg(model.name), "swap_horiz", false, "model")
+        return true
     }
 
     function setTool(tool) {
-        if (!root.tools[models[currentModelId]?.api_format] || !(tool in root.tools[models[currentModelId]?.api_format])) {
+        if (!root.availableTools.includes(tool)) {
             root.addMessage(Translation.tr("Invalid tool. Supported tools:\n- %1").arg(root.availableTools.join("\n- ")), root.interfaceRole);
             return false;
         }
@@ -1773,6 +1446,10 @@ EOP_CACHE
 
     function setApiKey(key) {
         const model = models[currentModelId];
+        if (!model) {
+            root.addDivider(Translation.tr("Choose a configured model first"), "info")
+            return
+        }
         if (!model.requires_key) {
             root.addMessage(Translation.tr("%1 does not require an API key").arg(model.name), Ai.interfaceRole);
             return;
@@ -1782,7 +1459,7 @@ EOP_CACHE
             root.addApiKeyAdvice(model)
             return;
         }
-        KeyringStorage.setNestedField(["apiKeys", model.key_id], key.trim());
+        if (!root.setProviderKey(model.key_id, key)) return;
         root.addMessage(Translation.tr("API key set for %1").arg(model.name), Ai.interfaceRole);
     }
 
@@ -1799,6 +1476,10 @@ EOP_CACHE
 
     function printApiKey() {
         const model = models[currentModelId];
+        if (!model) {
+            root.addDivider(Translation.tr("Choose a configured model first"), "info")
+            return
+        }
         if (!model.requires_key) {
             root.addMessage(Translation.tr("%1 does not require an API key").arg(model.name), Ai.interfaceRole);
             return;
@@ -1830,7 +1511,7 @@ EOP_CACHE
     })
 
     readonly property var keyProviders: {
-        const seen = {};
+        const seen = Object.create(null);
         const out = [];
         for (const id in root.models) {
             const model = root.models[id];
@@ -1839,7 +1520,7 @@ EOP_CACHE
             seen[model.key_id] = true;
             out.push({
                 id: model.key_id,
-                name: root.providerNames[model.key_id] ?? CF.StringUtils.toTitleCase(model.key_id),
+                name: model.providerName || root.providerNames[model.key_id] || CF.StringUtils.toTitleCase(model.key_id),
                 keyGetLink: model.key_get_link ?? "",
                 exampleModel: id
             });
@@ -1848,8 +1529,11 @@ EOP_CACHE
     }
 
     function setProviderKey(keyId, key) {
-        if (!keyId) return;
-        KeyringStorage.setNestedField(["apiKeys", keyId], (key ?? "").trim());
+        const value = (key ?? "").trim()
+        if (!keyId || keyId in Object.prototype || (value && !Profiles.validKey(value))) return false
+        root._setKeyCheck(keyId, "", "")
+        KeyringStorage.setNestedField(["apiKeys", keyId], value)
+        return true
     }
 
     // Raised by `ipc call ai settings` and the input-row button.
@@ -1858,6 +1542,7 @@ EOP_CACHE
     // ---- key verification --------------------------------------------------
 
     // "" | "checking" | "ok" | "badkey" | "error", per provider id.
+    readonly property bool checkingKey: keyCheckProc.running
     property var keyCheckState: ({})
     property var keyCheckDetail: ({})
     signal keyChecked(string provider, string state)
@@ -1872,13 +1557,9 @@ EOP_CACHE
         root.keyChecked(provider, state);
     }
 
-    /**
-     * Send one throwaway request and report only the HTTP status. Checking the
-     * status rather than parsing a reply keeps this the same code for every
-     * provider — 200 means the key was accepted, 401/403 means it wasn't, and
-     * anything else is worth showing verbatim rather than guessing about.
-     */
+    // Verify access to the catalogue without generating a paid completion.
     function verifyProviderKey(providerId) {
+        if (keyCheckProc.running) return
         const provider = root.keyProviders.find(p => p.id === providerId);
         if (!provider) return;
         const key = root.apiKeys[providerId] ?? "";
@@ -1887,65 +1568,41 @@ EOP_CACHE
             return;
         }
         const model = root.models[provider.exampleModel];
-        const strategy = model ? root.apiStrategies[model.api_format] : null;
-        if (!model || !strategy) {
-            root._setKeyCheck(providerId, "error", Translation.tr("No model to test with"));
-            return;
+        if (!model || model.invalid || !Profiles.validUrl(model.endpoint, Config.options.policies.ai)) {
+            root._setKeyCheck(providerId, "error", Translation.tr("Check the server address and model ID"))
+            return
         }
-
-        const probe = root.aiMessageComponent.createObject(root, {
-            "role": "user", "rawContent": "ping", "content": "ping", "done": true
-        });
-        let data;
-        try {
-            data = strategy.buildRequestData(model, [probe], "", 0, [], "");
-        } catch (e) {
-            probe.destroy();
-            root._setKeyCheck(providerId, "error", String(e));
-            return;
-        }
-        probe.destroy();
-
-        const authHeader = strategy.buildAuthorizationHeader(root.apiKeyEnvVarName);
-        // buildEndpoint, not model.endpoint: Gemini carries its key as a query
-        // parameter and returns nothing from buildAuthorizationHeader, so the raw
-        // endpoint sent an unauthenticated probe, got 403, and put a red badge on
-        // a key that was working perfectly well two lines further down the file.
-        // The URL it returns can contain $API_KEY, which the heredoc has exported.
-        const endpoint = strategy.buildEndpoint(model);
-        const script = `curl -s -o /dev/null -w '%{http_code}' --max-time 15 "${endpoint}"`
-            + ` -H 'Content-Type: application/json'`
-            + (authHeader ? ` ${authHeader}` : "")
-            + ` --data '${CF.StringUtils.shellSingleQuoteEscape(JSON.stringify(data))}'`;
-
-        keyCheckProc.provider = providerId;
-        keyCheckProc.buffer = "";
-        // Heredoc, so the key never becomes an argv entry visible in the process list.
-        keyCheckProc.command = ["bash", "-c",
-            `bash <<'EOP_KEYCHECK'\nexport ${root.apiKeyEnvVarName}='${CF.StringUtils.shellSingleQuoteEscape(key)}'\n${script}\nEOP_KEYCHECK\n`];
-        root._setKeyCheck(providerId, "checking", "");
-        keyCheckProc.running = true;
+        const saved = root.catalog.profile(model.providerId)
+        const managed = model.source === "provider"
+        const format = managed ? saved.format : model.api_format
+        keyCheckProc.provider = providerId
+        root._setKeyCheck(providerId, "checking", "")
+        keyCheckProc.start(["python3", Quickshell.shellPath("scripts/ai/provider_catalog.py")],
+            JSON.stringify({format, key, baseUrl: managed ? saved.baseUrl : Profiles.baseUrl(model.endpoint, format),
+                localOnly: Config.options.policies.ai === 2, checkOnly: true}))
     }
 
-    Process {
+    AiRequest {
         id: keyCheckProc
         property string provider: ""
-        property string buffer: ""
         stdout: StdioCollector {
-            onStreamFinished: keyCheckProc.buffer = text.trim()
-        }
-        onExited: (exitCode) => {
-            const code = parseInt(keyCheckProc.buffer, 10);
-            if (exitCode !== 0 || isNaN(code) || code === 0) {
-                root._setKeyCheck(keyCheckProc.provider, "error", Translation.tr("Could not reach the provider"));
-            } else if (code === 200) {
-                root._setKeyCheck(keyCheckProc.provider, "ok", "");
-            } else if (code === 401 || code === 403) {
-                root._setKeyCheck(keyCheckProc.provider, "badkey", Translation.tr("The provider rejected this key"));
-            } else if (code === 429) {
-                root._setKeyCheck(keyCheckProc.provider, "error", Translation.tr("Rate limited — the key looks valid but is throttled"));
-            } else {
-                root._setKeyCheck(keyCheckProc.provider, "error", Translation.tr("Provider answered HTTP %1").arg(code));
+            onStreamFinished: {
+                let result
+                try { result = JSON.parse(text) } catch (e) { result = {} }
+                const code = result?.status
+                if (!code) {
+                    root._setKeyCheck(keyCheckProc.provider, "error", Translation.tr("Could not verify model list access"))
+                } else if (code === 200) {
+                    root._setKeyCheck(keyCheckProc.provider, "ok", "")
+                } else if (code === 401 || code === 403) {
+                    root._setKeyCheck(keyCheckProc.provider, "badkey", Translation.tr("The provider rejected this key"));
+                } else if (code === 404 || code === 405) {
+                    root._setKeyCheck(keyCheckProc.provider, "error", Translation.tr("No model list. You can enter an ID manually."))
+                } else if (code === 429) {
+                    root._setKeyCheck(keyCheckProc.provider, "error", Translation.tr("Rate limited. Try again later."));
+                } else {
+                    root._setKeyCheck(keyCheckProc.provider, "error", Translation.tr("Provider answered HTTP %1").arg(code));
+                }
             }
         }
     }
@@ -1954,11 +1611,10 @@ EOP_CACHE
 
     // No key for anything, so nothing can answer yet. Drives the setup wizard.
     readonly property bool needsSetup: {
-        if (!root.apiKeysLoaded) return false;
-        for (let i = 0; i < root.keyProviders.length; i++) {
-            if ((root.apiKeys[root.keyProviders[i].id] ?? "").length > 0) return false;
-        }
-        return true;
+        return root.apiKeysLoaded && !root.modelList.some(id => {
+            const model = root.models[id]
+            return model.source !== "cli" && root.catalog.ready(model)
+        })
     }
 
     /**
@@ -2063,6 +1719,7 @@ EOP_CACHE
      * rotates out, unlike the old five-slot ring buffer this replaces.
      */
     function newChat() {
+        if (!root.canSwitchChat) return false;
         root.persistCurrentChat();
         // Capture the transcript before clearing; the idle summary timer may not
         // have fired yet and the memory of this chat would be lost.
@@ -2090,6 +1747,13 @@ EOP_CACHE
     }
 
     function resetSessionState() {
+        root.clearReadGrants()
+        root.clearAttachment();
+        root.pendingCompaction = false;
+        root.postCompactHook = null;
+        queueDrainTimer.stop();
+        streamFlushTimer.stop();
+        requester.message = null;
         // Anything still queued belongs to the conversation being cleared
         root.clearQueue();
         // Destroy any live message objects to avoid leaking QML instances
@@ -2129,7 +1793,7 @@ EOP_CACHE
     // cut — the deferred request that armed the compaction re-enters here.
     property var postCompactHook: null
     function maybeCompactHistory() {
-        if (root.condensing || root.isGenerating) return;
+        if (!root.useGoogleHelpers || root.condensing || root.isGenerating) return;
         const model = models[currentModelId];
         const threshold = model?.api_format === "gemini"
             ? 131072
@@ -2144,7 +1808,7 @@ EOP_CACHE
         root.pendingCompaction = false;
         const keepCount = 6;
         const compressCount = root.messageIDs.length - keepCount;
-        if (compressCount < 3) return;
+        if (compressCount < 3) { requester.makeRequest(false); return; }
         let transcript = "";
         if (root.sessionSummary.length > 0) {
             transcript += `Existing Context Summary: ${root.sessionSummary}\n\n`;
@@ -2204,7 +1868,7 @@ EOP_CACHE
     function performSemanticSummary(transcript, countToRemove) {
         // Don't stack summarizer requests — wait for the in-flight one to finish
         if (summarizerProc.running || root.condensing) return;
-        const model = models[root.summarizerModelId];
+        const model = root.useGoogleHelpers ? models[root.summarizerModelId] : null;
         if (!model) {
             console.log("[AI] Summarizer model not found");
             return;
@@ -2221,18 +1885,12 @@ EOP_CACHE
         const endpoint = geminiStrategy.buildEndpoint(model).replace(":streamGenerateContent", ":generateContent");
         const apiKey = root.apiKeys ? (root.apiKeys[model.key_id] ?? "") : "";
         
-        // SECURITY HARDENING: Use in-memory bash heredoc for summarizer to protect API keys.
-        const curlCmd = `curl -s "${endpoint}" -H "Content-Type: application/json" --data '${CF.StringUtils.shellSingleQuoteEscape(JSON.stringify(summarizerData))}'`;
-        const escapedApiKey = CF.StringUtils.shellSingleQuoteEscape(apiKey);
-        const bashCommand = `bash <<'EOP_SUMMARIZER'\nexport ${root.apiKeyEnvVarName}='${escapedApiKey}'\n${curlCmd}\nEOP_SUMMARIZER\n`;
-        
         root.condensing = true;
         summarizerProc.countToRemove = countToRemove;
-        summarizerProc.command = ["bash", "-c", bashCommand];
-        summarizerProc.running = true;
+        summarizerProc.post(endpoint, summarizerData, "gemini", apiKey);
     }
 
-    Process {
+    AiRequest {
         id: summarizerProc
         property int countToRemove: 0
         property string buffer: ""
@@ -2259,15 +1917,14 @@ EOP_CACHE
                             "compress", true);
                     }
                 } catch (e) { console.log("[AI] Summarizer parse error:", e); }
-                // Whatever the summary did, the request that armed the
-                // compaction is still owed its turn.
-                if (root.postCompactHook) {
-                    const hook = root.postCompactHook;
-                    root.postCompactHook = null;
-                    hook();
-                }
             }
             summarizerProc.buffer = "";
+            // The requesting turn is still owed a reply on a failed summary.
+            if (root.postCompactHook) {
+                const hook = root.postCompactHook;
+                root.postCompactHook = null;
+                hook();
+            }
         }
     }
 
@@ -2364,7 +2021,7 @@ EOP_CACHE
         }
     }
 
-    Process {
+    AiRequest {
         id: backgroundMemoryProc
         property string chatName: ""
         property string buffer: ""
@@ -2401,7 +2058,7 @@ EOP_CACHE
 
     function generateMemorySummary(chatName, transcript) {
         if (backgroundMemoryProc.running) return;
-        const model = models[root.summarizerModelId];
+        const model = root.useGoogleHelpers ? models[root.summarizerModelId] : null;
         if (!model) return;
         const prompt = "You are a memory module. Summarize the following chat into a very brief, concise bullet point detailing the context, key decisions, and user's intent. Output ONLY the short summary in the same language as the chat, so it can be injected into the next chat session's memory.";
         const requestData = geminiStrategy.buildRequestData(model, [{ role: "user", rawContent: transcript }], prompt, 0.3, [], "", false, 0);
@@ -2410,13 +2067,8 @@ EOP_CACHE
         const apiKey = root.apiKeys ? (root.apiKeys[model.key_id] ?? "") : "";
         if (!apiKey) return;
         
-        const curlCmd = `curl -s "${endpoint}" -H "Content-Type: application/json" --data '${CF.StringUtils.shellSingleQuoteEscape(JSON.stringify(requestData))}'`;
-        const escapedApiKey = CF.StringUtils.shellSingleQuoteEscape(apiKey);
-        const bashCommand = `bash <<'EOP_MEMORY'\nexport ${root.apiKeyEnvVarName}='${escapedApiKey}'\n${curlCmd}\nEOP_MEMORY\n`;
-        
         backgroundMemoryProc.chatName = chatName;
-        backgroundMemoryProc.command = ["bash", "-c", bashCommand];
-        backgroundMemoryProc.running = true;
+        backgroundMemoryProc.post(endpoint, requestData, "gemini", apiKey);
     }
 
     // ---- automatic chat titles ---------------------------------------------
@@ -2445,7 +2097,7 @@ EOP_CACHE
         root.titleGenerated = true; // One attempt per chat, success or not
         root.currentChatTitle = root.fallbackTitle(firstUser);
 
-        const model = models[root.summarizerModelId];
+        const model = root.useGoogleHelpers ? models[root.summarizerModelId] : null;
         const apiKey = model ? (root.apiKeys?.[model.key_id] ?? "") : "";
         if (!model || !apiKey || titleProc.running) {
             root.persistCurrentChat();
@@ -2457,13 +2109,9 @@ EOP_CACHE
         const transcript = `User: ${firstUser.substring(0, 800)}\nAssistant: ${firstAssistant.substring(0, 400)}`;
         const requestData = geminiStrategy.buildRequestData(model, [{ role: "user", rawContent: transcript }], prompt, 0.3, [], "", false, 0);
         const endpoint = geminiStrategy.buildEndpoint(model).replace(":streamGenerateContent", ":generateContent");
-        const curlCmd = `curl -s "${endpoint}" -H "Content-Type: application/json" --data '${CF.StringUtils.shellSingleQuoteEscape(JSON.stringify(requestData))}'`;
-        const escapedApiKey = CF.StringUtils.shellSingleQuoteEscape(apiKey);
-
         titleProc.targetChatId = root.currentChatId;
         titleProc.buffer = "";
-        titleProc.command = ["bash", "-c", `bash <<'EOP_TITLE'\nexport ${root.apiKeyEnvVarName}='${escapedApiKey}'\n${curlCmd}\nEOP_TITLE\n`];
-        titleProc.running = true;
+        titleProc.post(endpoint, requestData, "gemini", apiKey);
     }
 
     function fallbackTitle(text) {
@@ -2472,7 +2120,7 @@ EOP_CACHE
         return clean.length > 40 ? clean.slice(0, 40).trim() + "…" : clean;
     }
 
-    Process {
+    AiRequest {
         id: titleProc
         property string targetChatId: ""
         property string buffer: ""
@@ -2527,17 +2175,8 @@ EOP_CACHE
 
 
 
-    Process {
+    AiRequest {
         id: requester
-        stdinEnabled: true
-        onRunningChanged: {
-            if (!requester.running || requester.pendingScript.length === 0) return;
-            requester.write(requester.pendingScript);
-            requester.pendingScript = "";
-            // Closing stdin is what tells bash the script has ended and to run it.
-            requester.stdinEnabled = false;
-        }
-        property list<string> baseCommand: ["bash", "-c"]
         property AiMessageData message
         property int retryCount: 0
         readonly property int maxRetries: 3
@@ -2549,8 +2188,23 @@ EOP_CACHE
         // this request is about to create.
         property var pendingVariants: []
         // Written to the process's stdin once it's up; see makeRequest.
-        property string pendingScript: ""
         property ApiStrategy currentStrategy
+        // One reviewed action per successfully completed stream. A late
+        // transport error must never release partially received arguments.
+        property var advertisedTools: []
+        property var queuedTool: null
+        property bool toolInvalid: false
+        property bool streamComplete: false
+        property bool dispatching: false
+        function collectTool(event) {
+            if (!event) return
+            if (event.invalidTool || event.error || event.errorCode) toolInvalid = true
+            if (event.functionCall) {
+                if (queuedTool) toolInvalid = true
+                queuedTool = event.functionCall
+            }
+            if (event.finished) streamComplete = true
+        }
 
         function markDone() {
             // Idempotent — strategies sometimes emit `finished:true` twice (e.g. Anthropic's
@@ -2595,14 +2249,14 @@ EOP_CACHE
             // Defer until the current streaming process exits — otherwise we'd reassign
             // requester.message mid-stream and the trailing `finished:true` chunk would
             // close the wrong (newly-created) message.
-            if (requester.running && !retry) {
+            if ((requester.running || requester.dispatching) && !retry) {
                 requester.dispatchAfterExit = true;
                 return;
             }
             // Soft compaction fires here: the armed flag from the finished turn
             // condenses the history before this request goes out, and the hook
             // re-enters makeRequest once the summary has landed.
-            if (root.pendingCompaction && !retry && !root.condensing) {
+            if (root.pendingCompaction && !retry && !root.condensing && root.useGoogleHelpers && !root.privateReply) {
                 root.runPendingCompaction();
                 return;
             }
@@ -2611,14 +2265,14 @@ EOP_CACHE
             // since the previous start. Retries are exempt — a 429 retry already
             // waits what the server demanded, which dwarfs this.
             const sinceLastStart = Date.now() - root.lastRequestStartMs;
-            const paceWait = root.minRequestIntervalMs - sinceLastStart;
+            const paceWait = root.googleAccount ? root.minRequestIntervalMs - sinceLastStart : 0;
             if (paceWait > 0 && !retry) {
                 pacingTimer.pendingRetry = retry;
                 pacingTimer.interval = paceWait;
                 pacingTimer.start();
                 return;
             }
-            root.noteRequestStart();
+            if (root.googleAccount) root.noteRequestStart();
             if (!retry) requester.retryCount = 0;
             requester.retryPending = false;
             requester.dispatchAfterExit = false;
@@ -2629,19 +2283,22 @@ EOP_CACHE
             root.generationSpeed = 0;
 
             const model = models[currentModelId];
-            if (!model) {
-                root.addMessage(Translation.tr("No model selected or model not found. Use /model to pick one."), root.interfaceRole);
+            if (!model || model.invalid || !root.catalog.ready(model)) {
+                root.addMessage(Translation.tr("Choose a configured model first"), root.interfaceRole);
                 return;
             }
 
-            // Fetch API keys if needed
-            if (model.requires_key && !KeyringStorage.loaded) KeyringStorage.fetchKeyringData();
-            
             requester.currentStrategy = root.currentApiStrategy;
-            requester.currentStrategy.reset(); // Reset strategy state
-
-            /* Put API key in environment variable */
-            if (model.requires_key) requester.environment[`${root.apiKeyEnvVarName}`] = root.apiKeys ? (root.apiKeys[model.key_id] ?? "") : ""
+            requester.currentStrategy.reset()
+            requester.queuedTool = null
+            requester.toolInvalid = false
+            requester.streamComplete = false
+            root.tokenCount.input = -1
+            root.tokenCount.output = -1
+            root.tokenCount.total = -1
+            root.tokenCount.cacheRead = 0
+            root.tokenCount.cacheWrite = 0
+            root.tokenCount.reasoningTokens = 0
 
             // Context compaction moved to markDone: the server's own token
             // count for the finished turn is the honest measure, and a fixed
@@ -2656,12 +2313,14 @@ EOP_CACHE
 
             // Inject session summary at the beginning if present
             if (root.sessionSummary.length > 0) {
-                const summaryMsg = root.aiMessageComponent.createObject(root, {
+                // Request-only messages are plain JS records. Parenting them
+                // to the singleton kept every augmented attachment in RAM.
+                const summaryMsg = {
                     "role": "user",
                     "rawContent": `[IMPORTANT CONTEXT SUMMARY OF PREVIOUS CONVERSATION PART: ${root.sessionSummary}]`,
                     "visibleToUser": false,
                     "done": true
-                });
+                };
                 filteredMessageArray.unshift(summaryMsg);
             }
 
@@ -2670,11 +2329,13 @@ EOP_CACHE
             // stays byte-identical between turns, which is the only way prompt
             // caching ever hits; this block is a few dozen tokens and is supposed
             // to change.
+            let submittedPath = "";
             for (let i = filteredMessageArray.length - 1; i >= 0; i--) {
                 const original = filteredMessageArray[i];
                 if (original.role !== "user" || (original.functionName ?? "").length > 0) continue;
                 const context = root.volatileContext(original.rawContent);
-                const augmented = root.aiMessageComponent.createObject(root, {
+                submittedPath = original.localFilePath || "";
+                const augmented = {
                     "role": "user",
                     "rawContent": `${original.rawContent}\n\n${context}`,
                     "fileMimeType": original.fileMimeType,
@@ -2684,22 +2345,33 @@ EOP_CACHE
                     "localFilePath": original.localFilePath,
                     "visibleToUser": false,
                     "done": true
-                });
+                };
                 filteredMessageArray[i] = augmented;
                 break;
             }
 
+            // Use a request-only copy. The message stored in the chat only
+            // says that a private tool result was supplied in a previous turn.
+            if (root.privateReply) {
+                const reply = root.privateReply
+                root.privateReply = null
+                const index = filteredMessageArray.length - 1
+                if (reply.scope === root.reviewScope && reply.message === filteredMessageArray[index]
+                        && !GlobalStates.screenLocked && !retry) {
+                    filteredMessageArray[index] = {role: "user", functionName: reply.message.functionName,
+                        functionResponse: reply.text, rawContent: "", visibleToUser: false, done: true}
+                }
+            }
             const toolsForFormat = root.tools[model.api_format] ?? root.tools["openai"];
-            const toolSet = root.withMcpTools(toolsForFormat[root.currentTool] ?? [], model.api_format);
+            const toolSet = model.supportsTools && !root.planMode
+                ? root.withMcpTools(toolsForFormat[root.effectiveTool] ?? [], model.api_format) : []
+            requester.advertisedTools = model.api_format === "gemini"
+                ? (toolSet[0]?.functionDeclarations ?? []).map(t => t.name)
+                : toolSet.map(t => t.name ?? t["function"]?.name).filter(Boolean)
             const promptForStrategy = root.currentApiStrategy.bringsOwnTools
                 ? root.personaPrompt : root.systemPrompt;
-            const data = root.currentApiStrategy.buildRequestData(model, filteredMessageArray, promptForStrategy, root.temperature, toolSet, root.pendingFilePath);
-            // console.log("[Ai] Request data: ", JSON.stringify(data, null, 2));
+            const data = root.currentApiStrategy.buildRequestData(model, filteredMessageArray, promptForStrategy, root.temperature, toolSet, submittedPath);
 
-            let requestHeaders = {
-                "Content-Type": "application/json",
-            }
-            
             /* Create local message object */
             if (!retry) {
                 requester.message = root.aiMessageComponent.createObject(root, {
@@ -2724,72 +2396,32 @@ EOP_CACHE
                 requester.message.done = false;
             }
 
-            /* Build header string for curl */ 
-            let headerString = Object.entries(requestHeaders)
-                .filter(([k, v]) => v && v.length > 0)
-                .map(([k, v]) => `-H '${k}: ${v}'`)
-                .join(' ');
-
-            // console.log("Request headers: ", JSON.stringify(requestHeaders));
-            // console.log("Header string: ", headerString);
-
-            /* Get authorization header from strategy */
-            const authHeader = requester.currentStrategy.buildAuthorizationHeader(root.apiKeyEnvVarName);
-            
-            /* Script shebang */
-            const scriptShebang = "#!/usr/bin/env bash\n";
-
-            /* Create command string */
-            //
-            // The payload goes in on stdin, not as an argument. Linux caps a
-            // single argv entry at 128KB regardless of how much room the whole
-            // argument list has, so `--data '<json>'` died with E2BIG — exit 126,
-            // reported as a connection error — the moment a conversation or an
-            // attached image pushed the JSON past that. A screenshot is a few
-            // hundred KB base64, so every one of them failed.
-            //
-            // The heredoc is quoted, so nothing inside it is expanded: the
-            // payload is data and is treated as data.
-            const payloadHeredoc = "EOP_AI_PAYLOAD";
-            const payload = JSON.stringify(data).split(payloadHeredoc).join("EOP_AI_PAYLOAD_");
-            let scriptRequestContent = ""
-            scriptRequestContent += `curl --no-buffer "${endpoint}"`
-                + ` ${headerString}`
-                + (authHeader ? ` ${authHeader}` : "")
-                + ` --data @- <<'${payloadHeredoc}'\n`
-                + payload + "\n"
-                + payloadHeredoc + "\n"
-
-            /* Send the request */
-            const scriptContent = requester.currentStrategy.finalizeScriptContent(scriptShebang + scriptRequestContent)
-            
-            // The script goes to bash on stdin, not as an argument.
-            //
-            // Nothing sensitive touches disk either way — that was the point of the
-            // heredoc — but a heredoc inside `bash -c "<script>"` is still one argv
-            // entry, and Linux caps a single entry at 128KB. Moving the payload off
-            // curl's argv wasn't enough: the payload is *inside* the script, so an
-            // attached photo blew the same limit one level up. The process then
-            // failed to exec with no exit code to report, which is why it sat on
-            // the typing dots forever with nothing in the log.
-            requester.pendingScript = scriptContent;
-            requester.command = ["bash", "-s"];
-            // Closed at the end of the previous request (that's what told bash to
-            // stop reading and run). Every request after the first one needs this
-            // set back to true, or the new process starts with stdin already
-            // disabled — the script never gets written, and bash just sits there
-            // forever with nothing to run and no way to signal it never will.
-            requester.stdinEnabled = true;
-            requester.running = true
+            if (model.api_format === "claude-code") {
+                requester.start(["bash", "-s"], requester.currentStrategy.finalizeScriptContent(""))
+            } else {
+                const key = model.requires_key ? root.apiKeys[model.key_id] : ""
+                Profiles.applyOptions(data, model)
+                requester.post(endpoint, data, model.api_format, key, true, model.useBearer)
+            }
         }
 
         stdout: SplitParser {
             onRead: data => {
-                if (data.length === 0) return;
+                if (!data.length || root.aborted || requester.retryPending || !requester.message) return
 
                 try {
                     const result = requester.currentStrategy.parseResponseLine(data, requester.message);
 
+                    if (result.cacheMiss && !root.aborted && !requester.retryPending) {
+                        const active = root.getModel()
+                        active.cachedContentKey = ""
+                        active.cachedContentName = ""
+                        active.cachedUntil = 0
+                        requester.retryPending = true
+                        retryTimer.interval = 100
+                        retryTimer.restart()
+                        return
+                    }
                     if ((result.errorCode === 503 || result.errorCode === 429) && requester.retryCount < requester.maxRetries) {
                         requester.retryCount++;
                         requester.retryPending = true;
@@ -2824,63 +2456,57 @@ EOP_CACHE
                         root.tokenCount.cacheRead = result.tokenUsage.cacheRead ?? 0;
                         root.tokenCount.cacheWrite = result.tokenUsage.cacheWrite ?? 0;
                         root.tokenCount.reasoningTokens = result.tokenUsage.reasoningTokens ?? 0;
-                        if (result.tokenUsage.total > 0) root.noteRequestOk();
+                        if (result.tokenUsage.total > 0 && root.googleAccount) root.noteRequestOk();
                     }
-                    if (result.functionCall) {
-                        // Flush content immediately before function call
-                        streamFlushTimer.flushNow();
-                        const callOwner = requester.message;
-                        callOwner.functionCall = result.functionCall;
-                        // The function call ends THIS turn — close it before dispatching, even if
-                        // the strategy also reports finished:true (which would otherwise close
-                        // the freshly-created next message instead).
-                        if (result.finished) {
-                            requester.markDone();
-                        }
-                        root.handleFunctionCall(result.functionCall.name, result.functionCall.args, callOwner);
-                    } else if (result.finished) {
-                        streamFlushTimer.flushNow();
-                        requester.markDone();
-                    } else {
-                        // Schedule debounced content flush
-                        streamFlushTimer.restart();
-                    }
-                    
+                    requester.collectTool(result)
+                    if (result.finished || result.functionCall) streamFlushTimer.flushNow()
+                    else streamFlushTimer.restart()
                 } catch (e) {
-                    console.log("[AI] Could not parse response: ", e);
-                    requester.message.rawContent += data;
-                    streamFlushTimer.restart();
+                    requester.toolInvalid = true
+                    console.warn("[AI] Invalid stream event")
                 }
             }
         }
 
         onExited: (exitCode, exitStatus) => {
-            streamFlushTimer.flushNow();
-            const result = requester.currentStrategy.onRequestFinished(requester.message);
-
-            if (requester.retryPending) return;
-
-            // Late functionCall (e.g. OpenAI tool call that didn't get a finish_reason chunk)
-            if (result && result.functionCall) {
-                const callOwner = requester.message;
-                callOwner.functionCall = result.functionCall;
-                requester.markDone();
-                root.handleFunctionCall(result.functionCall.name, result.functionCall.args, callOwner);
-            } else if (result && result.finished) {
-                requester.markDone();
-            } else if (!requester.message.done) {
-                requester.markDone();
+            const owner = requester.message
+            if (root.aborted || requester.retryPending || !owner) return
+            const result = requester.currentStrategy.onRequestFinished(owner)
+            requester.collectTool(result)
+            const call = requester.queuedTool
+            requester.queuedTool = null
+            if (call || result?.invalidTool || (requester.toolInvalid && !owner.rawContent)) {
+                if (!call || requester.toolInvalid || !requester.streamComplete || exitCode !== 0 || exitStatus !== 0
+                        || typeof call.name !== "string" || !call.name || (call.args !== undefined
+                            && (!call.args || typeof call.args !== "object" || Array.isArray(call.args)))) {
+                    owner.functionCall = null
+                    owner.functionCallParts = null
+                    owner.functionName = ""
+                    owner.rawContent += "\n\n" + Translation.tr("Incomplete or multiple tool calls. Nothing ran. Retry with one action.")
+                } else if (root.planMode || !requester.advertisedTools.includes(call.name)) {
+                    owner.functionCall = null
+                    owner.functionCallParts = null
+                    owner.functionName = ""
+                    owner.rawContent += "\n\n" + Translation.tr("This tool is disabled. Nothing ran.")
+                } else {
+                    owner.functionCall = call
+                    owner.functionName = call.name
+                    requester.dispatching = true
+                    try {
+                        root.handleFunctionCall(call.name, call.args ?? {}, owner)
+                    } finally {
+                        requester.dispatching = false
+                    }
+                }
             }
+            if (exitCode !== 0 && !owner.rawContent)
+                owner.rawContent = Translation.tr("**Connection error** (exit code %1). Check your network and API key.").arg(exitCode)
+            streamFlushTimer.flushNow()
+            requester.markDone()
 
             // Handle error responses
             if (requester.message.content.includes("API key not valid")) {
                 root.addApiKeyAdvice(models[requester.message.model]);
-            }
-
-            // Handle curl/network errors
-            if (exitCode !== 0 && requester.message.content.length === 0) {
-                requester.message.content = Translation.tr("**Connection error** (exit code %1). Check your network and API key.").arg(exitCode);
-                requester.message.rawContent = requester.message.content;
             }
 
             // Clean up fileBase64 to free memory (keep path only)
@@ -2895,7 +2521,11 @@ EOP_CACHE
             // mid-stream). Skip if the user aborted in the meantime.
             if (requester.dispatchAfterExit && !root.aborted) {
                 requester.dispatchAfterExit = false;
-                Qt.callLater(() => requester.makeRequest());
+                const chatId = root.currentChatId
+                Qt.callLater(() => {
+                    if (!root.aborted && chatId === root.currentChatId && owner === requester.message)
+                        requester.makeRequest()
+                })
             } else {
                 requester.dispatchAfterExit = false;
             }
@@ -2905,7 +2535,10 @@ EOP_CACHE
     Timer {
         id: retryTimer
         interval: 1000
-        onTriggered: requester.makeRequest(true)
+        onTriggered: {
+            if (requester.running) { interval = 100; restart() }
+            else if (requester.retryPending && !root.aborted) requester.makeRequest(true)
+        }
     }
 
     // Holds a fresh request back until the adaptive send gap has passed.
@@ -2977,9 +2610,9 @@ EOP_CACHE
         onTriggered: flushNow()
     }
 
-    function sendUserMessage(message) {
-        if (message.length === 0 && root.pendingFilePath.length === 0) return;
-        root.addMessage(message, "user");
+    function sendUserMessage(message, attachment = null) {
+        if (!message.length && !attachment) return;
+        root.addMessage(message, "user", attachment);
         requester.makeRequest();
     }
 
@@ -2991,73 +2624,75 @@ EOP_CACHE
     property string pendingFileMime: ""
     property string pendingFileBase64: ""
     property string pendingFileText: ""
-    readonly property bool attachmentEncoding: attachEncodeProc.running
+    property bool pendingFileTruncated: false
+    property var activeAttachment: null
+    readonly property bool attachmentEncoding: activeAttachment !== null
 
     function attachFile(filePath: string) {
-        const path = CF.FileUtils.trimFileProtocol(filePath);
-        // Attaching nothing means detaching. Two callers already assumed that —
-        // the ✕ on the attachment and Escape in the composer — and both silently
-        // did nothing, because this used to just return and leave the file on.
-        if (path.length === 0) {
-            root.clearAttachment();
-            return;
+        root.clearAttachment()
+        if (!filePath) return
+        let path = filePath
+        if (path.startsWith("file://")) {
+            try {
+                if (!/^file:\/\/(localhost)?\//i.test(path)) throw Error()
+                path = decodeURIComponent(path.replace(/^file:\/\/(localhost)?/i, ""))
+                if (path.includes("\0")) throw Error()
+            } catch (error) {
+                root.addMessage(Translation.tr("Invalid local file address"), root.interfaceRole)
+                return
+            }
         }
-        root.pendingFilePath = path;
-        root.pendingFileMime = "";
-        root.pendingFileBase64 = "";
-        root.pendingFileText = "";
-        attachEncodeProc.buffer = "";
-        attachEncodeProc.running = false;
-        attachEncodeProc.command = ["bash", "-c",
-            `set -e\n`
-            + `p='${CF.StringUtils.shellSingleQuoteEscape(path)}'\n`
-            + `[ -r "$p" ] || { echo '{"error":"cannot read that file"}'; exit 0; }\n`
-            + `m=$(file -b --mime-type "$p")\n`
-            // Images, audio and video go as bytes; everything else is read as
-            // text, which is what a model can actually do something with.
-            + `if echo "$m" | grep -qE '^(image|audio|video)/'; then\n`
-            + `  printf '{"mime":"%s","data":"%s"}\n' "$m" "$(base64 -w0 "$p")"\n`
-            + `else\n`
-            + `  head -c 100000 "$p" | python3 -c 'import json,sys; print(json.dumps({"mime": sys.argv[1], "text": sys.stdin.read()}))' "$m"\n`
-            + `fi\n`];
-        attachEncodeProc.running = true;
+        if (path.startsWith("~/")) path = Quickshell.env("HOME") + path.slice(1)
+        root.pendingFilePath = path
+        const job = attachmentJob.createObject(root, {path})
+        root.activeAttachment = job
+        job.running = true
     }
 
     function clearAttachment() {
-        // Stop the encode first. A big screenshot takes a moment to base64, and
-        // without this, detaching mid-encode let the process finish and write
-        // the bytes back over the fields we just cleared — an attachment with no
-        // path, which still went out with the next message.
-        attachEncodeProc.running = false;
-        attachEncodeProc.buffer = "";
-        root.pendingFilePath = "";
-        root.pendingFileMime = "";
-        root.pendingFileBase64 = "";
-        root.pendingFileText = "";
+        const job = root.activeAttachment
+        root.activeAttachment = null
+        if (job) {
+            job.running = false
+            job.destroy()
+        }
+        root.pendingFilePath = ""
+        root.pendingFileMime = ""
+        root.pendingFileBase64 = ""
+        root.pendingFileText = ""
+        root.pendingFileTruncated = false
     }
 
-    Process {
-        id: attachEncodeProc
-        property string buffer: ""
-        stdout: StdioCollector {
-            onStreamFinished: attachEncodeProc.buffer = text
-        }
-        onExited: exitCode => {
-            try {
-                const parsed = JSON.parse(attachEncodeProc.buffer);
-                if (parsed.error) {
-                    root.addMessage(Translation.tr("Could not read that file: %1").arg(parsed.error), root.interfaceRole);
-                    root.clearAttachment();
-                    return;
+    Component {
+        id: attachmentJob
+        Process {
+            id: job
+            required property string path
+            command: ["python3", Quickshell.shellPath("scripts/ai/read_attachment.py"), path]
+            stdout: StdioCollector {
+                onStreamFinished: {
+                    if (root.activeAttachment !== job) return
+                    let result
+                    try { result = JSON.parse(text) } catch (e) { result = null }
+                    if (!result?.mime || !(result.data || result.text)) {
+                        const messages = {
+                            size: Translation.tr("Inline media must be 32 MiB or smaller"),
+                            regular: Translation.tr("Choose a regular file"),
+                            empty: Translation.tr("That file is empty"),
+                            binary: Translation.tr("Unsupported binary file")
+                        }
+                        root.clearAttachment()
+                        root.addMessage(messages[result?.error] || Translation.tr("Could not read that attachment."), root.interfaceRole)
+                        return
+                    }
+                    root.pendingFileMime = result.mime
+                    root.pendingFileBase64 = result.data ?? ""
+                    root.pendingFileText = result.text ?? ""
+                    root.pendingFileTruncated = !!result.truncated
+                    root.activeAttachment = null
+                    job.destroy()
                 }
-                root.pendingFileMime = parsed.mime ?? "";
-                root.pendingFileBase64 = parsed.data ?? "";
-                root.pendingFileText = parsed.text ?? "";
-            } catch (e) {
-                root.addMessage(Translation.tr("Could not read that attachment."), root.interfaceRole);
-                root.clearAttachment();
             }
-            attachEncodeProc.buffer = "";
         }
     }
 
@@ -3160,170 +2795,223 @@ EOP_CACHE
         root.messageIDs = [...root.messageIDs, id];
     }
 
+    // A grant is ephemeral and only covers one file version, range, chat
+    // and recipient. Never store tickets or their raw results in chat history.
+    property var readGrants: []
+    property var privateReply: null
+    readonly property string reviewScope: JSON.stringify([currentChatId, currentModelId, permissionMode,
+        models[currentModelId]?.endpoint, models[currentModelId]?.key_id, Config.options.policies.ai])
+    readonly property string recipient: {
+        const model = models[currentModelId]
+        const host = String(model?.endpoint ?? "").split("/")[2] ?? ""
+        return [model?.name, host].filter(Boolean).join(" · ")
+    }
+    onReviewScopeChanged: clearReadGrants()
+    Connections {
+        target: GlobalStates
+        function onScreenLockedChanged() { if (GlobalStates.screenLocked) root.clearReadGrants() }
+    }
+    function clearReadGrants() {
+        readGrants = []
+        privateReply = null
+    }
+    function currentSetting(key) {
+        return key.split(".").reduce((obj, part) => obj?.[part], Config.options)
+    }
+    function undoSetting(message) {
+        const record = message?.settingUndo
+        if (!record) return
+        message.settingUndo = null
+        if (root.currentSetting(record.key) !== record.next) {
+            message.commandOutput = Translation.tr("This setting has changed since then.")
+            return
+        }
+        Config.setNestedValue(record.key, record.before)
+        message.commandVerdict = Translation.tr("Previous value restored")
+        message.commandOutput = record.key + " = " + JSON.stringify(record.before)
+    }
+
+    function actionName(name, fallback) {
+        switch (name) {
+        case "read_file": return Translation.tr("Read file")
+        case "edit_file": return Translation.tr("Edit file")
+        case "write_file": return Translation.tr("Write file")
+        case "list_files": return Translation.tr("List files")
+        case "search_files": return Translation.tr("Search files")
+        case "set_shell_config": return Translation.tr("Change setting")
+        default: return fallback
+        }
+    }
+
+    function reviewAction(name, args, message, external = false) {
+        if (!message || root.aborted) return
+        const shell = name === "run_shell_command"
+        const setting = name === "set_shell_config"
+        const reading = ["read_file", "list_files", "search_files"].includes(name)
+        const pattern = args?.pattern ?? ""
+        const target = shell ? args.command : external ? name : setting ? args.key
+            : args.path || (["list_files", "search_files"].includes(name) ? "~" : "")
+        const spec = root.toolSpecs.find(s => s.name === name)
+        if (typeof target !== "string" || !target.trim() || typeof pattern !== "string"
+                || (["search_files", "list_files"].includes(name) && !pattern)
+                || (name === "write_file" && typeof args.content !== "string")
+                || (name === "edit_file" && (typeof args.old_string !== "string" || !args.old_string
+                    || typeof args.new_string !== "string" || (args.replace_all !== undefined && typeof args.replace_all !== "boolean")))
+                || (shell && target.includes("\u0000"))
+                || (name === "search_files" && args.glob !== undefined && typeof args.glob !== "string")
+                || (setting && (args.value === undefined || !root.validConfigField(target)))) {
+            addFunctionOutputMessage(name, Translation.tr("Invalid tool arguments. Check the target and value."))
+            requester.makeRequest()
+            return
+        }
+
+        message.commandTitle = shell ? "" : root.actionName(name, spec?.label || name)
+        message.commandShowPrompt = shell
+        message.commandText = setting ? target + " = " + JSON.stringify(args.value)
+            : external ? name + "\n" + JSON.stringify(args, null, 2)
+            : pattern ? target + "\n" + pattern : target
+        if (name === "read_file" && (args.offset !== undefined || args.limit !== undefined))
+            message.commandText += "\n" + Translation.tr("From line %1 · up to %2 lines").arg(args.offset ?? 1).arg(args.limit ?? 2000)
+        if (name === "search_files" && args.glob)
+            message.commandText += "\n" + args.glob
+        if (name === "edit_file" && args.replace_all === true)
+            message.commandText += "\n" + Translation.tr("Replace every match")
+        message.commandOutput = name === "write_file" ? args.content || Translation.tr("Empty file")
+            : name === "edit_file" ? "- " + args.old_string + "\n+ " + args.new_string : ""
+        message.commandExitCode = 0
+        message.functionName = name
+        message.commandAutoApproved = false
+        message.commandExternal = external
+        message.commandArgs = JSON.parse(JSON.stringify(args))
+        if (root.planMode) {
+            message.commandState = "rejected"
+            message.commandVerdict = Translation.tr("Plan mode — nothing runs")
+            addFunctionOutputMessage(name, message.commandVerdict)
+            requester.makeRequest()
+            return
+        }
+        message.functionPending = true
+        message.commandState = "checking"
+        message.commandVerdict = ""
+        const chatId = root.currentChatId
+        const scope = root.reviewScope
+        message.readOffer = null
+        root.commandSafety.evaluate(external ? "mcp" : name, target, pattern,
+            (allow, verdict, decision) => {
+                if (!message || !message.functionPending || root.aborted || chatId !== root.currentChatId) return
+                if (decision?.ticket && scope === root.reviewScope && !GlobalStates.screenLocked) {
+                    message.readOffer = {scope, ticket: decision.ticket, kind: name,
+                        offset: decision.offset, limit: decision.limit, path: decision.path}
+                    if (!allow) verdict = Translation.tr("The requested text will be sent to %1.").arg(root.recipient)
+                }
+                message.commandVerdict = verdict
+                message.commandState = "pending"
+                if (root.planMode) {
+                    root.rejectCommand(message)
+                    return
+                }
+                if (!allow || scope !== root.reviewScope) return
+                if (decision.reason !== "yolo") {
+                    if (external || !(shell || reading || setting)) return
+                    if (setting && (decision.reason !== "adjust" || decision.key !== args.key)) return
+                    if (decision.ticket && (!message.readOffer || !root.readGrants.includes(decision.ticket))) return
+                }
+                message.commandAutoApproved = true
+                root.approveCommand(message, decision)
+            }, {value: setting ? args.value : undefined, offset: args.offset, limit: args.limit,
+                grants: root.readGrants})
+    }
+
+    function validConfigField(key) {
+        if (typeof key !== "string" || !/^[A-Za-z]\w*(\.[A-Za-z]\w*)*$/.test(key)
+                || /^(ai|policies)\./.test(key)) return false
+        let field = Config.options
+        for (const part of key.split(".")) {
+            if (part in Object.prototype || !field || typeof field !== "object") return false
+            field = field[part]
+        }
+        return ["string", "number", "boolean"].includes(typeof field)
+    }
+
     function rejectCommand(message: AiMessageData) {
-        if (!message.functionPending) return;
-        message.functionPending = false;
-        message.commandState = "rejected";
-        addFunctionOutputMessage(message.functionName, Translation.tr("Command rejected by user"));
-        requester.makeRequest();
+        if (!message?.functionPending) return
+        if (message.commandState === "checking") commandSafety.cancel()
+        message.functionPending = false
+        message.commandState = "rejected"
+        message.readOffer = null
+        message.commandArgs = null
+        addFunctionOutputMessage(message.functionName, Translation.tr("Command rejected by user"))
+        requester.makeRequest()
     }
 
-    function approveCommand(message: AiMessageData) {
-        if (!message.functionPending) return;
-        message.functionPending = false;
-        message.commandState = "running";
-
-        // Instead of creating a separate function output message,
-        // we'll track output directly on the assistant message
-        commandExecutionProc.assistantMessage = message;
-        commandExecutionProc.outputMessage = createFunctionOutputMessage(message.functionName, "", false);
-        const id = idForMessage(commandExecutionProc.outputMessage);
-        root.messageByID[id] = commandExecutionProc.outputMessage; // Set object FIRST
-        root.messageIDs = [...root.messageIDs, id]; // Then trigger the list update
-
-        // A file tool has already turned its arguments into the script that will
-        // carry them out; a shell command is its own script.
-        commandExecutionProc.shellCommand = (message.commandRunScript ?? "").length > 0
-            ? message.commandRunScript
-            : message.functionCall.args.command;
-        commandExecutionProc.running = true;
-    }
-
-    /**
-     * Turn a file tool's arguments into a command, plus the one-liner the
-     * transcript shows for it.
-     *
-     * Arguments reach the shell through a python heredoc rather than being
-     * pasted into a command line — a path or a pattern is model output, and
-     * model output inside `bash -c` is an injection waiting to happen. Only the
-     * heredoc delimiter has to be kept out of the payload.
-     */
-    function _pyScript(body: string, argsObject: var): string {
-        const payload = JSON.stringify(argsObject).split("FI_PY_EOF").join("FI_PY_");
-        return "python3 - <<'FI_PY_EOF'\n"
-            + "import json,sys,os,re,glob,subprocess\n"
-            + `A = json.loads(r'''${payload.split("'''").join("")}''')\n`
-            + body + "\nFI_PY_EOF\n";
-    }
-
-    function buildReadOnlyToolCommand(name: string, args: var): var {
-        if (name === "read_file") {
-            const path = args.path ?? "";
-            if (path.length === 0) return { error: Translation.tr("Must provide `path`.") };
-            const offset = Math.max(1, parseInt(args.offset ?? 1) || 1);
-            const limit = Math.max(1, Math.min(2000, parseInt(args.limit ?? 2000) || 2000));
-            return {
-                display: path + (args.offset ? ` (from line ${offset})` : ""),
-                command: root._pyScript(
-                    "p = os.path.expanduser(A['path'])\n"
-                    + "if not os.path.isfile(p): print('No such file: ' + p); sys.exit(0)\n"
-                    + "with open(p, errors='replace') as f: lines = f.readlines()\n"
-                    + "start = A['offset'] - 1\n"
-                    + "sel = lines[start:start + A['limit']]\n"
-                    + "if not sel: print('(no lines in that range; file has %d)' % len(lines))\n"
-                    + "for i, l in enumerate(sel, start + 1): print('%6d\\t%s' % (i, l.rstrip('\\n')))\n"
-                    + "if start + A['limit'] < len(lines): print('... %d more lines' % (len(lines) - start - A['limit']))",
-                    { path: path, offset: offset, limit: limit })
-            };
+    function approveCommand(message, decision = null, rememberRead = false) {
+        if (!message?.functionPending || message.commandState !== "pending" || root.aborted) return
+        if (root.planMode) { root.rejectCommand(message); return }
+        const args = message.commandArgs
+        if (!args) return
+        const grant = message.readOffer
+        if (grant && (grant.scope !== root.reviewScope || GlobalStates.screenLocked)) {
+            root.rejectCommand(message)
+            return
         }
-        if (name === "list_files") {
-            const pattern = args.pattern ?? "";
-            if (pattern.length === 0) return { error: Translation.tr("Must provide `pattern`.") };
-            return {
-                display: pattern + (args.path ? ` in ${args.path}` : ""),
-                command: root._pyScript(
-                    "base = os.path.expanduser(A['path'])\n"
-                    + "hits = glob.glob(os.path.join(base, A['pattern']), recursive=True)\n"
-                    + "hits = [h for h in hits if os.path.isfile(h)]\n"
-                    + "hits.sort(key=lambda h: -os.path.getmtime(h))\n"
-                    + "print('\\n'.join(hits[:200]) if hits else 'No files matched.')\n"
-                    + "if len(hits) > 200: print('... %d more' % (len(hits) - 200))",
-                    { pattern: pattern, path: args.path ?? Quickshell.env("HOME") })
-            };
+        if (grant && rememberRead && root.permissionMode === "auto" && !readGrants.includes(grant.ticket))
+            readGrants = [...readGrants.slice(-31), grant.ticket]
+        message.readOffer = null
+        message.commandArgs = null
+        message.functionPending = false
+        message.commandState = "running"
+        const name = message.functionName
+        if (message.commandExternal) {
+            root.mcpOwner = message
+            root.mcp.callTool(name, args)
+            return
         }
-        if (name === "search_files") {
-            const pattern = args.pattern ?? "";
-            if (pattern.length === 0) return { error: Translation.tr("Must provide `pattern`.") };
-            return {
-                display: pattern + (args.path ? ` in ${args.path}` : ""),
-                command: root._pyScript(
-                    "cmd = ['grep','-rnE','--',A['pattern'],os.path.expanduser(A['path'])]\n"
-                    + "if A['glob']: cmd[1:2] = ['-rnE','--include=' + A['glob']]\n"
-                    + "r = subprocess.run(cmd, capture_output=True, text=True)\n"
-                    + "out = r.stdout.splitlines()\n"
-                    + "print('\\n'.join(out[:200]) if out else 'No matches.')\n"
-                    + "if len(out) > 200: print('... %d more matches' % (len(out) - 200))",
-                    { pattern: pattern, path: args.path ?? Quickshell.env("HOME"), glob: args.glob ?? "" })
-            };
-        }
-        return { error: Translation.tr("Unknown read tool: %1").arg(name) };
-    }
-
-    function buildWriteToolCommand(name: string, args: var): var {
-        const path = args.path ?? "";
-        if (path.length === 0) return { error: Translation.tr("Must provide `path`.") };
-        if (name === "write_file") {
-            const content = args.content ?? "";
-            const lineCount = content.split("\n").length;
-            return {
-                display: path,
-                judgeText: `write ${lineCount} lines to ${path}`,
-                preview: content.length > 1200 ? content.slice(0, 1200) + "\n…" : content,
-                command: root._pyScript(
-                    "p = os.path.expanduser(A['path'])\n"
-                    + "os.makedirs(os.path.dirname(p) or '.', exist_ok=True)\n"
-                    + "existed = os.path.isfile(p)\n"
-                    + "open(p,'w').write(A['content'])\n"
-                    + "print(('Overwrote ' if existed else 'Created ') + p + ' (%d lines)' % A['content'].count(chr(10)))",
-                    { path: path, content: content })
-            };
-        }
-        const oldStr = args.old_string ?? "";
-        const newStr = args.new_string ?? "";
-        if (oldStr.length === 0) return { error: Translation.tr("Must provide `old_string`.") };
-        return {
-            display: path,
-            judgeText: `edit ${path}`,
-            preview: `- ${oldStr.split("\n")[0]}\n+ ${newStr.split("\n")[0]}`,
-            command: root._pyScript(
-                "p = os.path.expanduser(A['path'])\n"
-                + "if not os.path.isfile(p): print('No such file: ' + p); sys.exit(1)\n"
-                + "s = open(p, errors='replace').read()\n"
-                + "n = s.count(A['old'])\n"
-                + "if n == 0: print('old_string not found in ' + p); sys.exit(1)\n"
-                + "if n > 1 and not A['all']: print('old_string appears %d times; pass replace_all or make it unique' % n); sys.exit(1)\n"
-                + "s = s.replace(A['old'], A['new']) if A['all'] else s.replace(A['old'], A['new'], 1)\n"
-                + "open(p,'w').write(s)\n"
-                + "print('Replaced %d occurrence(s) in %s' % (n if A['all'] else 1, p))",
-                { path: path, old: oldStr, new: newStr, all: args.replace_all === true })
-        };
-    }
-
-    Process {
-        id: readToolProc
-        property AiMessageData message
-        property string functionName: ""
-        property string collected: ""
-        stdout: SplitParser {
-            onRead: (line) => { readToolProc.collected += line + "\n"; }
-        }
-        onExited: (exitCode, exitStatus) => {
-            const out = readToolProc.collected.trim();
-            if (readToolProc.message) {
-                readToolProc.message.commandOutput = out.length > 4000 ? out.slice(0, 4000) + "\n…" : out;
-                readToolProc.message.commandExitCode = exitCode;
-                readToolProc.message.commandState = exitCode === 0 ? "done" : "failed";
+        if (name === "set_shell_config") {
+            try {
+                if (!root.validConfigField(args.key)) throw new Error("Invalid setting")
+                const before = root.currentSetting(args.key)
+                const value = decision?.reason === "adjust" ? decision.value : args.value
+                Config.setNestedValue(args.key, value)
+                const next = root.currentSetting(args.key)
+                if (decision?.reason === "adjust" && next !== value) throw new Error("Setting did not apply")
+                if (before !== next) message.settingUndo = {key: args.key, before, next}
+                message.commandState = "done"
+                addFunctionOutputMessage(name, Translation.tr("Config updated: %1 = %2").arg(args.key).arg(String(next)))
+            } catch (e) {
+                message.commandState = "failed"
+                message.commandExitCode = 1
+                addFunctionOutputMessage(name, Translation.tr("Could not update this setting"))
             }
-            root.addFunctionOutputMessage(readToolProc.functionName,
-                out.length > 0 ? out : Translation.tr("(no output)"));
-            readToolProc.collected = "";
-            if (root.aborted) { root.aborted = false; return; }
-            requester.makeRequest();
+            requester.makeRequest()
+            return
+        }
+
+        commandExecutionProc.assistantMessage = message
+        commandExecutionProc.privateScope = grant?.scope ?? ""
+        commandExecutionProc.scrubber = decision && decision.reason !== "yolo" && !grant ? {} : null
+        commandExecutionProc.collectedOutput = decision?.reason === "summary" ? "[Process arguments hidden]\n" : ""
+        commandExecutionProc.outputMessage = createFunctionOutputMessage(name, "", false)
+        const id = idForMessage(commandExecutionProc.outputMessage)
+        root.messageByID[id] = commandExecutionProc.outputMessage
+        root.messageIDs = [...root.messageIDs, id]
+        if (name === "run_shell_command" && !grant) {
+            const script = decision?.script || args.command
+            const launcher = ["/usr/bin/env", "-u", "BASH_ENV", "-u", "RIPGREP_CONFIG_PATH",
+                "-u", "NODE_OPTIONS", "-u", "MAKEFLAGS", "-u", "MAKEFILES", "-u", "SHELLOPTS"]
+            // Auto only runs the reviewer's canonical script. Bound large
+            // diagnostics and keep errors from a failed pipeline observable.
+            if (decision?.script) launcher.push("PATH=/usr/bin:/bin", "/usr/bin/timeout", "-k", "2", "12")
+            launcher.push("/usr/bin/bash", "--noprofile", "--norc", "-s")
+            commandExecutionProc.start(launcher, "exec 2>&1\n" + (decision?.script ? "set -o pipefail\n" : "") + script + "\n")
+        } else {
+            const payload = {kind: name, args, path: decision?.path ?? "", auto: !!decision?.path, grant}
+            commandExecutionProc.start(["/usr/bin/python3", "-I", "-S",
+                Quickshell.shellPath("scripts/ai/file_tool.py")], JSON.stringify(payload))
         }
     }
 
-    // Command safety pipeline (whitelist / blacklist / Gemini judge / YOLO + audit log)
-    property CommandSafety commandSafety: CommandSafety {}
+    readonly property CommandSafety commandSafety: CommandSafety { mode: root.permissionMode }
+    property AiMessageData mcpOwner
 
     // Durable facts the model was asked to keep (see AiMemory). Small and rarely
     // changed, so it earns its place in the cached prefix — unlike a rolling
@@ -3333,14 +3021,15 @@ EOP_CACHE
     // MCP servers and the tools they contribute (see McpManager).
     property McpManager mcp: McpManager {
         onCallFinished: (toolName, ok, text) => {
+            const owner = root.mcpOwner
+            if (!owner || owner.functionName !== toolName) return
+            root.mcpOwner = null
+            owner.commandState = ok ? "done" : "failed"
+            owner.commandOutput = String(text ?? "").slice(-1400)
             root.addFunctionOutputMessage(toolName, ok ? text : `Error: ${text}`);
-            if (root.aborted) { root.aborted = false; return; }
+            if (root.aborted) return
             requester.makeRequest();
         }
-    }
-
-    function isDangerousCommand(cmd) {
-        return commandSafety.isBlacklisted(cmd);
     }
 
     // Kept for /yolo, but it moves the permission mode rather than reaching past
@@ -3354,24 +3043,26 @@ EOP_CACHE
         }
     }
 
-    Process {
+    AiRequest {
         id: commandExecutionProc
-        property string shellCommand: ""
         property AiMessageData assistantMessage
         property AiMessageData outputMessage
         property string collectedOutput: ""
+        property string privateScope: ""
+        property var scrubber: null
         property int maxOutputChars: 8000 // Truncate command output to prevent huge context
-        command: ["bash", "-c", shellCommand]
         stdout: SplitParser {
             onRead: (output) => {
                 // Strip ANSI escape codes (colors, cursor moves, etc)
-                const cleanOutput = output.replace(/\u001b\[[0-9;]*[a-zA-Z]/g, "");
-                
-                commandExecutionProc.collectedOutput += cleanOutput + "\n";
+                if (!commandExecutionProc.outputMessage || root.aborted) return
+                const cleanOutput = output.slice(0, 16384).replace(/\u001b\[[0-9;]*[a-zA-Z]/g, "")
+                const state = commandExecutionProc.scrubber
+                commandExecutionProc.collectedOutput += (state ? ToolOutput.scrub(state, cleanOutput) : cleanOutput) + "\n"
                 // Truncate if too large — keep last N chars
                 if (commandExecutionProc.collectedOutput.length > commandExecutionProc.maxOutputChars) {
                     commandExecutionProc.collectedOutput = "[...truncated...]\n" + commandExecutionProc.collectedOutput.slice(-commandExecutionProc.maxOutputChars);
                 }
+                if (commandExecutionProc.privateScope) return
                 // Update the hidden function output message for API context
                 commandExecutionProc.outputMessage.functionResponse = commandExecutionProc.collectedOutput;
                 const outputContent = `[[ Output of ${commandExecutionProc.outputMessage.functionName} ]]\n\n${commandExecutionProc.collectedOutput}`;
@@ -3387,6 +3078,19 @@ EOP_CACHE
         onExited: (exitCode, exitStatus) => {
             // The output/assistant messages may have been destroyed by clearMessages /
             // abortAll while the process was running — guard every access.
+            if (commandExecutionProc.privateScope && commandExecutionProc.outputMessage) {
+                const scope = commandExecutionProc.privateScope
+                if (scope === root.reviewScope && !root.aborted && !GlobalStates.screenLocked && exitCode === 0) {
+                    root.privateReply = {scope, message: commandExecutionProc.outputMessage,
+                        text: commandExecutionProc.collectedOutput}
+                    commandExecutionProc.collectedOutput = Translation.tr("Private result sent once. No copy in tool history.")
+                } else {
+                    commandExecutionProc.collectedOutput = Translation.tr("Private result withheld. Check the file and recipient.")
+                }
+                commandExecutionProc.outputMessage.functionResponse = commandExecutionProc.collectedOutput + "\n"
+            }
+            commandExecutionProc.privateScope = ""
+            commandExecutionProc.scrubber = null
             if (commandExecutionProc.outputMessage) {
                 commandExecutionProc.outputMessage.functionResponse += `[[ Command exited with code ${exitCode} (${exitStatus}) ]]\n`;
             }
@@ -3397,7 +3101,7 @@ EOP_CACHE
                 msg.commandState = exitCode === 0 ? "done" : "failed";
             }
             commandExecutionProc.collectedOutput = "";
-            if (root.aborted) { root.aborted = false; return; }
+            if (root.aborted) return
             requester.makeRequest();
         }
     }
@@ -3456,7 +3160,7 @@ EOP_CACHE
                         webSearchProc.message.pendingToolQueries.filter(q => q !== webSearchProc.query);
                 }
                 root.addFunctionOutputMessage(webSearchProc.functionName, response);
-                if (root.aborted) { root.aborted = false; return; }
+                if (root.aborted) return
                 requester.makeRequest();
             }
         }
@@ -3497,7 +3201,7 @@ EOP_CACHE
                         fetchUrlProc.message.pendingToolQueries.filter(q => q !== fetchUrlProc.url);
                 }
                 root.addFunctionOutputMessage(fetchUrlProc.functionName, response);
-                if (root.aborted) { root.aborted = false; return; }
+                if (root.aborted) return
                 requester.makeRequest();
             }
         }
@@ -3512,11 +3216,16 @@ EOP_CACHE
     function withMcpTools(builtin, apiFormat) {
         const declarations = root.mcp?.toolDeclarations ?? [];
         if (declarations.length === 0) return builtin;
-        if (root.currentTool !== "functions") return builtin;
+        if (root.effectiveTool !== "functions") return builtin;
 
         if (apiFormat === "gemini") {
             const base = builtin?.[0]?.functionDeclarations ?? [];
             return [{ "functionDeclarations": [...base, ...declarations] }];
+        }
+        if (apiFormat === "anthropic") {
+            return [...builtin, ...declarations.map(tool => ({
+                name: tool.name, description: tool.description, input_schema: tool.parameters
+            }))]
         }
         return [...builtin, ...declarations.map(tool => ({
             "type": "function",
@@ -3533,8 +3242,7 @@ EOP_CACHE
         // first: a server is free to offer something called run_shell_command,
         // and the prefix is what disambiguates it.
         if (root.mcp?.isMcpTool(name)) {
-            message.functionName = name;
-            root.mcp.callTool(name, args ?? {});
+            root.reviewAction(name, args ?? {}, message, true)
             return;
         }
 
@@ -3581,19 +3289,14 @@ EOP_CACHE
             fetchUrlProc.running = true;
         } else if (name === "get_shell_config") {
             const configJson = CF.ObjectUtils.toPlainObject(Config.options)
+            // No service credentials, MCP environment variables or private
+            // server URLs in the config tool response.
+            delete configJson.ai
+            delete configJson.policies
             addFunctionOutputMessage(name, JSON.stringify(configJson));
             requester.makeRequest();
         } else if (name === "set_shell_config") {
-            if (!args.key || !args.value) {
-                addFunctionOutputMessage(name, Translation.tr("Invalid arguments. Must provide `key` and `value`."));
-                requester.makeRequest();
-                return;
-            }
-            const key = args.key;
-            const value = args.value;
-            Config.setNestedValue(key, value);
-            addFunctionOutputMessage(name, Translation.tr("Config updated: %1 = %2").arg(key).arg(value));
-            requester.makeRequest();
+            root.reviewAction(name, args ?? {}, message)
         } else if (name === "remember") {
             const fact = args?.fact ?? "";
             const stored = root.memory.remember(fact);
@@ -3618,110 +3321,8 @@ EOP_CACHE
                 ? Translation.tr("Forgotten.")
                 : Translation.tr("No entry with that id. Call `recall_memory` for the current list."));
             requester.makeRequest();
-        } else if (name === "read_file" || name === "list_files" || name === "search_files") {
-            // Read-only, so they run without asking — the same way Claude Code's
-            // Read, Glob and Grep don't stop to ask. They still show up as steps.
-            const spec = root.toolSpecs.find(s => s.name === name);
-            const built = root.buildReadOnlyToolCommand(name, args ?? {});
-            if (built.error) {
-                addFunctionOutputMessage(name, built.error);
-                requester.makeRequest();
-                return;
-            }
-            message.commandTitle = spec?.label ?? name;
-            message.commandShowPrompt = false;
-            message.commandText = built.display;
-            message.commandOutput = "";
-            message.commandExitCode = 0;
-            message.commandVerdict = "";
-            message.commandState = "running";
-            message.functionName = name;
-            readToolProc.message = message;
-            readToolProc.functionName = name;
-            readToolProc.collected = "";
-            readToolProc.command = ["bash", "-c", built.command];
-            readToolProc.running = true;
-        } else if (name === "write_file" || name === "edit_file") {
-            const spec = root.toolSpecs.find(s => s.name === name);
-            const built = root.buildWriteToolCommand(name, args ?? {});
-            if (built.error) {
-                addFunctionOutputMessage(name, built.error);
-                requester.makeRequest();
-                return;
-            }
-            message.commandTitle = spec?.label ?? name;
-            message.commandShowPrompt = false;
-            message.commandText = built.display;
-            message.commandOutput = built.preview;
-            message.commandExitCode = 0;
-            message.commandState = "pending";
-            message.functionPending = true;
-            message.functionName = name;
-            message.commandRunScript = built.command;
-
-            if (root.planMode) {
-                message.commandState = "rejected";
-                message.commandVerdict = Translation.tr("Plan mode — nothing is written");
-                message.functionPending = false;
-                addFunctionOutputMessage(name, Translation.tr(
-                    "Plan mode is on, so nothing was written. Do not try again. "
-                    + "Describe the change instead."));
-                requester.makeRequest();
-                return;
-            }
-
-            // Changing a file on disk is as consequential as a shell command, so
-            // it goes through the same gate rather than around it.
-            const geminiKey = root.apiKeys ? (root.apiKeys["gemini"] ?? "") : "";
-            commandSafety.evaluate(built.judgeText, geminiKey,
-                reason => {
-                    message.commandVerdict = reason;
-                    message.commandAutoApproved = true;
-                    root.approveCommand(message);
-                },
-                reason => {
-                    message.commandVerdict = reason;
-                    message.commandAutoApproved = false;
-                });
-        } else if (name === "run_shell_command") {
-            if (!args.command || args.command.length === 0) {
-                addFunctionOutputMessage(name, Translation.tr("Invalid arguments. Must provide `command`."));
-                return;
-            }
-            // Plan mode never runs anything. Refusing at the tool boundary rather
-            // than trusting the prompt means it holds even when the model forgets.
-            if (root.planMode) {
-                message.commandText = args.command;
-                message.commandState = "rejected";
-                message.commandVerdict = Translation.tr("Plan mode — nothing runs");
-                addFunctionOutputMessage(name, Translation.tr(
-                    "Plan mode is on, so no command was run. Do not try again. "
-                    + "Write out the plan instead: the commands you would run, in order, "
-                    + "each with one line on what it does and what it changes."));
-                requester.makeRequest();
-                return;
-            }
-
-            message.commandText = args.command;
-            message.commandOutput = "";
-            message.commandExitCode = 0;
-            message.commandVerdict = "";
-            message.commandState = "pending";
-            message.functionPending = true;
-            message.functionName = name; // Ensure functionName is set for UI usage
-
-            // Three-tier safety pipeline: YOLO / blacklist / Gemini judge (see CommandSafety.qml)
-            const geminiKey = root.apiKeys ? (root.apiKeys["gemini"] ?? "") : "";
-            commandSafety.evaluate(args.command, geminiKey,
-                reason => { // allow
-                    message.commandVerdict = reason;
-                    message.commandAutoApproved = true;
-                    root.approveCommand(message);
-                },
-                reason => { // confirm — leave the Approve/Reject buttons up for the user
-                    message.commandVerdict = reason;
-                    message.commandAutoApproved = false;
-                });
+        } else if (["read_file", "list_files", "search_files", "edit_file", "write_file", "run_shell_command"].includes(name)) {
+            root.reviewAction(name, args ?? {}, message)
         } else if (name === "ask_user_question") {
             const parsed = root.normaliseAskQuestions(args);
             if (parsed.length === 0) {
@@ -3879,6 +3480,8 @@ EOP_CACHE
                     // than a run of empty assistant turns. Output is capped: the
                     // model already has the full text in its function response.
                     "commandState": message.commandState,
+                    "commandTitle": message.commandTitle,
+                    "commandShowPrompt": message.commandShowPrompt,
                     "commandText": message.commandText,
                     "commandExitCode": message.commandExitCode,
                     "commandVerdict": message.commandVerdict,
@@ -3905,6 +3508,14 @@ EOP_CACHE
     property string currentChatId: ""
     property string currentChatTitle: ""
     property string currentChatDraft: ""
+    // Unsent composer text is private to a chat and to this shell session.
+    // Do not write it to the chat index or the transcript on disk.
+    property var composerDrafts: Object.create(null)
+    function rememberDraft(text) {
+        const key = root.currentChatId
+        if (!text || /^\s*\/key(?:\s|$)/i.test(text)) delete root.composerDrafts[key]
+        else root.composerDrafts[key] = text
+    }
     property alias chatIndex: chatStore.index
 
     function currentChatDisplayTitle() {
@@ -3943,6 +3554,10 @@ EOP_CACHE
         }
         if (root.currentChatId.length === 0) {
             root.currentChatId = chatStore.newId();
+            if (root.composerDrafts[""]) {
+                root.composerDrafts[root.currentChatId] = root.composerDrafts[""];
+                delete root.composerDrafts[""];
+            }
         }
         const claudeCode = root.apiStrategies["claude-code"];
         chatStore.save({
@@ -3967,6 +3582,7 @@ EOP_CACHE
      * Loads a chat by store id, replacing whatever is on screen.
      */
     function loadChatById(id) {
+        if (!root.canSwitchChat) return false;
         const chat = chatStore.load(id);
         if (!chat) {
             // Deliberately not addMessage(): that appends to whatever conversation
@@ -4044,7 +3660,9 @@ EOP_CACHE
                 // A command that was still awaiting approval when the chat was
                 // saved is not resurrected as pending — the turn it belonged to is
                 // long over, so it reads as history.
-                "commandState": (message.commandState === "pending" || message.commandState === "running")
+                "commandTitle": message.commandTitle ?? "",
+                "commandShowPrompt": message.commandShowPrompt ?? true,
+                "commandState": (["checking", "pending", "running"].includes(message.commandState))
                     ? "rejected" : (message.commandState ?? ""),
                 "commandText": message.commandText ?? "",
                 "commandExitCode": message.commandExitCode ?? 0,
@@ -4108,6 +3726,8 @@ EOP_CACHE
      * /new, which keeps it in the list.
      */
     function discardCurrentChat() {
+        if (!root.canSwitchChat) return false;
+        delete root.composerDrafts[root.currentChatId];
         if (titleProc.targetChatId === root.currentChatId) titleProc.targetChatId = "";
         if (root.currentChatId.length > 0) chatStore.remove(root.currentChatId);
         memorySummaryTimer.stop();
@@ -4126,6 +3746,7 @@ EOP_CACHE
             return;
         }
         if (titleProc.targetChatId === id) titleProc.targetChatId = "";
+        delete root.composerDrafts[id];
         chatStore.remove(id);
     }
 
@@ -4158,17 +3779,20 @@ EOP_CACHE
         }
 
         function open(id: string): string {
+            if (!root.canSwitchChat) return "busy";
             if (!id || id.length === 0) return "usage: open <chat id>";
             root.persistCurrentChat();
             return root.loadChatById(id) ? `opened ${id}` : `no such chat: ${id}`;
         }
 
         function newChat(): string {
+            if (!root.canSwitchChat) return "busy";
             root.newChat();
             return "ok";
         }
 
         function send(message: string): string {
+            if (root.attachmentEncoding) return "attachment still loading";
             // An attachment on its own is a message; only nothing at all isn't.
             if ((!message || message.trim().length === 0) && root.pendingFilePath.length === 0) {
                 return "nothing to send";
@@ -4180,8 +3804,8 @@ EOP_CACHE
                 root.commandRequested(message.trim());
                 return "ran";
             }
-            root.queueUserMessage(message);
-            return "sent";
+            if (!root.catalog.ready(root.getModel())) return "choose a configured model first";
+            return root.queueUserMessage(message) ? "queued" : "sent";
         }
 
         function current(): string {
@@ -4224,7 +3848,7 @@ EOP_CACHE
     function pendingCommandMessage() {
         for (let i = root.messageIDs.length - 1; i >= 0; i--) {
             const message = root.messageByID[root.messageIDs[i]];
-            if (message?.functionPending) return message;
+            if (message?.functionPending && message.commandState === "pending") return message;
         }
         return null;
     }
@@ -4308,35 +3932,8 @@ EOP_CACHE
         root.savePersistentState("favouriteModels", current);
     }
 
-    /**
-     * Which company's model this is, for grouping in the picker.
-     *
-     * Order matters. Grouping started from "needs no key, therefore local",
-     * which put Claude Code under Local — it runs a CLI on this machine but the
-     * models are Anthropic's and the inference is not local at all. Not needing
-     * a key and running locally are separate facts about a model, and only the
-     * endpoint speaks to the second one.
-     */
     function providerOfModel(id) {
-        const model = root.models[id];
-        if (!model) return Translation.tr("Other");
-        if (model.api_format === "claude-code") return "Claude Code";
-
-        const names = {
-            "gemini": "Google Gemini",
-            "anthropic": "Anthropic",
-            "openai": "OpenAI",
-            "openrouter": "OpenRouter",
-            "mistral": "Mistral"
-        };
-        if ((model.key_id ?? "").length > 0) return names[model.key_id] ?? model.key_id;
-
-        const endpoint = model.endpoint ?? "";
-        if (endpoint.indexOf("localhost") !== -1 || endpoint.indexOf("127.0.0.1") !== -1
-            || endpoint.indexOf("://0.0.0.0") !== -1) {
-            return Translation.tr("Local");
-        }
-        return Translation.tr("Other");
+        return root.models[id]?.providerName || Translation.tr("Other")
     }
 
     function savePersistentState(key, value) {

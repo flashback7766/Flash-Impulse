@@ -19,43 +19,8 @@ Scope { // Scope
         root.detach = !root.detach;
     }
 
-    Process { // Dodge cursor away, pin, move cursor back
-        id: pinWithFunnyHyprlandWorkaroundProc
-        property var hook: null
-        property int cursorX;
-        property int cursorY;
-        function doIt() {
-            command = ["hyprctl", "cursorpos"]
-            hook = (output) => {
-                cursorX = parseInt(output.split(",")[0]);
-                cursorY = parseInt(output.split(",")[1]);
-                doIt2();
-            }
-            running = true;
-        }
-        function doIt2(output) {
-            command = ["bash", "-c", "hyprctl dispatch 'hl.dsp.cursor.move({x=9999,y=9999})'"];
-            hook = () => {
-                doIt3();
-            }
-            running = true;
-        }
-        function doIt3(output) {
-            root.pin = !root.pin;
-            command = ["bash", "-c", `sleep 0.01; hyprctl dispatch 'hl.dsp.cursor.move({x=${cursorX},y=${cursorY}})'`];
-            hook = null
-            running = true;
-        }
-        stdout: StdioCollector {
-            onStreamFinished: {
-                pinWithFunnyHyprlandWorkaroundProc.hook(text);
-            }
-        }
-    }
-
     function togglePin() {
-        if (!root.pin) pinWithFunnyHyprlandWorkaroundProc.doIt()
-        else root.pin = !root.pin;
+        root.pin = !root.pin
     }
 
     // The chat is the most expensive thing this shell builds — a bit over a
@@ -396,7 +361,7 @@ Scope { // Scope
             Rectangle {
                 id: detachedSidebarBackground
                 anchors.fill: parent
-                color: Appearance.colors.colLayer0
+                color: Impulse.base
 
                 Keys.onPressed: (event) => {
                     if (event.modifiers === Qt.ControlModifier) {
@@ -423,6 +388,13 @@ Scope { // Scope
 
         function open(): void {
             GlobalStates.sidebarLeftOpen = true
+        }
+
+        function providers(): void {
+            if (GlobalStates.screenLocked || Config.options.policies.ai === 0) return
+            GlobalStates.sidebarLeftOpen = true
+            root.ensureContent()
+            Qt.callLater(() => root.sidebarContent?.manageProviders())
         }
     }
 

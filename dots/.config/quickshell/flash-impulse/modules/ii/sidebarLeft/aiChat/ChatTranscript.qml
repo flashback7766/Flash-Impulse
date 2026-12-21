@@ -25,6 +25,16 @@ ListView {
         following = true;
         Qt.callLater(keepEnd);
     }
+    function returnToEnd() {
+        if (lastY - contentY > height * 2) {
+            // Jump over uncreated rows, then ease the last few lines into view.
+            resume()
+            if (Impulse.motion) arrive.restart()
+        } else scrollBy(Math.max(1, lastY - contentY))
+    }
+    property real jumpOffset: 0
+    transform: Translate { y: view.jumpOffset }
+    ImpulseMove { id: arrive; target: view; property: "jumpOffset"; from: 18; to: 0; time: 185 }
     function scrollBy(distance, smooth = true) {
         if (!distance) return;
         const base = step.running && (step.to - contentY) * distance > 0 ? step.to : contentY;
@@ -51,7 +61,8 @@ ListView {
             step.start();
         } else {
             contentY = dest;
-            following = atYEnd;
+            if (step.toEnd) resume()
+            else following = atYEnd;
         }
     }
     function page(key) {
@@ -87,10 +98,10 @@ ListView {
             // Wayland supplies BOTH 10 pixels and 120 angle units for
             // one mouse notch. Prefer the notch for discrete input.
             const angle = event.angleDelta.y;
-            const continuous = !angle || Math.abs(angle) < threshold || (precise && angle % 120 !== 0);
+            const continuous = precise && (!angle || angle % 120 !== 0);
             const gain = view.prefs.fasterTouchpadScroll ? view.prefs.touchpadScrollFactor / 100 : 1;
             const distance = continuous ? delta.y * gain : angle / threshold * view.prefs.mouseScrollFactor;
-            view.scrollBy(-distance, !continuous);
+            view.scrollBy(-distance, !continuous && Math.abs(angle) >= threshold);
             event.accepted = true;
         }
     }
@@ -98,7 +109,7 @@ ListView {
         id: bar
         implicitWidth: 10
         onPressedChanged: {
-            if (pressed) step.stop();
+            if (pressed) { step.stop(); view.cancelFlick() }
             view.following = !pressed && view.atYEnd;
         }
     }
@@ -106,7 +117,8 @@ ListView {
         step.stop();
         following = false;
     }
-    onMovementEnded: following = atYEnd
+    onMovementEnded: if (!bar.pressed && !step.running) following = atYEnd
+    onOriginYChanged: if (following) Qt.callLater(keepEnd)
     onContentHeightChanged: if (following) Qt.callLater(keepEnd)
     onHeightChanged: if (following) Qt.callLater(keepEnd)
     onCountChanged: {

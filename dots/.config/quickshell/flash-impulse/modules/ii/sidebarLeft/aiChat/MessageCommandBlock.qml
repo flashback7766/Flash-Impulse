@@ -45,6 +45,7 @@ Item {
     property bool showPrompt: true
 
     readonly property bool pending: root.commandState === "pending"
+    readonly property bool checking: root.commandState === "checking"
     readonly property bool running: root.commandState === "running"
     readonly property bool failed: root.commandState === "failed"
     readonly property bool rejected: root.commandState === "rejected"
@@ -67,16 +68,21 @@ Item {
     // wrong; a command that succeeded is noise you can ask for.
     property bool outputExpanded: false
     property bool userToggled: false
+    property bool trustVersion: false
+    readonly property bool canTrust: root.pending && !!root.messageData?.readOffer
+        && Ai.permissionMode === "auto" && root.messageData.readOffer.scope === Ai.reviewScope
+    onCanTrustChanged: if (!canTrust) trustVersion = false
     onCommandStateChanged: {
+        if (root.commandState === "pending") { root.outputExpanded = true; return }
         if (root.userToggled) return;
         root.outputExpanded = (root.commandState === "running" || root.commandState === "failed"
             || root.commandState === "denied");
     }
 
-    readonly property color accent: root.failed ? Appearance.colors.colError
-        : (root.pending || root.denied) ? Appearance.colors.colTertiary
-        : root.running ? Appearance.colors.colPrimary
-        : Appearance.colors.colSubtext
+    readonly property color accent: root.failed ? Impulse.danger
+        : (root.pending || root.denied) ? Impulse.accent
+        : (root.running || root.checking) ? Impulse.accent
+        : Impulse.muted
 
     Layout.fillWidth: true
     implicitHeight: card.implicitHeight
@@ -86,13 +92,14 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         implicitHeight: cardColumn.implicitHeight
-        radius: Appearance.rounding.small
-        color: Appearance.colors.colLayer2
+        radius: Impulse.cardRadius
+        color: Impulse.card
         border.width: root.pending ? 1 : 0
         border.color: root.accent
 
+        Behavior on color { ColorAnimation { duration: Impulse.ms(145) } }
         Behavior on border.color {
-            animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
+            ColorAnimation { duration: Impulse.ms(145) }
         }
 
         ColumnLayout {
@@ -115,11 +122,12 @@ Item {
                     text: root.failed ? "error"
                         : root.rejected ? "block"
                         : (root.pending || root.denied) ? "gavel"
+                        : root.checking ? "shield"
                         : root.running ? "terminal"
                         : "check_circle"
 
                     SequentialAnimation on opacity {
-                        running: root.running && Impulse.continuous && root.visible && !!root.Window.window?.visible
+                        running: (root.running || root.checking) && Impulse.continuous && root.visible && !!root.Window.window?.visible
                         loops: Animation.Infinite
                         alwaysRunToEnd: true
                         NumberAnimation { from: 1; to: 0.4; duration: 700; easing.type: Easing.InOutSine }
@@ -134,14 +142,16 @@ Item {
                         : Appearance.font.family.main
                     font.pixelSize: Appearance.font.pixelSize.smaller
                     font.weight: root.compact ? Font.Normal : Font.DemiBold
-                    color: root.compact ? Appearance.colors.colOnLayer2 : root.accent
+                    color: root.compact ? Impulse.ink : root.accent
                     elide: Text.ElideRight
                     maximumLineCount: 1
+                    textFormat: Text.PlainText
                     text: root.compact
                         // The tool name earns its place only when it isn't the shell:
                         // "Read" says something, "Bash" in front of a command doesn't.
                         ? ((root.title.length > 0 && root.title !== "Bash")
                             ? `${root.title}  ${root.commandText}` : root.commandText)
+                        : root.checking ? Translation.tr("Checking locally…")
                         : root.denied ? Translation.tr("%1 · needs permission").arg(root.title.length > 0 ? root.title : Translation.tr("Command"))
                         : root.title.length > 0 ? root.title
                         : root.pending ? Translation.tr("Wants to run a command")
@@ -177,8 +187,8 @@ Item {
                 Layout.margins: Impulse.gap
                 Layout.topMargin: 6
                 implicitHeight: commandTextItem.implicitHeight + 12
-                radius: Appearance.rounding.verysmall
-                color: Appearance.colors.colLayer1
+                radius: Impulse.controlRadius
+                color: Impulse.surface
 
                 RowLayout {
                     anchors.fill: parent
@@ -199,12 +209,13 @@ Item {
                         Layout.fillWidth: true
                         font.family: Appearance.font.family.monospace
                         font.pixelSize: Appearance.font.pixelSize.smaller
-                        color: Appearance.colors.colOnLayer2
+                        color: Impulse.ink
                         wrapMode: Text.Wrap
                         // Truncating what you're about to approve would be a lie, so
                         // long commands wrap; only a finished one gets shortened.
                         elide: root.pending ? Text.ElideNone : Text.ElideRight
-                        maximumLineCount: root.pending ? 12 : 2
+                        maximumLineCount: root.pending ? 2147483647 : 2
+                        textFormat: Text.PlainText
                         text: root.commandText
                     }
                 }
@@ -222,66 +233,62 @@ Item {
                 MaterialSymbol {
                     Layout.alignment: Qt.AlignTop
                     iconSize: Appearance.font.pixelSize.small
-                    color: (root.pending || root.denied) ? Appearance.colors.colTertiary : Appearance.colors.colSubtext
+                    color: (root.pending || root.denied) ? Impulse.accent : Impulse.muted
                     text: (root.pending || root.denied) ? "warning" : "shield"
                 }
 
                 StyledText {
                     Layout.fillWidth: true
                     font.pixelSize: Appearance.font.pixelSize.smaller
-                    color: Appearance.colors.colSubtext
+                    color: Impulse.muted
                     wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
                     text: root.verdict
                 }
             }
 
-            RowLayout { // Approval — outside the collapsible output, always reachable
+            ImpulseButton {
                 Layout.fillWidth: true
                 Layout.margins: Impulse.gap
                 Layout.topMargin: 0
-                spacing: Impulse.iconGap
-                visible: root.approvable && (root.messageData?.functionPending ?? false)
-
-                Item { Layout.fillWidth: true }
-
-                RippleButton {
-                    implicitHeight: 30
-                    buttonRadius: Appearance.rounding.small
-                    onClicked: Ai.rejectCommand(root.messageData)
-                    contentItem: RowLayout {
-                        spacing: Impulse.tightGap
-                        MaterialSymbol {
-                            iconSize: Appearance.font.pixelSize.small
-                            color: Appearance.colors.colOnLayer2
-                            text: "close"
-                        }
-                        StyledText {
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            color: Appearance.colors.colOnLayer2
-                            text: Translation.tr("Reject")
-                        }
+                visible: root.canTrust
+                implicitHeight: Math.max(Impulse.rowHeight, scopeNote.implicitHeight + Impulse.panelInset)
+                toggled: root.trustVersion
+                colBackground: root.trustVersion ? Impulse.warmTint : Impulse.surface
+                Accessible.name: scopeNote.text
+                Accessible.role: Accessible.CheckBox
+                Accessible.checked: root.trustVersion
+                onClicked: root.trustVersion = !root.trustVersion
+                contentItem: RowLayout {
+                    spacing: Impulse.iconGap
+                    MaterialSymbol {
+                        Layout.leftMargin: Impulse.gap
+                        text: root.trustVersion ? "check_box" : "check_box_outline_blank"
+                        animateChange: true
+                        iconSize: 19
+                        color: root.trustVersion ? Impulse.accent : Impulse.muted
+                        Behavior on color { ColorAnimation { duration: Impulse.ms(140) } }
+                    }
+                    StyledText {
+                        id: scopeNote
+                        Layout.rightMargin: Impulse.gap
+                        Layout.fillWidth: true
+                        font.pixelSize: 12
+                        color: Impulse.ink
+                        wrapMode: Text.Wrap
+                        text: Translation.tr("All secrets here are expired, local or LAN-only. Allow repeat reads of this version in this chat.")
                     }
                 }
+            }
 
-                RippleButton {
-                    toggled: true
-                    implicitHeight: 30
-                    buttonRadius: Appearance.rounding.small
-                    onClicked: Ai.approveCommand(root.messageData)
-                    contentItem: RowLayout {
-                        spacing: Impulse.tightGap
-                        MaterialSymbol {
-                            iconSize: Appearance.font.pixelSize.small
-                            color: Appearance.colors.colOnPrimary
-                            text: "play_arrow"
-                        }
-                        StyledText {
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            color: Appearance.colors.colOnPrimary
-                            text: Translation.tr("Run")
-                        }
-                    }
-                }
+            ChatAction {
+                Layout.fillWidth: true
+                Layout.margins: Impulse.gap
+                Layout.topMargin: 0
+                visible: !!root.messageData?.settingUndo && root.commandState === "done"
+                symbol: "undo"
+                label: Translation.tr("Restore previous setting")
+                onClicked: Ai.undoSetting(root.messageData)
             }
 
             Item { // Output
@@ -293,7 +300,7 @@ Item {
                 implicitHeight: root.outputExpanded && root.output.length > 0 ? outputBackground.implicitHeight : 0
 
                 Behavior on implicitHeight {
-                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+                    NumberAnimation { duration: Impulse.ms(165); easing.type: Easing.OutCubic }
                 }
 
                 Rectangle {
@@ -302,8 +309,8 @@ Item {
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
                     implicitHeight: outputText.implicitHeight + 12
-                    radius: Appearance.rounding.verysmall
-                    color: Appearance.colors.colLayer1
+                    radius: Impulse.controlRadius
+                    color: Impulse.surface
 
                     StyledText {
                         id: outputText
@@ -311,10 +318,33 @@ Item {
                         anchors.margins: Impulse.iconGap
                         font.family: Appearance.font.family.monospace
                         font.pixelSize: Appearance.font.pixelSize.smaller
-                        color: Appearance.colors.colSubtext
+                        color: Impulse.muted
                         wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
                         text: root.output
                     }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.margins: Impulse.gap
+                Layout.topMargin: 0
+                spacing: Impulse.iconGap
+                visible: root.pending && root.approvable && (root.messageData?.functionPending ?? false)
+                ChatAction {
+                    Layout.fillWidth: true
+                    label: Translation.tr("Reject")
+                    symbol: "close"
+                    onClicked: Ai.rejectCommand(root.messageData)
+                }
+                ChatAction {
+                    Layout.fillWidth: true
+                    label: root.canTrust ? (root.trustVersion ? Translation.tr("Allow repeats") : Translation.tr("Allow once"))
+                        : Translation.tr("Run")
+                    symbol: root.canTrust ? "check" : "play_arrow"
+                    primary: true
+                    onClicked: Ai.approveCommand(root.messageData, null, root.canTrust && root.trustVersion)
                 }
             }
         }

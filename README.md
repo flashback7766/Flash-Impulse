@@ -41,11 +41,22 @@ stays overridden until sunrise.
 
 ## The AI sidebar
 
-Multi-provider chat (Gemini, OpenAI, Anthropic, any local OpenAI-compatible server) with
-streaming, attachments, context compression, rotating history and live cost tracking.
-It calls tools — reads files, runs commands, edits configs — and every command goes
-through a whitelist / blacklist / model-judge pipeline before it runs, with the decision
-written to an audit log.
+Open the assistant with **Super+A**. Press **Ctrl+M → Providers** to connect a
+service, choose models from its catalogue, or paste a model ID. The picker searches
+display names, provider names and API IDs. The **…** menu edits a display name
+without changing requests or breaking favourites.
+
+The 11 presets include [OpenCode Go](https://opencode.ai/docs/console/go/),
+[Groq](https://console.groq.com/docs/models), [Mistral](https://docs.mistral.ai/api/endpoint/models),
+Ollama, LM Studio and llama.cpp. Custom profiles support Chat Completions,
+Responses, Anthropic Messages, Gemini and Ollama. With OpenCode Go, the catalogue
+selects the API per model and lists supported reasoning levels.
+
+**Auto** reviews supported actions locally. The small bundled classifier runs
+on demand with Python. It needs no network, model server, GPU or API key. Your
+chat provider may still charge for the conversation. See
+[permissions and private reads](docs/ai-architecture.md#local-action-review)
+before enabling tools.
 
 <div align="center">
 <img src="docs/screenshots/gifs/sidebar-ai-request.gif" width="100%" alt="AI sidebar asking a question, running a shell command, and answering">
@@ -55,9 +66,6 @@ written to an audit log.
 instead of the HTTP API, so your Claude **subscription** powers the sidebar — no API key,
 Claude Code's own tool suite and permission system, and sessions that survive across
 messages via `--resume`.
-
-Current roster (July 2026): Gemini 3.5 Flash-Lite (default, free tier), Gemini 3.6 Flash,
-Claude Sonnet 5 / Opus 4.8 / Fable 5, GPT-5.6 Luna/Terra/Sol.
 
 ## Settings
 
@@ -227,10 +235,14 @@ the new shell directory.
 
 ## AI quick start
 
-Open the left sidebar and just type.
+Open the sidebar with **Super+A**. Select a configured model or add a provider.
 
 | Command | Effect |
 |---|---|
+| **Ctrl+M** | models, providers, favourites, display names and model details |
+| **Ctrl+K** | search conversations |
+| **Ctrl+,** | change settings or clear temporary file permissions |
+| **Shift+Tab** | cycle through Plan, Default, Auto and Yolo |
 | `/model NAME` | switch model (`Ctrl+1..9` for quick switch) |
 | `/key VALUE` | store the API key for the current provider |
 | `/tool functions\|search\|none` | select tool mode |
@@ -241,8 +253,7 @@ For the Claude Code models, install the [claude CLI](https://claude.com/claude-c
 in once — `./install.sh doctor` will tell you if anything is missing. Logs live in
 `~/.local/share/flash-impulse/logs/`.
 
-Architecture details: [docs/ai-architecture.md](docs/ai-architecture.md), and the full
-sidebar reference in [AI_SIDEBAR.md](AI_SIDEBAR.md).
+Read the [implementation guide](docs/ai-architecture.md) or the original [sidebar design notes](AI_SIDEBAR.md).
 
 ## Running on older hardware
 

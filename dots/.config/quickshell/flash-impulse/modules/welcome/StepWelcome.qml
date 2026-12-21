@@ -33,7 +33,7 @@ ContentPage {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     color: Appearance.colors.colOnLayer1
-                    text: Translation.tr("A Hyprland desktop built on Quickshell, with an AI sidebar that can actually run things — behind a whitelist, a blacklist and a model judge.")
+                    text: Translation.tr("A Hyprland desktop built on Quickshell. The AI sidebar checks commands locally and asks before risky actions in Auto mode.")
                 }
                 StyledText {
                     Layout.fillWidth: true

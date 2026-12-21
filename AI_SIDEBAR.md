@@ -1,7 +1,8 @@
-# AI sidebar rework — decisions
+# AI sidebar design notes
 
-Source of truth for the rework. Every entry here was answered explicitly; anything
-not listed was left to judgement and is marked as such.
+For the current provider picker and permission controls, see the
+[quick start](README.md#ai-quick-start) and [architecture guide](docs/ai-architecture.md).
+The following notes record the original design and include proposals.
 
 ## Reasoning ("thinking")
 

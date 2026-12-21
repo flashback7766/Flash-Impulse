@@ -7,7 +7,6 @@ import qs.modules.ii.sidebarLeft.aiChat
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Io
 
@@ -15,36 +14,49 @@ Item {
     id: root
     implicitWidth: 864
     Layout.fillWidth: true
-    Layout.minimumWidth: 576
+    Layout.minimumWidth: 0
+    focus: true
 
     property real padding: Impulse.gap
-    property var inputField: messageInputField
     property string commandPrefix: "/"
 
     // Read by SidebarLeft before it drops this tree to reclaim the memory. What
     // the Ai singleton knows about — a turn in flight, a queued message — it
     // checks for itself; this is the part only the UI knows, which is whether
     // there's something typed that hasn't been sent.
-    readonly property bool composerBusy: messageInputField.text.length > 0
+    readonly property bool composerBusy: editor.shown || messageInputField.text.length > 0
 
-    // A brand-new chat gets a different shape: the composer rises to the middle
-    // with a greeting over it and a few things worth asking under it, instead of
-    // sitting at the bottom of an empty box.
     readonly property bool chatIsEmpty: Ai.messageIDs.length === 0
+    readonly property bool sheetOpen: editor.shown || shortcutSheet.shown || chatSettingsPanel.shown || chatListPanel.shown
+    readonly property bool pickerOpen: modelPickerPopup.isOpen || functionsPopup.isOpen || attachmentPicker.isOpen
+    readonly property real popupAnchor: inputWrapper.y + columnLayout.y
 
-    /**
-     * How much room sits below the composer while the chat is empty: the cards,
-     * plus half of what's left over, which is what centres the composer.
-     *
-     * Derived from the container's own height rather than from its children —
-     * asking the layout how much slack it has, in order to decide how much slack
-     * to take, is a loop that resolves to nothing.
-     */
-    readonly property real emptyBottomHeight: {
-        if (!root.chatIsEmpty) return 0;
-        const cards = suggestionCards.implicitHeight + 14;
-        const slack = columnLayout.height - inputWrapper.implicitHeight - cards - root.padding * 2;
-        return cards + Math.max(0, slack / 2);
+    function focusComposer() {
+        if (GlobalStates.sidebarLeftOpen && !root.sheetOpen && !root.pickerOpen)
+            messageInputField.forceActiveFocus()
+    }
+    function focusSheet(sheet) {
+        if (sheet.shown) {
+            closePickers()
+            sheet.forceActiveFocus(Qt.PopupFocusReason)
+        } else Qt.callLater(root.focusComposer)
+    }
+    function manageProviders() {
+        if (editor.shown) return
+        if (shortcutSheet.shown) shortcutSheet.shown = false
+        if (chatListPanel.shown) chatListPanel.close()
+        if (chatSettingsPanel.shown) chatSettingsPanel.close()
+        modelPickerPopup.open(true)
+    }
+    function closePickers() {
+        modelPickerPopup.close()
+        functionsPopup.close()
+        attachmentPicker.close()
+    }
+    function startChat() {
+        if (!Ai.canSwitchChat) return
+        Ai.newChat()
+        root.focusComposer()
     }
 
     property var suggestionQuery: ""
@@ -57,28 +69,38 @@ Item {
     Connections {
         target: GlobalStates
         function onSidebarLeftOpenChanged() {
-            if (GlobalStates.sidebarLeftOpen) return;
+            if (GlobalStates.sidebarLeftOpen) {
+                if (editor.shown) return
+                Qt.callLater(root.focusComposer)
+                return
+            }
             shortcutSheet.shown = false;
             if (chatSettingsPanel.shown) chatSettingsPanel.close();
             if (chatListPanel.shown) chatListPanel.close();
-            if (modelPickerPopup.isOpen) modelPickerPopup.close();
-            if (functionsPopup.isOpen) functionsPopup.close();
+            root.closePickers()
+            header.expanded = false
         }
     }
 
-    onFocusChanged: focus => {
-        if (focus) {
-            root.inputField.forceActiveFocus();
-        }
+    Component.onCompleted: {
+        messageInputField.restoreDraft()
+        Qt.callLater(root.focusComposer)
     }
 
     Keys.onPressed: event => {
+        if (editor.shown) {
+            if (event.key === Qt.Key_Escape) {
+                editor.close()
+                event.accepted = true
+            }
+            return
+        }
         // Escape turns down a command waiting on you, before it means "close a
         // popup" — a request for permission is the thing most worth being able
         // to refuse without reaching for the mouse.
         if (event.key === Qt.Key_Escape && messageInputField.text.length === 0
             && !chatListPanel.shown && !chatSettingsPanel.shown && !shortcutSheet.shown
-            && !modelPickerPopup.isOpen && !functionsPopup.isOpen
+            && !root.pickerOpen
             && Ai.rejectPendingCommand()) {
             event.accepted = true;
             return;
@@ -88,17 +110,22 @@ Item {
             if (shortcutSheet.shown) { shortcutSheet.shown = false; event.accepted = true; return; }
             if (chatSettingsPanel.shown) { chatSettingsPanel.close(); event.accepted = true; return; }
             if (chatListPanel.shown) { chatListPanel.close(); event.accepted = true; return; }
-            if (modelPickerPopup.isOpen) { modelPickerPopup.close(); event.accepted = true; return; }
-            if (functionsPopup.isOpen) { functionsPopup.close(); event.accepted = true; return; }
+            if (root.pickerOpen) { root.closePickers(); event.accepted = true; return; }
         }
         // Ctrl+K opens history straight into the search box
         if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_K) {
-            chatListPanel.open(true);
+            if (chatListPanel.shown) chatListPanel.close()
+            else {
+                if (chatSettingsPanel.shown) chatSettingsPanel.close()
+                shortcutSheet.shown = false
+                root.closePickers()
+                chatListPanel.open(true)
+            }
             event.accepted = true;
             return;
         }
         if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_M) {
-            modelPickerPopup.toggle();
+            if (!root.sheetOpen) modelPickerPopup.toggle();
             event.accepted = true;
             return;
         }
@@ -106,10 +133,14 @@ Item {
         // worth honouring even though the gear icon already reaches the same
         // panel.
         if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Comma) {
-            chatSettingsPanel.shown ? chatSettingsPanel.close() : chatSettingsPanel.open();
+            if (chatListPanel.shown) chatListPanel.close()
+            shortcutSheet.shown = false
+            root.closePickers()
+            chatSettingsPanel.shown ? chatSettingsPanel.close() : chatSettingsPanel.open()
             event.accepted = true;
             return;
         }
+        if (chatListPanel.shown || chatSettingsPanel.shown || root.pickerOpen) return
         // Ctrl+Shift+C copies the last answer without reaching for the mouse to
         // hover the message and find its copy button.
         if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier)
@@ -146,8 +177,7 @@ Item {
             event.accepted = true;
             return;
         }
-        if (chatListPanel.shown || chatSettingsPanel.shown) return; // A sheet owns the keyboard while it's up
-        messageInputField.forceActiveFocus();
+        if (root.sheetOpen) return
         if (event.modifiers === Qt.NoModifier) {
             if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
                 messageListView.page(event.key);
@@ -155,7 +185,8 @@ Item {
             }
         }
         if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier) && event.key === Qt.Key_O) {
-            Ai.newChat();
+            root.startChat();
+            event.accepted = true;
         }
         // Ctrl+1..9 to switch models
         if ((event.modifiers & Qt.ControlModifier) && !(event.modifiers & Qt.ShiftModifier)) {
@@ -172,7 +203,9 @@ Item {
             name: "attach",
             description: Translation.tr("Attach a file (image, PDF, text, code, etc.). Supported by Gemini (full), OpenAI and Anthropic (images). Usage: /attach /path/to/file"),
             execute: args => {
-                Ai.attachFile(args.join(" ").trim());
+                const path = args.join(" ").trim()
+                if (path) Ai.attachFile(path)
+                else attachmentPicker.open()
             }
         },
         {
@@ -180,14 +213,15 @@ Item {
             description: Translation.tr("Choose model"),
             execute: args => {
                 if (args.length === 0 || !args[0]) {
-                    Ai.addMessage(Translation.tr("Usage: %1model MODEL_NAME").arg(root.commandPrefix), Ai.interfaceRole);
+                    modelPickerPopup.open();
                     return;
                 }
-                if (Ai.modelList.indexOf(args[0]) < 0) {
-                    Ai.addMessage(Translation.tr("Unknown model: '%1'. Use /model with one of: %2").arg(args[0]).arg(Ai.modelList.join(", ")), Ai.interfaceRole);
-                    return;
-                }
-                Ai.setModel(args[0]);
+                const needle = args.join(" ").trim()
+                const matches = Ai.modelList.filter(id => Ai.models[id].model === needle
+                    || Ai.models[id].name.toLowerCase() === needle.toLowerCase())
+                const match = Ai.modelList.includes(needle) ? needle : matches.length === 1 ? matches[0] : ""
+                if (match && Ai.catalog.ready(Ai.models[match])) Ai.setModel(match)
+                else modelPickerPopup.open(false, needle)
             }
         },
         {
@@ -488,486 +522,75 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
     Connections {
         target: Ai
         function onCurrentChatIdChanged() { messageListView.resume() }
-        function onChatOpened() { messageInputField._resetHistoryNav() }
+        function onChatOpened() {
+            messageInputField.restoreDraft()
+            messageListView.resume()
+        }
         function onCommandRequested(text) {
             root.handleInput(text);
         }
     }
 
-    // Click-away overlay to close popups when clicking outside
-    Rectangle {
-        id: popupDismissOverlay
-        parent: root
+    MouseArea {
         anchors.fill: parent
-        visible: modelPickerPopup.isOpen || functionsPopup.isOpen
-        color: "transparent"
+        opacity: root.pickerOpen ? 1 : 0
+        Behavior on opacity { ImpulseMove { time: root.pickerOpen ? 155 : 110 } }
+        visible: root.pickerOpen || opacity > 0
+        enabled: root.pickerOpen
         z: 999
-        MouseArea {
-            anchors.fill: parent
-            onClicked: {
-                modelPickerPopup.close();
-                functionsPopup.close();
-            }
-        }
+        hoverEnabled: true
+        onWheel: event => event.accepted = true
+        onClicked: root.closePickers()
+        Rectangle { anchors.fill: parent; color: "#38000000" }
+    }
+
+    MessageEditor {
+        id: editor
+        anchors.fill: parent
+        z: 905
+        onDismissed: Qt.callLater(root.focusComposer)
     }
 
     ShortcutSheet {
         id: shortcutSheet
         anchors.fill: parent
         z: 901
-        onShownChanged: if (!shown) messageInputField.forceActiveFocus()
+        onShownChanged: root.focusSheet(this)
     }
 
     ChatListPanel {
         id: chatListPanel
         anchors.fill: parent
         z: 900
-        onRequestClose: messageInputField.forceActiveFocus()
+        onShownChanged: root.focusSheet(this)
     }
 
     ChatSettingsPanel {
         id: chatSettingsPanel
+        onProvidersRequested: root.manageProviders()
         anchors.fill: parent
         z: 901
-        onRequestClose: messageInputField.forceActiveFocus()
+        onShownChanged: root.focusSheet(this)
     }
 
-    SetupWizard {
-        id: setupWizard
-        anchors.fill: parent
-        z: 902
-    }
-
-    // Model picker popup — lives at root level to escape inputWrapper's clip:true
-    Rectangle {
+    ModelPicker {
         id: modelPickerPopup
-        parent: root
-        visible: opacity > 0
-        enabled: opacity > 0
-        z: 1000
-
-        // Favourites, then anything you added yourself, then one section per
-        // provider. Grouping beats one flat list the moment Ollama contributes a
-        // dozen local models whose names all start the same way.
-        readonly property string query: modelSearchField.text.trim().toLowerCase()
-
-        readonly property var sections: {
-            // Inlined rather than calling a method on this object: the binding is
-            // evaluated while the popup is still being built, and at that point
-            // its own functions aren't attached yet.
-            const q = modelPickerPopup.query;
-            const matches = id => {
-                if (q.length === 0) return true;
-                const model = Ai.models[id];
-                return id.toLowerCase().indexOf(q) !== -1
-                    || (model?.name ?? "").toLowerCase().indexOf(q) !== -1
-                    || (model?.description ?? "").toLowerCase().indexOf(q) !== -1;
-            };
-            const all = Ai.modelList.filter(matches);
-            const out = [];
-            const taken = {};
-
-            const favourites = all.filter(id => Ai.isFavouriteModel(id));
-            if (favourites.length > 0) {
-                favourites.forEach(id => taken[id] = true);
-                out.push({ label: Translation.tr("Favourites"), ids: favourites });
-            }
-
-            const custom = all.filter(id => !taken[id] && Ai.isRemovableModel(id));
-            if (custom.length > 0) {
-                custom.forEach(id => taken[id] = true);
-                out.push({ label: Translation.tr("Custom"), ids: custom });
-            }
-
-            const byProvider = {};
-            const order = [];
-            all.filter(id => !taken[id]).forEach(id => {
-                const provider = Ai.providerOfModel(id);
-                if (!byProvider[provider]) {
-                    byProvider[provider] = [];
-                    order.push(provider);
-                }
-                byProvider[provider].push(id);
-            });
-            order.forEach(provider => out.push({ label: provider, ids: byProvider[provider] }));
-            return out;
-        }
-
-        readonly property int matchCount: modelPickerPopup.sections.reduce((n, s) => n + s.ids.length, 0)
-        readonly property string firstMatch: modelPickerPopup.sections.length > 0
-            ? (modelPickerPopup.sections[0].ids[0] ?? "") : ""
-
-        property bool isOpen: false
-
-        function open() {
-            functionsPopup.close();
-            var pos = modelPickerButton.mapToItem(root, 0, 0);
-            // Kept on screen: the button sits near the right edge, and a popup
-            // wider than the button used to hang off it.
-            x = Math.max(12, Math.min(pos.x, root.width - width - 12));
-            y = pos.y - implicitHeight - 6;
-            isOpen = true;
-            Qt.callLater(() => modelSearchField.forceActiveFocus());
-        }
-        function close() {
-            isOpen = false;
-            modelSearchField.text = "";
-        }
-        function toggle() {
-            if (isOpen) close(); else open();
-        }
-
-        // Opacity + translate animation (Google-style: fade + slide up)
-        opacity: isOpen ? 1 : 0
-        Behavior on opacity {
-            NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
-        }
-
-        // Y offset spring-in
-        property real yOffset: isOpen ? 0 : 10
-        Behavior on yOffset {
-            NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
-        }
-        transform: [
-            Translate { y: modelPickerPopup.yOffset },
-            Scale {
-                origin.x: modelPickerPopup.width / 2
-                origin.y: modelPickerPopup.height
-                xScale: modelPickerPopup.isOpen ? 1 : 0.96
-                yScale: modelPickerPopup.isOpen ? 1 : 0.96
-                Behavior on xScale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-                Behavior on yScale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-            }
-        ]
-
-        // Wide enough for the names it lists, capped by the sidebar. At a fixed
-        // 240 every model read "Gemini Flash-Lite / Online | Google's mo…" — the
-        // description elided away exactly where it started being useful.
-        width: Math.min(340, root.width - 24)
-        readonly property real maxPopupHeight: 300
-        readonly property real naturalHeight: modelPickerColumn.implicitHeight + 16
-        implicitHeight: Math.min(naturalHeight, maxPopupHeight)
-        radius: Appearance.rounding.large ?? 16
-        color: Appearance.colors.colLayer2Base
-        border.width: 1
-        border.color: Qt.alpha(Appearance.colors.colOutlineVariant, 0.8)
-        clip: true
-
-        // Close when clicking outside
-        Connections {
-            target: messageInputField
-            function onActiveFocusChanged() {
-                if (messageInputField.activeFocus && modelPickerPopup.isOpen)
-                    modelPickerPopup.close();
-            }
-        }
-
-        Flickable {
-            id: modelPickerFlickable
-            anchors.fill: parent
-            anchors.margins: Impulse.iconGap
-            contentHeight: modelPickerColumn.implicitHeight
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            flickableDirection: Flickable.VerticalFlick
-            // Smooth deceleration for touch/flick
-            flickDeceleration: 1500
-            maximumFlickVelocity: 1500
-
-            ScrollBar.vertical: StyledScrollBar { implicitWidth: 10 }
-
-            // Says there's more below, rather than leaving the last row sliced in
-            // half against the popup's edge. Parented past the Flickable on
-            // purpose — declared as its child it becomes content and scrolls away
-            // with everything it's meant to be fading.
-            ScrollEdgeFade {
-                parent: modelPickerPopup
-                target: modelPickerFlickable
-                vertical: true
-                color: Appearance.colors.colLayer2Base
-                z: 9
-            }
-
-            ColumnLayout {
-                id: modelPickerColumn
-                width: modelPickerFlickable.width
-                spacing: Impulse.tightGap
-
-                Item { Layout.fillWidth: true; implicitHeight: 4 }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 12
-                    Layout.rightMargin: 10
-                    Layout.topMargin: 2
-                    spacing: Impulse.iconGap
-
-                    StyledText {
-                        Layout.fillWidth: true
-                        font.pixelSize: Appearance.font.pixelSize.smaller + 2
-                        font.weight: Font.DemiBold
-                        color: Appearance.colors.colPrimary
-                        text: Translation.tr("Select Model")
-                    }
-
-                    StyledText {
-                        font.pixelSize: Appearance.font.pixelSize.smaller
-                        color: Appearance.colors.colSubtext
-                        text: modelPickerPopup.matchCount > 0 ? String(modelPickerPopup.matchCount) : ""
-                    }
-                }
-
-                // Ollama can leave a couple of dozen models here, and a flat list
-                // that long is faster to scroll past than to read.
-                MaterialTextField {
-                    id: modelSearchField
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 8
-                    Layout.rightMargin: 8
-                    placeholderText: Translation.tr("Search models")
-                    wrapMode: TextEdit.NoWrap
-                    Keys.onPressed: event => {
-                        if (event.key === Qt.Key_Escape) {
-                            modelPickerPopup.close();
-                            event.accepted = true;
-                        } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                            const first = modelPickerPopup.firstMatch;
-                            if (first.length > 0) {
-                                Ai.setModel(first, false);
-                                modelPickerPopup.close();
-                            }
-                            event.accepted = true;
-                        }
-                    }
-                }
-
-                StyledText {
-                    Layout.fillWidth: true
-                    Layout.topMargin: 12
-                    horizontalAlignment: Text.AlignHCenter
-                    visible: modelPickerPopup.matchCount === 0
-                    font.pixelSize: Appearance.font.pixelSize.smaller
-                    color: Appearance.colors.colSubtext
-                    text: Translation.tr("No model matches that")
-                }
-
-                Repeater {
-                    model: modelPickerPopup.sections
-
-                    delegate: ColumnLayout {
-                        id: section
-                        required property var modelData
-                        Layout.fillWidth: true
-                        spacing: Impulse.textGap
-
-                        StyledText {
-                            Layout.leftMargin: 8
-                            Layout.topMargin: 4
-                            font.pixelSize: Appearance.font.pixelSize.smaller + 2
-                            color: Appearance.colors.colSubtext
-                            opacity: 0.6
-                            text: section.modelData.label
-                        }
-
-                        Repeater {
-                            model: section.modelData.ids
-                            delegate: ModelPickerRow {
-                                required property string modelData
-                                modelId: modelData
-                                onChosen: modelPickerPopup.close()
-                            }
-                        }
-                    }
-                }
-
-                Item { Layout.fillWidth: true; implicitHeight: 4 }
-            }
-        }
+        onOpening: root.closePickers()
+        onDismissed: Qt.callLater(root.focusComposer)
     }
-
-
-
-    // Functions & Thinking popup
-    Rectangle {
+    ChatTools {
         id: functionsPopup
-        parent: root
-        visible: opacity > 0
-        enabled: opacity > 0
-        z: 1000
-
-        property bool isOpen: false
-
-        function open() {
-            modelPickerPopup.close();
-            var pos = functionsButton.mapToItem(root, 0, 0);
-            x = pos.x - (width - functionsButton.width) + 30; // Shifted right from right-aligned state
-            y = pos.y - implicitHeight - 6;
-            // Clamp to not go off-screen left/right
-            if (x < 6) x = 6;
-            if (x + width > root.width - 6) x = root.width - width - 6;
-            isOpen = true;
-        }
-        function close() {
-            isOpen = false;
-        }
-        function toggle() {
-            if (isOpen) close(); else open();
-        }
-
-        opacity: isOpen ? 1 : 0
-        Behavior on opacity {
-            NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
-        }
-
-        property real yOffset: isOpen ? 0 : 10
-        Behavior on yOffset {
-            NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
-        }
-        transform: [
-            Translate { y: functionsPopup.yOffset },
-            Scale {
-                origin.x: functionsPopup.width / 2
-                origin.y: functionsPopup.height
-                xScale: functionsPopup.isOpen ? 1 : 0.96
-                yScale: functionsPopup.isOpen ? 1 : 0.96
-                Behavior on xScale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-                Behavior on yScale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-            }
-        ]
-
-        width: 300
-        implicitHeight: functionsPopupColumn.implicitHeight + 16
-        clip: true
-        radius: Appearance.rounding.large ?? 16
-        color: Appearance.colors.colLayer2Base
-        border.width: 1
-        border.color: Qt.alpha(Appearance.colors.colOutlineVariant, 0.8)
-
-        // Close when clicking outside
-        Connections {
-            target: messageInputField
-            function onActiveFocusChanged() {
-                if (messageInputField.activeFocus && functionsPopup.isOpen)
-                    functionsPopup.close();
-            }
-        }
-
-        ColumnLayout {
-            id: functionsPopupColumn
-            anchors.fill: parent
-            anchors.margins: Impulse.cardInset
-            spacing: Impulse.gap
-
-            // --- Tools section ---
-            StyledText {
-                Layout.leftMargin: 4
-                Layout.topMargin: 2
-                font.pixelSize: Appearance.font.pixelSize.smaller + 2
-                font.weight: Font.DemiBold
-                color: Appearance.colors.colPrimary
-                text: Translation.tr("Tool Mode")
-            }
-
-            Repeater {
-                model: Ai.availableTools
-                delegate: RippleButton {
-                    required property var modelData
-                    Layout.fillWidth: true
-                    implicitHeight: 52
-                    buttonRadius: Appearance.rounding.normal
-                    toggled: Ai.currentTool === modelData
-                    colBackground: toggled ? Qt.alpha(Appearance.colors.colPrimaryContainer, 0.85) : "transparent"
-                    colBackgroundHover: Qt.alpha(Appearance.colors.colLayer2Hover, 0.8)
-                    onClicked: {
-                        Ai.setTool(modelData);
-                        functionsPopup.close();
-                    }
-                    contentItem: RowLayout {
-                        anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
-                        spacing: Impulse.groupGap
-                        // Colored icon pill
-                        Rectangle {
-                            width: 34; height: 34; radius: Impulse.controlRadius
-                            color: {
-                                if (modelData === "functions") return Qt.alpha(Appearance.colors.colPrimary, 0.12);
-                                if (modelData === "search") return Qt.alpha("#34A853", 0.12);
-                                return Qt.alpha(Appearance.colors.colSubtext, 0.08);
-                            }
-                            MaterialSymbol {
-                                anchors.centerIn: parent
-                                text: modelData === "functions" ? "build" : modelData === "search" ? "search" : "block"
-                                iconSize: 18
-                                color: {
-                                    if (modelData === "functions") return Appearance.colors.colPrimary;
-                                    if (modelData === "search") return "#34A853";
-                                    return Appearance.colors.colSubtext;
-                                }
-                            }
-                        }
-                        ColumnLayout {
-                            Layout.fillWidth: true; spacing: 0
-                            StyledText {
-                                Layout.fillWidth: true
-                                Layout.maximumWidth: 280
-                                font.pixelSize: Appearance.font.pixelSize.small + 2
-                                font.weight: Font.DemiBold
-                                color: parent.parent.parent.toggled ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnSurface
-                                opacity: 1.0
-                                text: modelData === "functions" ? Translation.tr("All Tools") : 
-                                      modelData === "search" ? Translation.tr("Search Only") : 
-                                      Translation.tr("No Tools")
-                                elide: Text.ElideRight
-                            }
-                            StyledText {
-                                Layout.fillWidth: true
-                                font.pixelSize: Appearance.font.pixelSize.smaller + 1
-                                color: parent.parent.parent.toggled ? Qt.alpha(Appearance.colors.colOnPrimaryContainer, 0.85) : Appearance.colors.colSubtext
-                                text: (Ai.toolDescriptions[modelData] ?? "").split("\n")[0] ?? ""
-                                elide: Text.ElideRight
-                                opacity: parent.parent.parent.toggled ? 1.0 : 0.8
-                            }
-                        }
-                        MaterialSymbol {
-                            visible: parent.parent.toggled
-                            text: "check_circle"; iconSize: 18; color: Appearance.colors.colPrimary
-                        }
-                    }
-                }
-            }
-
-
-            RowLayout {
-                Layout.fillWidth: true; Layout.leftMargin: 8; Layout.rightMargin: 12; Layout.bottomMargin: 6
-                spacing: Impulse.groupGap
-
-                ColumnLayout {
-                    Layout.fillWidth: true; spacing: 0
-                    StyledText {
-                        font.pixelSize: Appearance.font.pixelSize.small + 2
-                        color: Appearance.colors.colOnSurface
-                        text: Translation.tr("Prompt Caching")
-                    }
-                    StyledText {
-                        font.pixelSize: Appearance.font.pixelSize.smaller + 2
-                        color: Appearance.colors.colSubtext
-                        text: Translation.tr("Save credits by reusing context")
-                    }
-                }
-
-                StyledSwitch {
-                    Accessible.name: Translation.tr("Prompt Caching")
-                    checked: Ai.promptCaching
-                    onToggled: {
-                        Ai.promptCaching = checked;
-                        Ai.savePersistentState("promptCaching", checked);
-                    }
-                }
-            }
-
-
-        }
+        anchorY: root.popupAnchor
+        onOpening: root.closePickers()
+        onDismissed: Qt.callLater(root.focusComposer)
+        onShortcutsRequested: shortcutSheet.shown = true
     }
-
+    AttachmentPicker {
+        id: attachmentPicker
+        anchorY: root.popupAnchor
+        onOpening: root.closePickers()
+        onDismissed: Qt.callLater(root.focusComposer)
+    }
 
     Process {
         id: decodeImageAndAttachProc
@@ -987,210 +610,49 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
         }
     }
 
-    component StatusItem: MouseArea {
-        id: statusItem
-        property string icon
-        property string statusText
-        property string description
-        hoverEnabled: true
-        implicitHeight: statusItemRowLayout.implicitHeight
-        implicitWidth: statusItemRowLayout.implicitWidth
-
-        RowLayout {
-            id: statusItemRowLayout
-            spacing: 0
-            MaterialSymbol {
-                text: statusItem.icon
-                iconSize: Appearance.font.pixelSize.huge
-                color: Appearance.colors.colSubtext
-            }
-            StyledText {
-                font.pixelSize: Appearance.font.pixelSize.small + 2
-                text: statusItem.statusText
-                color: Appearance.colors.colSubtext
-                animateChange: true
-            }
-        }
-
-        StyledToolTip {
-            text: statusItem.description
-            extraVisibleCondition: false
-            alternativeVisibleCondition: statusItem.containsMouse
-        }
-    }
-
-    component StatusSeparator: Rectangle {
-        implicitWidth: 4
-        implicitHeight: 4
-        radius: implicitWidth / 2
-        color: Appearance.colors.colOutlineVariant
-    }
-
     ColumnLayout {
         id: columnLayout
         anchors {
             fill: parent
             margins: root.padding
+            topMargin: 0
         }
-        spacing: root.padding
+        spacing: Impulse.gap
+        enabled: !root.sheetOpen
 
+        ChatHeader {
+            id: header
+            Layout.fillWidth: true
+            onHistoryRequested: chatListPanel.open(true)
+            onSettingsRequested: chatSettingsPanel.open()
+            onNewRequested: root.startChat()
+        }
         Item {
-            // Messages
             Layout.fillWidth: true
             Layout.fillHeight: true
-
-            StyledRectangularShadow {
-                z: 1
-                target: statusBg
-                opacity: messageListView.atYBeginning ? 0 : 1
-                visible: opacity > 0
-                Behavior on opacity {
-                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                }
-            }
-            Rectangle {
-                id: statusBg
-                z: 2
-                // Only once there is something to report. Key and temperature moved
-                // to the composer's control row, where the rest of "what will happen
-                // when I press send" already lives — on an empty chat this capsule
-                // was a lone key icon and a 0.5 floating in the middle of nothing.
-                readonly property bool hasSomethingToShow: Ai.tokenCount.total > 0
-                    || Ai.generationSpeed > 0
-                    || Ai.sessionCost > 0.0001
-                    || Ai.sessionSummary.length > 0
-                visible: opacity > 0
-                opacity: statusBg.hasSomethingToShow ? 1 : 0
-                Behavior on opacity {
-                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                }
-                anchors {
-                    horizontalCenter: parent.horizontalCenter
-                    top: parent.top
-                    topMargin: 4
-                }
-                implicitWidth: statusColumnLayout.implicitWidth + 10 * 2
-                implicitHeight: Math.max(statusColumnLayout.implicitHeight + 8, 38)
-                radius: Impulse.smallRadius
-                color: messageListView.atYBeginning ? Appearance.colors.colLayer2 : Appearance.colors.colLayer2Base
-                Behavior on color {
-                    animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
-                }
-                ColumnLayout {
-                    id: statusColumnLayout
-                    anchors.centerIn: parent
-                    spacing: Impulse.tightGap
-
-                    RowLayout {
-                        id: statusBarRow1
-                        Layout.alignment: Qt.AlignHCenter
-                        spacing: Impulse.gap
-
-                        StatusItem {
-                            visible: Ai.tokenCount.total > 0
-                            icon: "token"
-                            statusText: Ai.tokenCount.total
-                            // Total is the API's whole-request figure, and it counts
-                            // things this breakdown used to leave out entirely — a
-                            // cache write (Claude Code can spend far more re-caching
-                            // context than on the actual input/output) or thinking
-                            // tokens (Gemini). Without them listed, a correct total
-                            // that simply outran input+output read as a broken counter
-                            // rather than as the cost of what it was actually spending
-                            // tokens on.
-                            description: {
-                                const lines = [Translation.tr("Tokens used in last request")];
-                                lines.push(Translation.tr("Input: %1 (%2 cached)").arg(Ai.tokenCount.input).arg(Ai.tokenCount.cacheRead));
-                                if (Ai.tokenCount.cacheWrite > 0) lines.push(Translation.tr("Cache write: %1").arg(Ai.tokenCount.cacheWrite));
-                                if (Ai.tokenCount.reasoningTokens > 0) lines.push(Translation.tr("Thinking: %1").arg(Ai.tokenCount.reasoningTokens));
-                                lines.push(Translation.tr("Output: %1").arg(Ai.tokenCount.output));
-                                if (Ai.tokenCount.cacheWrite > 0 || Ai.tokenCount.reasoningTokens > 0) {
-                                    lines.push(Translation.tr("Total: %1").arg(Ai.tokenCount.total));
-                                }
-                                return lines.join("\n");
-                            }
-                        }
-                    }
-
-                    RowLayout {
-                        id: statusBarRow2
-                        Layout.alignment: Qt.AlignHCenter
-                        spacing: Impulse.gap
-                        visible: Ai.generationSpeed > 0 || Ai.sessionCost > 0.0001 || Ai.sessionSummary.length > 0
-
-                        StatusItem {
-                            visible: Ai.generationSpeed > 0
-                            icon: "speed"
-                            statusText: Ai.generationSpeed.toFixed(1)
-                            description: Translation.tr("Generation speed (tokens/sec)")
-                        }
-                        StatusSeparator {
-                            visible: Ai.generationSpeed > 0 && (Ai.sessionCost > 0.0001 || Ai.sessionSummary.length > 0)
-                        }
-                        StatusItem {
-                            visible: Ai.sessionCost > 0.0001
-                            icon: "payments"
-                            statusText: "$" + Ai.sessionCost.toFixed(4)
-                            description: Translation.tr("Estimated session cost (accumulated)")
-                        }
-                        StatusSeparator {
-                            visible: Ai.sessionCost > 0.0001 && Ai.sessionSummary.length > 0
-                        }
-                        StatusItem {
-                            visible: Ai.sessionSummary.length > 0
-                            icon: "history_edu"
-                            statusText: Translation.tr("Condensed")
-                            description: Translation.tr("History has been semantically condensed to save space.\n\nSummary:\n%1").arg(Ai.sessionSummary)
-                        }
-                    }
-                }
-            }
+            Layout.minimumHeight: 0
 
             ScrollEdgeFade {
                 z: 1
                 target: messageListView
+                color: Impulse.base
                 vertical: true
             }
 
-            ChatTranscript { // Message list
+            ChatTranscript {
                 id: messageListView
-                z: 0
-                // Starts below the status capsule rather than under it. The capsule
-                // is narrower than the list, so content scrolling behind it came out
-                // the other side with its middle covered and both ends showing.
-                //
-                // The first attempt at this faded the top with an OpacityMask, which
-                // put the list in a layer — and a layer over a ListView that reuses
-                // its delegates keeps painting rows that have since been hidden, so
-                // an empty tool-call turn left its author line ghosted on screen.
-                // Ending the list above the capsule needs no layer at all.
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.topMargin: statusBg.visible ? statusBg.height + statusBg.anchors.topMargin + 6 : 0
-                anchors.bottom: parent.bottom
-                Behavior on anchors.topMargin {
-                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                }
+                anchors.fill: parent
                 clip: true
                 spacing: 0
 
                 // Pre-render off-screen items for smoother scrolling
-                cacheBuffer: 600
+                cacheBuffer: Math.min(480, Math.max(160, height * 0.55))
                 reuseItems: true
 
-                // Smooth fade-in for new messages — no y animation: ListView's `from: 14`
-                // is a literal content-y, which made the new delegate fly from the top of
-                // the chat down to its natural position, momentarily overlaying every
-                // message it passed through.
-                add: Transition {
-                    NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Impulse.ms(190); easing.type: Easing.OutCubic }
-                }
-
-                // A deleted message fades rather than vanishing, and the ones
-                // below close the gap instead of snapping up into it.
-                remove: Transition {
-                    NumberAnimation { property: "opacity"; to: 0; duration: Impulse.ms(140); easing.type: Easing.InQuad }
+                // Delegates own their entrance. Batched inserts can interrupt
+                // a ListView.add transition before opacity reaches its target.
+                removeDisplaced: Transition {
+                    ImpulseMove { property: "y"; time: 185 }
                 }
                 model: ScriptModel {
                     values: Ai.messageIDs.filter(id => {
@@ -1203,53 +665,26 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     })
                 }
                 delegate: AiMessage {
-                    required property var modelData
                     required property int index
                     messageIndex: index
                     messageData: Ai.messageByID[modelData] ?? null
 
-                    property var prevMessageData: index > 0 ? Ai.messageByID[messageListView.model.values[index - 1]] : null
-
-                    messageInputField: root.inputField
+                    onEditRequested: id => editor.open(id)
                 }
             }
 
-            ColumnLayout { // Greeting, sitting just above the centred composer
-                id: emptyGreeting
-                z: 2
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 18
-                spacing: Impulse.textGap
-                visible: opacity > 0
-                opacity: root.chatIsEmpty ? 1 : 0
-                Behavior on opacity {
-                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                }
-
-                StyledText {
-                    Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
-                    font.pixelSize: Appearance.font.pixelSize.huge
-                    font.weight: Font.DemiBold
-                    color: Appearance.colors.colOnLayer1
-                    // Some persona greetings run longer than "How can I help?" ever
-                    // did — without wrapping, this ran past the edge of the sidebar
-                    // instead of onto a second line.
-                    wrapMode: Text.WordWrap
-                    // Persona-voiced where the profile bothers to have a voice —
-                    // a tsundere chat and a plain coding session shouldn't open
-                    // on the same neutral line.
-                    text: Ai.promptProfileInfo.greeting ?? Translation.tr("How can I help?")
-                }
-
-                StyledText {
-                    Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
-                    font.pixelSize: Appearance.font.pixelSize.smaller
-                    color: Appearance.colors.colSubtext
-                    text: Translation.tr("Ctrl+K for history · / for commands")
+            Loader {
+                anchors.fill: parent
+                active: root.chatIsEmpty
+                sourceComponent: ChatWelcome {
+                    onProvidersRequested: root.manageProviders()
+                    composing: root.composerBusy || !!Ai.pendingFilePath
+                    onShortcutsRequested: shortcutSheet.shown = true
+                    onPicked: prompt => {
+                        messageInputField.text = prompt
+                        messageInputField.cursorPosition = messageInputField.length
+                        root.focusComposer()
+                    }
                 }
             }
 
@@ -1259,163 +694,66 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
             }
         }
 
-        DescriptionBox {
-            text: root.suggestionList[suggestions.selectedIndex]?.description ?? ""
-            showArrows: root.suggestionList.length > 1
-        }
-
-        FlowButtonGroup { // Suggestions
+        ChatCompletions {
             id: suggestions
-            visible: root.suggestionList.length > 0 && messageInputField.text.length > 0
-            property int selectedIndex: 0
             Layout.fillWidth: true
-            spacing: Impulse.iconGap
-
-            Repeater {
-                id: suggestionRepeater
-                model: {
-                    suggestions.selectedIndex = 0;
-                    return root.suggestionList.slice(0, 10);
-                }
-                delegate: ApiCommandButton {
-                    id: commandButton
-                    colBackground: suggestions.selectedIndex === index ? Appearance.colors.colSecondaryContainerHover : Appearance.colors.colSecondaryContainer
-                    bounce: false
-                    contentItem: RowLayout {
-                        spacing: Impulse.textGap
-                        StyledText {
-                            font.pixelSize: Appearance.font.pixelSize.small + 2
-                            color: Appearance.colors.colOnSurface
-                            horizontalAlignment: Text.AlignHCenter
-                            text: modelData.displayName ?? modelData.name
-                        }
-                        // Show × button for removable (custom/local) models
-                        Rectangle {
-                            visible: modelData.removable ?? false
-                            implicitWidth: 16
-                            implicitHeight: 16
-                            radius: 8
-                            color: commandButton.hovered ? Appearance.colors.colLayer2Hover : "transparent"
-                            StyledText {
-                                anchors.centerIn: parent
-                                text: "×"
-                                font.pixelSize: Appearance.font.pixelSize.small + 2
-                                color: Appearance.colors.colSubtext
-                            }
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    if (modelData.modelId) {
-                                        Ai.removeModel(modelData.modelId);
-                                        messageInputField.text = "";
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    onHoveredChanged: {
-                        if (commandButton.hovered) {
-                            suggestions.selectedIndex = index;
-                        }
-                    }
-                    onClicked: {
-                        suggestions.acceptSuggestion(modelData.name);
-                    }
-                }
-            }
-
-            function acceptSuggestion(word) {
-                // Suggestions contain the complete command, including multi-word titles.
-                messageInputField.text = word + " ";
-                messageInputField.cursorPosition = messageInputField.text.length;
-                messageInputField.forceActiveFocus();
-            }
-
-            function acceptSelectedWord() {
-                if (suggestions.selectedIndex >= 0 && suggestions.selectedIndex < suggestionRepeater.count) {
-                    const word = root.suggestionList[suggestions.selectedIndex].name;
-                    suggestions.acceptSuggestion(word);
-                }
+            limit: Math.max(65, Math.min(252, root.height * 0.31))
+            options: root.suggestionList
+            onPicked: command => {
+                messageInputField.text = command + " "
+                messageInputField.cursorPosition = messageInputField.length
+                root.focusComposer()
             }
         }
-
-        QueuedMessagesBar { // What's waiting to go once this answer lands
-            Layout.fillWidth: true
-        }
-
-        Rectangle { // Input area
+        QueuedMessagesBar { Layout.fillWidth: true }
+        Rectangle {
             id: inputWrapper
-            property real spacing: Impulse.iconGap
             Layout.fillWidth: true
+            color: Impulse.card
             radius: Impulse.panelRadius
-            border.width: 1
-            border.color: Impulse.line
-            color: Appearance.colors.colLayer2
-            implicitHeight: Math.max(inputFieldRowLayout.implicitHeight + inputFieldRowLayout.anchors.topMargin + commandButtonsRow.implicitHeight + commandButtonsRow.anchors.bottomMargin + spacing, 50) + (attachedFileIndicator.implicitHeight + spacing + attachedFileIndicator.anchors.topMargin)
+            border.color: messageInputField.activeFocus ? Qt.alpha(Impulse.accent, 0.54) : Impulse.line
+            Behavior on border.color { ColorAnimation { duration: Impulse.ms(155) } }
+            implicitHeight: inputColumn.implicitHeight + Impulse.panelInset
             clip: true
+            Behavior on implicitHeight { ImpulseMove { time: 145 } }
 
-            Behavior on implicitHeight {
-                animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
-            }
-
-            // Focus glow ring
-            Rectangle {
+            ColumnLayout {
+                id: inputColumn
                 anchors.fill: parent
-                // Draw inside the parent to avoid being clipped by parent's bounding box
-                radius: parent.radius
-                color: "transparent"
-                border.color: Appearance.colors.colPrimary
-                border.width: 2
-                opacity: messageInputField.activeFocus ? 1.0 : 0
-                Behavior on opacity {
-                    NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
+                anchors.margins: Impulse.gap
+                spacing: Impulse.tightGap
+                AttachedFileIndicator {
+                    Layout.fillWidth: true
+                    filePath: Ai.pendingFilePath
+                    mimeType: Ai.pendingFileMime
+                    onRemove: Ai.clearAttachment()
                 }
-                z: 10
-            }
-
-            AttachedFileIndicator {
-                id: attachedFileIndicator
-                anchors {
-                    top: parent.top
-                    left: parent.left
-                    right: parent.right
-                    margins: attachedFileIndicator.shown ? 10 : 0
-                }
-                filePath: Ai.pendingFilePath
-                onRemove: Ai.clearAttachment()
-            }
-
-            RowLayout { // Input field and send button
-                id: inputFieldRowLayout
-                anchors {
-                    bottom: commandButtonsRow.top
-                    left: parent.left
-                    right: parent.right
-                    bottomMargin: 10
-                }
-                spacing: 0
 
                 ScrollView {
                     id: inputScrollView
                     Layout.fillWidth: true
-                    Layout.minimumHeight: 58
-                    Layout.preferredHeight: Math.min(root.height * 3/5, messageInputField.height)
+                    Layout.minimumHeight: 38
+                    Layout.preferredHeight: Math.min(Math.max(48, root.height * 0.32), messageInputField.implicitHeight)
+                    Layout.fillHeight: true
+                    contentWidth: availableWidth
                     clip: true
+                    ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
                     ScrollBar.vertical.policy: ScrollBar.AsNeeded
 
-                    StyledTextArea { // The actual TextArea (inside ScrollView to enable scrolling)
+                    StyledTextArea {
                         id: messageInputField
-                        anchors.fill: parent
                         wrapMode: TextArea.Wrap
-                        padding: Impulse.panelInset
-                        leftPadding: 20
-                        rightPadding: 16
-                        color: activeFocus ? Appearance.colors.colOnSurface : Appearance.colors.colOnSurfaceVariant
-                        placeholderText: Translation.tr('Message the model... "%1" for commands').arg(root.commandPrefix)
-
+                        textFormat: TextEdit.PlainText
+                        padding: Impulse.gap
+                        color: Impulse.ink
+                        selectedTextColor: Impulse.warmInk
+                        selectionColor: Impulse.warm
+                        font.pixelSize: 15
+                        placeholderTextColor: Impulse.muted
+                        placeholderText: Ai.isGenerating ? Translation.tr("Queue a follow-up…") : Translation.tr("Message the assistant…")
+                        Accessible.name: placeholderText
                         background: null
+                        focus: true
 
                         // Chat history navigation (Up/Down when suggestions popup is not visible).
                         // _historyIndex: -1 means "not navigating, current text is the user's live draft".
@@ -1440,32 +778,29 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                             _historyDraft = "";
                         }
 
+                        function restoreDraft() {
+                            _resetHistoryNav()
+                            text = Ai.composerDrafts[Ai.currentChatId] ?? ""
+                            cursorPosition = text.length
+                        }
+
                         onTextChanged: {
+                            Ai.rememberDraft(text)
                             // Handle suggestions
                             if (!messageInputField.text.startsWith(root.commandPrefix)) {
                                 root.suggestionQuery = "";
                                 root.suggestionList = [];
                                 return;
                             } else if (messageInputField.text.startsWith(`${root.commandPrefix}model`)) {
-                                root.suggestionQuery = messageInputField.text.split(" ")[1] ?? "";
-                                const modelResults = Fuzzy.go(root.suggestionQuery, Ai.modelList.map(model => {
-                                    return {
-                                        name: Fuzzy.prepare(model),
-                                        obj: model
-                                    };
-                                }), {
-                                    all: true,
-                                    key: "name"
-                                });
-                                root.suggestionList = modelResults.map(model => {
-                                    return {
-                                        name: `${root.commandPrefix}model ${model.target}`,
-                                        displayName: `${Ai.models[model.target].name}`,
-                                        description: `${Ai.models[model.target].description}`,
-                                        removable: Ai.isRemovableModel(model.target),
-                                        modelId: model.target,
-                                    };
-                                });
+                                root.suggestionQuery = messageInputField.text.slice(6).trim().toLowerCase()
+                                root.suggestionList = Ai.modelList.filter(id => {
+                                    const model = Ai.models[id]
+                                    return [id, model.model, model.name, model.providerName].some(value => value.toLowerCase().includes(root.suggestionQuery))
+                                }).map(id => ({
+                                    name: root.commandPrefix + "model " + id,
+                                    displayName: Ai.models[id].name,
+                                    description: Ai.models[id].providerName + " · " + Ai.models[id].model
+                                }))
                             } else if (messageInputField.text.startsWith(`${root.commandPrefix}prompt`)) {
                                 root.suggestionQuery = messageInputField.text.split(" ")[1] ?? "";
                                 const promptFileResults = Fuzzy.go(root.suggestionQuery, Ai.promptFiles.map(file => {
@@ -1553,7 +888,16 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         }
 
                         function accept() {
+                            if (Ai.attachmentEncoding || (!text.trim() && !Ai.pendingFilePath)) return
                             const inputText = text;
+                            if (!inputText.startsWith(root.commandPrefix) && !Ai.catalog.ready(Ai.getModel())) {
+                                modelPickerPopup.open(Ai.needsSetup)
+                                return
+                            }
+                            if (!Ai.canSwitchChat && /^\/(new|clear|load)(?:\s|$)/.test(inputText)) {
+                                Ai.addDivider(Translation.tr("Finish or stop the current reply first"), "schedule", false, "busy")
+                                return
+                            }
                             clear();
                             _resetHistoryNav();
                             root.handleInput(inputText);
@@ -1563,14 +907,14 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                             if (event.modifiers === Qt.NoModifier && (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown)) {
                                 messageListView.page(event.key);
                                 event.accepted = true;
-                            } else if (event.key === Qt.Key_Tab && event.modifiers === Qt.NoModifier && suggestions.visible) {
+                            } else if (event.key === Qt.Key_Tab && event.modifiers === Qt.NoModifier && suggestions.shown) {
                                 suggestions.acceptSelectedWord();
                                 event.accepted = true;
-                            } else if (event.key === Qt.Key_Up && suggestions.visible) {
+                            } else if (event.key === Qt.Key_Up && suggestions.shown) {
                                 suggestions.selectedIndex = Math.max(0, suggestions.selectedIndex - 1);
                                 event.accepted = true;
-                            } else if (event.key === Qt.Key_Down && suggestions.visible) {
-                                suggestions.selectedIndex = Math.min(Math.max(0, suggestionRepeater.count - 1), suggestions.selectedIndex + 1);
+                            } else if (event.key === Qt.Key_Down && suggestions.shown) {
+                                suggestions.selectedIndex = Math.min(Math.max(0, suggestions.count - 1), suggestions.selectedIndex + 1);
                                 event.accepted = true;
                             } else if (event.key === Qt.Key_Up && event.modifiers === Qt.NoModifier
                                     && messageInputField.cursorRectangle.y <= messageInputField.positionToRectangle(0).y) {
@@ -1619,19 +963,14 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                     // Insert newline
                                     messageInputField.insert(messageInputField.cursorPosition, "\n");
                                     event.accepted = true;
-                                } else if (messageInputField.text.length === 0 && Ai.pendingCommandMessage()) {
+                                } else if (!messageInputField.text.length && !Ai.pendingFilePath && Ai.pendingCommandMessage()) {
                                     // Your hands are already here. Only on an empty
                                     // box, so Enter never means two things at once.
                                     Ai.approvePendingCommand();
                                     event.accepted = true;
-                                } else if (Ai.isGenerating && messageInputField.text.length === 0) {
-                                    // Enter on an empty box while generating still stops
-                                    Ai.abortAll();
-                                    event.accepted = true;
                                 } else {
-                                    // Accept text — queued if an answer is still arriving
-                                    messageInputField.accept();
-                                    event.accepted = true;
+                                    composerBar.submit()
+                                    event.accepted = true
                                 }
                             } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_V) {
                                 // Intercept Ctrl+V to handle image/file pasting
@@ -1642,7 +981,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                     return;
                                 }
                                 // Try image paste first
-                                const currentClipboardEntry = Cliphist.entries[0];
+                                const currentClipboardEntry = Cliphist.entries[0] ?? "";
                                 const cleanCliphistEntry = StringUtils.cleanCliphistEntry(currentClipboardEntry);
                                 if (/^\d+\t\[\[.*binary data.*\d+x\d+.*\]\]$/.test(currentClipboardEntry)) {
                                     // First entry = currently copied entry = image?
@@ -1651,20 +990,19 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                     return;
                                 } else if (cleanCliphistEntry.startsWith("file://")) {
                                     // First entry = currently copied entry = image?
-                                    const fileName = decodeURIComponent(cleanCliphistEntry);
-                                    Ai.attachFile(fileName);
+                                    Ai.attachFile(cleanCliphistEntry);
                                     event.accepted = true;
                                     return;
                                 }
                                 event.accepted = false; // No image, let text pasting proceed
                             } else if (event.key === Qt.Key_Escape) {
                                 // Esc precedence: open popup -> abort generation -> detach file
-                                if (modelPickerPopup.isOpen) {
-                                    modelPickerPopup.close();
+                                if (root.pickerOpen) {
+                                    root.closePickers();
                                     event.accepted = true;
-                                } else if (functionsPopup.isOpen) {
-                                    functionsPopup.close();
-                                    event.accepted = true;
+                                } else if (suggestions.shown) {
+                                    root.suggestionList = []
+                                    event.accepted = true
                                 } else if (Ai.isGenerating) {
                                     Ai.abortAll();
                                     event.accepted = true;
@@ -1682,361 +1020,22 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         }
                     }
                 }
-                
-                RippleButton { // Quick Attach Button
-                    id: attachButton
-                    Layout.alignment: Qt.AlignBottom
-                    Layout.rightMargin: 4
-                    Layout.bottomMargin: 6
-                    implicitWidth: 40
-                    implicitHeight: Impulse.rowHeight
-                    buttonRadius: Impulse.controlRadius
-                    colBackground: "transparent"
-                    colBackgroundHover: Qt.alpha(Appearance.colors.colLayer2Hover, 0.7)
-                    onClicked: {
-                        const attachCmd = root.commandPrefix + "attach ";
-                        if (messageInputField.text.length === 0 || !messageInputField.text.startsWith(attachCmd)) {
-                            messageInputField.text = attachCmd;
-                        }
-                        messageInputField.cursorPosition = messageInputField.text.length;
-                        messageInputField.forceActiveFocus();
-                    }
-                    StyledToolTip { text: Translation.tr("Attach file") }
-                    
-                    contentItem: MaterialSymbol {
-                        anchors.centerIn: parent
-                        horizontalAlignment: Text.AlignHCenter
-                        iconSize: 20
-                        color: Appearance.colors.colSubtext
-                        text: "attach_file"
-                    }
-                }
 
-                RippleButton { // Send button / Stop button
-                    id: sendButton
-                    Layout.alignment: Qt.AlignBottom
-                    Layout.rightMargin: 8
-                    Layout.bottomMargin: 6
-                    implicitWidth: 44
-                    implicitHeight: Impulse.touchHeight
-                    buttonRadius: Impulse.controlRadius
-                    enabled: messageInputField.text.length > 0 || Ai.isGenerating
-                        || Ai.pendingFilePath.length > 0
-                    toggled: enabled
-
-                    // Stop only with nothing typed. With text in the box the button
-                    // sends — queued behind the answer that's still arriving —
-                    // because reaching for Send and getting Stop loses the answer.
-                    // Not while something is waiting to be sent: with a picture
-                    // attached and no caption, Send has something to do.
-                    readonly property bool stops: Ai.isGenerating
-                        && messageInputField.text.length === 0
-                        && Ai.pendingFilePath.length === 0
-
-                    // Micro-scale animation on press
-                    scale: sendButton.down ? 0.92 : 1.0
-                    Behavior on scale { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
-
-                    onClicked: {
-                        if (sendButton.stops) {
-                            Ai.abortAll();
-                        } else {
-                            messageInputField.accept();
-                        }
-                    }
-
-                    contentItem: MaterialSymbol {
-                        anchors.centerIn: parent
-                        horizontalAlignment: Text.AlignHCenter
-                        iconSize: 22
-                        color: sendButton.enabled ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer2Disabled
-                        text: sendButton.stops ? "stop" : "arrow_upward"
-                        Behavior on text { PropertyAnimation { duration: 0 } }
-                    }
-                }
-            }
-
-            RowLayout { // Controls
-                id: commandButtonsRow
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 12
-                anchors.leftMargin: 12
-                anchors.rightMargin: 10
-                // Tight: six fixed controls plus the model name have to fit a
-                // sidebar that can be as narrow as 360px.
-                spacing: Impulse.iconGap
-
-                // First in the row: what the assistant is allowed to do without
-                // asking is the thing to read before pressing send.
-                PermissionModeChip {}
-
-                // Key and temperature, moved down from the status capsule. The key
-                // only speaks up when it's missing — "configured correctly" is the
-                // normal state and doesn't need a permanent badge.
-                RippleButton {
-                    id: apiKeyWarning
-                    visible: !Ai.currentModelHasApiKey
-                    implicitHeight: Impulse.compactHeight
-                    implicitWidth: 30
-                    buttonRadius: Appearance.rounding.small
-                    colBackground: Appearance.colors.colErrorContainer
-                    colBackgroundHover: Appearance.colors.colErrorContainerHover
-                    onClicked: chatSettingsPanel.open()
-                    contentItem: MaterialSymbol {
-                        horizontalAlignment: Text.AlignHCenter
-                        text: "key_off"
-                        iconSize: Appearance.font.pixelSize.large
-                        color: Appearance.colors.colOnErrorContainer
-                    }
-                    StyledToolTip { text: Translation.tr("No API key for this model — click to add one") }
-                }
-
-                // Settings
-                RippleButton {
-                    id: settingsButton
-                    // Carries the temperature as its label rather than giving it a
-                    // chip of its own: this button is where temperature is changed,
-                    // and a narrow sidebar has no room for a control per number.
-                    implicitWidth: settingsRow.implicitWidth + 18
-                    implicitHeight: Impulse.controlHeight
-                    buttonRadius: Impulse.controlRadius
-                    colBackground: Appearance.colors.colLayer2
-                    colBackgroundHover: Appearance.colors.colLayer2Hover
-                    onClicked: chatSettingsPanel.open()
-                    StyledToolTip {
-                        text: Translation.tr("Settings · temperature %1").arg(Ai.temperature.toFixed(1))
-                    }
-                    contentItem: RowLayout {
-                        id: settingsRow
-                        spacing: Impulse.tightGap
-                        MaterialSymbol {
-                            Layout.alignment: Qt.AlignVCenter
-                            text: "tune"
-                            iconSize: Appearance.font.pixelSize.large
-                            color: Appearance.colors.colOnLayer2
-                        }
-                        StyledText {
-                            Layout.alignment: Qt.AlignVCenter
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            color: Appearance.colors.colSubtext
-                            text: Ai.temperature.toFixed(1)
-                        }
-                    }
-                }
-
-                // Chat history
-                RippleButton {
-                    id: historyButton
-                    implicitWidth: 36
-                    implicitHeight: Impulse.controlHeight
-                    buttonRadius: Impulse.controlRadius
-                    colBackground: Appearance.colors.colLayer2
-                    colBackgroundHover: Appearance.colors.colLayer2Hover
-                    onClicked: chatListPanel.open(false)
-                    StyledToolTip { text: Translation.tr("Chat history (Ctrl+K)") }
-                    contentItem: MaterialSymbol {
-                        anchors.centerIn: parent
-                        text: "history"
-                        iconSize: Appearance.font.pixelSize.large
-                        color: Appearance.colors.colOnSurface
-                    }
-                }
-
-                // Commands shortcut button
-
-                RippleButton {
-                    // Model picker button
-                    id: modelPickerButton
-                    implicitWidth: modelPickerRow.implicitWidth + 26
-                    // Sized by the Layout above once the row runs out of room.
-                    implicitHeight: Impulse.controlHeight
-                    buttonRadius: Impulse.controlRadius
-                    colBackground: Qt.alpha(Appearance.colors.colPrimary, 0.10)
-                    colBackgroundHover: Qt.alpha(Appearance.colors.colPrimary, 0.18)
-
-                    Behavior on implicitWidth {
-                        NumberAnimation { duration: Appearance.animation.elementMoveFast.duration; easing.type: Easing.OutQuint }
-                    }
-
-                    onClicked: modelPickerPopup.toggle()
-
-                    // The one item in the row allowed to give up width. Everything
-                    // else is a fixed-size control, so without this the row simply
-                    // overflowed the sidebar and pushed Functions off the edge.
+                ComposerBar {
+                    id: composerBar
                     Layout.fillWidth: true
-                    Layout.maximumWidth: modelPickerRow.implicitWidth + 26
-                    Layout.minimumWidth: 72
-
-                    contentItem: RowLayout {
-                        id: modelPickerRow
-                        spacing: Impulse.iconGap
-                        CustomIcon {
-                            visible: Ai.models[Ai.currentModelId]?.icon?.length > 0
-                            width: 14
-                            height: 14
-                            source: Ai.models[Ai.currentModelId]?.icon ?? ""
-                            colorize: true
-                            color: Appearance.colors.colPrimary
-                        }
-                        StyledText {
-                            Layout.fillWidth: true
-                            font.pixelSize: Appearance.font.pixelSize.smaller + 2
-                            font.weight: Font.Medium
-                            color: Appearance.colors.colPrimary
-                            text: Ai.getModel()?.name ?? ""
-                            elide: Text.ElideRight
-                        }
-                        MaterialSymbol {
-                            text: modelPickerPopup.isOpen ? "expand_less" : "expand_more"
-                            iconSize: 14
-                            color: Appearance.colors.colPrimary
-                            Behavior on text { PropertyAnimation { duration: 0 } }
-                        }
+                    hasText: !!messageInputField.text.trim()
+                    modelOpen: modelPickerPopup.isOpen
+                    toolsOpen: functionsPopup.isOpen
+                    filesOpen: attachmentPicker.isOpen
+                    onModelRequested: modelPickerPopup.toggle()
+                    onToolsRequested: functionsPopup.toggle()
+                    onFilesRequested: attachmentPicker.toggle()
+                    onSettingsRequested: root.manageProviders()
+                    onSubmitted: {
+                        messageInputField.accept()
+                        root.focusComposer()
                     }
-                }
-
-                // Context window gauge: what the conversation has spent of
-                // the model's window. Green while there is room, amber past
-                // three quarters, red near the edge — the same thresholds the
-                // auto-compaction acts at. Clicking it says what a compaction
-                // is and offers the summary, since it is not a control.
-                RippleButton {
-                    id: contextGauge
-                    visible: root.width >= 610
-                    implicitWidth: contextGaugeRow.implicitWidth + 18
-                    implicitHeight: Impulse.controlHeight
-                    buttonRadius: Impulse.controlRadius
-                    colBackground: Appearance.colors.colLayer2
-                    colBackgroundHover: Appearance.colors.colLayer2Hover
-                    onClicked: chatSettingsPanel.open()
-                    StyledToolTip {
-                        text: {
-                            const used = Ai.tokenCount.total > 0 ? Ai.tokenCount.total : Ai.estimateChatTokens();
-                            const pct = Math.round(used / Ai.contextWindowTokens * 100);
-                            return Translation.tr("Context: %1 of %2 tokens (%3%)").arg(used.toLocaleString()).arg(Ai.contextWindowTokens.toLocaleString()).arg(pct);
-                        }
-                    }
-                    contentItem: RowLayout {
-                        id: contextGaugeRow
-                        spacing: Impulse.tightGap
-                        Rectangle {
-                            Layout.alignment: Qt.AlignVCenter
-                            implicitWidth: 34
-                            implicitHeight: 5
-                            radius: 3
-                            color: Appearance.colors.colLayer2Hover
-                            Rectangle {
-                                anchors.left: parent.left
-                                anchors.top: parent.top
-                                anchors.bottom: parent.bottom
-                                radius: 3
-                                width: parent.width * Math.min(1, (Ai.tokenCount.total > 0 ? Ai.tokenCount.total : Ai.estimateChatTokens()) / Ai.contextWindowTokens)
-                                color: {
-                                    const frac = (Ai.tokenCount.total > 0 ? Ai.tokenCount.total : Ai.estimateChatTokens()) / Ai.contextWindowTokens;
-                                    if (frac >= 0.9) return Appearance.colors.colError;
-                                    if (frac >= 0.75) return Appearance.colors.colSecondary;
-                                    return Appearance.colors.colPrimary;
-                                }
-                                Behavior on width { NumberAnimation { duration: 200 } }
-                            }
-                        }
-                        StyledText {
-                            Layout.alignment: Qt.AlignVCenter
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            color: Appearance.colors.colSubtext
-                            text: {
-                                const used = Ai.tokenCount.total > 0 ? Ai.tokenCount.total : Ai.estimateChatTokens();
-                                const fmt = n => n >= 1000 ? (n / 1000).toFixed(1) + "k" : "" + n;
-                                return fmt(used) + "/" + fmt(Ai.contextWindowTokens);
-                            }
-                        }
-                    }
-                }
-
-                RippleButton {
-                    // Functions & Thinking popup button
-                    id: functionsButton
-                    implicitWidth: functionsButtonRow.implicitWidth + 22
-                    implicitHeight: Impulse.controlHeight
-                    buttonRadius: Impulse.controlRadius
-                    colBackground: Appearance.colors.colLayer2
-                    colBackgroundHover: Appearance.colors.colLayer2Hover
-
-                    Behavior on implicitWidth {
-                        NumberAnimation { duration: Appearance.animation.elementMoveFast.duration; easing.type: Easing.OutQuint }
-                    }
-
-                    onClicked: functionsPopup.toggle()
-
-                    contentItem: RowLayout {
-                        id: functionsButtonRow
-                        anchors.centerIn: parent
-                        spacing: Impulse.tightGap
-                        MaterialSymbol {
-                            text: "service_toolbox"
-                            iconSize: Appearance.font.pixelSize.small
-                            color: Appearance.colors.colOnSurface
-                        }
-                        StyledText {
-                            // Named only when it isn't the default. A sidebar this
-                            // narrow can't spend 70px on a label that reads
-                            // "Functions" every time; the model's name is worth more.
-                            visible: Ai.currentTool !== "functions"
-                            font.pixelSize: Appearance.font.pixelSize.smaller + 2
-                            color: Appearance.colors.colOnSurface
-                            text: Ai.currentTool.charAt(0).toUpperCase() + Ai.currentTool.slice(1)
-                            elide: Text.ElideRight
-                        }
-                        MaterialSymbol {
-                            text: "expand_more"
-                            iconSize: Appearance.font.pixelSize.small
-                            color: Appearance.colors.colSubtext
-                        }
-                    }
-                    StyledToolTip {
-                        text: Translation.tr("Tools — %1").arg(Ai.currentTool)
-                    }
-                }
-
-                Item {
-                    Layout.fillWidth: true
-                }
-
-
-            }
-        }
-
-        Item { // Everything below the composer on an empty chat
-            id: emptyBottom
-            Layout.fillWidth: true
-            clip: true
-
-            // One animated height instead of two toggled stretches. It carries
-            // both the cards and the slack that puts the composer in the middle,
-            // so collapsing it is what walks the composer down to the bottom —
-            // the message area above has fillHeight and takes back what this
-            // gives up. Layout.fillHeight can't be animated, which is why the
-            // number is worked out here rather than left to the layout.
-            Layout.preferredHeight: root.emptyBottomHeight
-            Behavior on Layout.preferredHeight {
-                animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
-            }
-
-            SuggestionCards {
-                id: suggestionCards
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.topMargin: 14
-                opacity: root.chatIsEmpty ? 1 : 0
-                Behavior on opacity {
-                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                }
-                onPicked: prompt => {
-                    Ai.queueUserMessage(prompt);
-                    messageInputField.forceActiveFocus();
                 }
             }
         }
@@ -2049,6 +1048,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
         id: fileDropArea
         anchors.fill: parent
         z: 1000
+        enabled: !root.sheetOpen
         property bool draggingFile: false
 
         onEntered: drag => { fileDropArea.draggingFile = drag.hasUrls; }
@@ -2056,7 +1056,10 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
         onDropped: drop => {
             fileDropArea.draggingFile = false;
             if (drop.urls.length === 0) return;
-            Ai.attachFile(drop.urls[0].toString());
+            if (!drop.urls[0].toString().startsWith("file://")) return
+            root.closePickers()
+            Ai.attachFile(drop.urls[0].toString())
+            root.focusComposer()
             drop.accept();
         }
 
@@ -2064,13 +1067,13 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
             anchors.fill: parent
             visible: opacity > 0
             opacity: fileDropArea.draggingFile ? 1 : 0
-            color: Appearance.colors.colLayer0
+            color: Impulse.base
             border.width: 2
-            border.color: Appearance.colors.colPrimary
-            radius: Appearance.rounding.normal
+            border.color: Impulse.accent
+            radius: Impulse.panelRadius
 
             Behavior on opacity {
-                animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+                ImpulseMove { time: 155 }
             }
 
             ColumnLayout {
@@ -2079,14 +1082,14 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 MaterialSymbol {
                     Layout.alignment: Qt.AlignHCenter
                     iconSize: Appearance.font.pixelSize.hugeass
-                    color: Appearance.colors.colPrimary
+                    color: Impulse.accent
                     text: "upload_file"
                 }
                 StyledText {
                     Layout.alignment: Qt.AlignHCenter
                     font.pixelSize: Appearance.font.pixelSize.large
                     font.weight: Font.DemiBold
-                    color: Appearance.colors.colPrimary
+                    color: Impulse.accent
                     text: Translation.tr("Drop to attach")
                 }
             }

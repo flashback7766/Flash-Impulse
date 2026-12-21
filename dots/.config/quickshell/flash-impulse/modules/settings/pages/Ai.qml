@@ -11,6 +11,30 @@ ContentPage {
     forceWidth: true
 
     ContentSection {
+        icon: "dns"
+        title: Translation.tr("Models and providers")
+        description: Config.options.policies.ai === 0
+            ? Translation.tr("Enable the assistant in Privacy to manage providers.")
+            : Translation.tr("Connect a server, load its models or add an ID manually. Choose display names in the model list.")
+        ImpulseButton {
+            id: connect
+            enabled: Config.options.policies.ai !== 0
+            implicitHeight: Impulse.touchHeight
+            implicitWidth: connectRow.implicitWidth + 2 * Impulse.cardInset
+            colBackground: Impulse.warmTint
+            Accessible.name: Translation.tr("Manage providers")
+            onClicked: Quickshell.execDetached(["qs", "-c", "flash-impulse", "ipc", "call", "sidebarLeft", "providers"])
+            RowLayout {
+                id: connectRow
+                anchors.centerIn: parent
+                spacing: Impulse.gap
+                MaterialSymbol { text: "tune"; iconSize: 18; color: Impulse.accent }
+                ImpulseText { text: connect.Accessible.name; color: Impulse.accent; weight: 630 }
+            }
+        }
+    }
+
+    ContentSection {
         icon: "chat_paste_go"
         title: Translation.tr("System prompt")
         description: Translation.tr("Prepended to every conversation in the left sidebar")
@@ -84,7 +108,8 @@ ContentPage {
 
     ContentSection {
         icon: "add_circle"
-        title: Translation.tr("Extra models")
+        title: Translation.tr("Legacy models · JSON")
+        visible: Config.options.ai.extraModels.length > 0
         description: Translation.tr("Any OpenAI-compatible endpoint, including one running on this machine")
 
         ConfigJsonField {

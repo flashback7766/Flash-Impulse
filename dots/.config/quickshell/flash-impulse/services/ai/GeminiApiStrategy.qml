@@ -1,14 +1,9 @@
 import QtQuick
-import qs.modules.common.functions as CF
+import qs.services
 
 ApiStrategy {
     id: root
 
-    readonly property string apiKeyEnvVarName: "API_KEY"
-    readonly property string fileUriVarName: "file_uri"
-    readonly property string fileMimeTypeVarName: "MIME_TYPE"
-    readonly property string fileUriSubstitutionString: "{{ fileUriVarName }}"
-    readonly property string fileMimeTypeSubstitutionString: "{{ fileMimeTypeVarName }}"
     property string buffer: ""
     // Whether the request being built referenced the server-side head cache.
     // Read back by the caller when a 404 arrives: a cache reference the
@@ -16,15 +11,14 @@ ApiStrategy {
     property bool cacheWasReferenced: false
     
     function buildEndpoint(model: AiModel): string {
-        const result = model.endpoint + `?key=\$\{${apiKeyEnvVarName}\}`
-        return result;
+        return model.endpoint;
     }
 
     function buildRequestData(model: AiModel, messages, systemPrompt: string, temperature: real, tools: list<var>, filePath: string) {
         console.log("[AI] Gemini Request Start: " + model.model);
         // Google Search grounding is mutually exclusive with function calling, so the
         // function-call/result branches below are skipped entirely when search is on.
-        const usingSearch = Array.isArray(tools) && tools.length > 0 && tools[0]?.google_search !== undefined;
+        const usingSearch = tools && tools.length > 0 && tools[0]?.google_search !== undefined;
         let contents = messages.map(message => {
             const geminiApiRoleName = (message.role === "assistant") ? "model" : message.role;
             if (!usingSearch && message.functionCall != undefined && message.functionName.length > 0) {
@@ -120,8 +114,9 @@ ApiStrategy {
         // cached from: the summarizer passes a system prompt of its own and
         // must not inherit the chat's cached one. A stale reference is
         // reported back as cacheMiss so the caller rebuilds and retries.
-        if (model.cachedContentName && model.cachedContentKey === Qt.md5(systemPrompt + "|" + JSON.stringify(tools ?? []))) {
-            requestData.cachedContents = model.cachedContentName;
+        if (Ai.promptCaching && model.cachedContentName && model.cachedUntil > Date.now()
+                && model.cachedContentKey === Ai.headFingerprint(model, systemPrompt, tools)) {
+            requestData.cachedContent = model.cachedContentName;
             delete requestData.system_instruction;
             delete requestData.tools;
             root.cacheWasReferenced = true;
@@ -133,9 +128,6 @@ ApiStrategy {
         return model.extraParams ? Object.assign({}, requestData, model.extraParams) : requestData;
     }
 
-    function buildAuthorizationHeader(apiKeyEnvVarName: string): string {
-        return "";
-    }
 
     function parseResponseLine(line, message) {
         let cleanLine = line.trim();
@@ -227,10 +219,13 @@ ApiStrategy {
         if (!b) return a;
         const out = Object.assign({}, a);
         // functionCall trumps everything (drives the next turn)
+        if (b.invalidTool || (a.functionCall && b.functionCall)) out.invalidTool = true
         if (b.functionCall) out.functionCall = b.functionCall;
         if (b.tokenUsage) out.tokenUsage = b.tokenUsage;
         if (b.errorCode !== undefined) out.errorCode = b.errorCode;
         // `finished` is sticky — once any object reports it we stay finished
+        if (b.cacheMiss) out.cacheMiss = true;
+        if (b.retryDelay !== undefined) out.retryDelay = b.retryDelay;
         if (b.finished) out.finished = true;
         return out;
     }
@@ -362,6 +357,7 @@ ApiStrategy {
                 }
             }
             if (functionCallIndex !== -1) {
+                if (parts.filter(part => !!part?.functionCall).length > 1) return {invalidTool: true}
                 let functionCallPart = parts[functionCallIndex];
                 const functionCall = functionCallPart.functionCall;
                 message.functionName = functionCall.name;
@@ -415,24 +411,6 @@ ApiStrategy {
         buffer = "";
     }
 
-    function buildScriptFileSetup(filePath) {
-        const trimmedFilePath = CF.FileUtils.trimFileProtocol(filePath);
-        const escapedPath = CF.StringUtils.shellSingleQuoteEscape(trimmedFilePath);
-        let content = "";
-        content += "IMAGE_PATH='" + escapedPath + "'\n";
-        content += fileMimeTypeVarName + "=$(file -b --mime-type \"$IMAGE_PATH\")\n";
-        // For images: encode as base64 inline data (Gemini native)
-        // For other types: read as text content
-        content += "if echo \"$" + fileMimeTypeVarName + "\" | grep -qE '^(image|audio|video)/'; then\n";
-        content += "  " + fileUriVarName + "=$(base64 -w0 \"$IMAGE_PATH\")\n";
-        content += "  printf '{\"inlineFile\": {\"data\": \"%s\", \"mimeType\": \"%s\"}}\\n,\\n' \"$" + fileUriVarName + "\" \"$" + fileMimeTypeVarName + "\"\n";
-        content += "else\n";
-        content += "  ATTACH_TEXT=$(head -c 100000 \"$IMAGE_PATH\" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))' 2>/dev/null || head -c 50000 \"$IMAGE_PATH\")\n";
-        content += "  ATTACH_NAME=$(basename \"$IMAGE_PATH\")\n";
-        content += "  printf '{\"textFile\": {\"content\": %s, \"mimeType\": \"%s\", \"name\": \"%s\"}}\\n,\\n' \"$ATTACH_TEXT\" \"$" + fileMimeTypeVarName + "\" \"$ATTACH_NAME\"\n";
-        content += "fi\n";
-        return content;
-    }
 
     // Attachments are encoded before the request is built and travel in the
     // payload like any other field, so there is nothing left to splice into the

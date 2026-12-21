@@ -1,223 +1,99 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import qs.modules.common.functions as CF
+import qs.services
 
-/**
- * Shell-command safety pipeline for AI function calling (ROADMAP §3.4).
- *
- * Three tiers, evaluated in order:
- *   1. YOLO mode        — explicit opt-in, everything auto-approved (still audited).
- *   2. Blacklist        — destructive patterns always need manual approval;
- *                         nothing can override this except YOLO.
- *   3. AI judge         — a Gemini Flash-Lite call reviews EVERY remaining command
- *                         (including whitelisted ones) as a second layer of defense.
- *                         Verdict "allow" auto-runs; anything else asks the user.
- *      Fallback         — without a Gemini key (or on judge error/timeout) the static
- *                         tiers decide: whitelisted read-only commands auto-run,
- *                         everything else asks the user.
- *
- * Every evaluated command and decision is appended to
- * ~/.local/share/flash-impulse/logs/command-audit.log for auditing.
- */
-QtObject {
+// Local only. A short-lived worker amortizes interpreter startup across the
+// tools in one reply. Each result belongs to one request and one mode.
+Scope {
     id: root
+    required property string mode
+    property int serial: 0
+    property var pending: null
+    readonly property bool checking: !!pending
+    onModeChanged: if (pending) finish({reason: "mode"})
 
-    property bool yoloMode: false
-    // Default mode: nothing is auto-approved, not even a read-only command.
-    property bool alwaysConfirm: false
-
-    readonly property string logDir: Quickshell.env("HOME") + "/.local/share/flash-impulse/logs"
-    readonly property string judgeModel: "gemini-3.5-flash-lite"
-    readonly property string judgeEndpoint:
-        `https://generativelanguage.googleapis.com/v1beta/models/${judgeModel}:generateContent`
-
-    // Read-only informational commands. A command is only whitelisted when it is a
-    // single plain invocation — any shell metacharacter disqualifies it.
-    readonly property var whitelistPrefixes: [
-        "ls", "cat", "head", "tail", "grep", "rg", "find", "file", "stat", "wc",
-        "du", "df", "free", "ps", "uname", "date", "whoami", "id", "pwd", "which",
-        "echo", "printf", "uptime", "nproc", "lscpu", "lsblk", "lsusb", "lspci",
-        "ip", "hostnamectl", "pacman -Q", "dnf list installed", "systemctl status",
-        "systemctl list-units", "journalctl", "hyprctl monitors", "hyprctl clients",
-        "hyprctl activewindow", "hyprctl workspaces", "hyprctl version"
-    ]
-
-    readonly property var blacklistPatterns: [
-        // Deletion or modification of root/system dirs
-        /\brm\s+.*-[rfRF]+.*\s+\/(?:bin|boot|dev|etc|home|lib|lib64|lost\+found|mnt|opt|proc|root|run|sbin|srv|sys|tmp|usr|var|[^\w\-]|$)/,
-        /\bmv\s+.*\s+\/(?:bin|boot|dev|etc|home|lib|lib64|lost\+found|mnt|opt|proc|root|run|sbin|srv|sys|tmp|usr|var|[^\w\-]|$)/,
-        /\bchmod\s+.*-R.*\s+\/(?:bin|boot|dev|etc|home|lib|lib64|lost\+found|mnt|opt|proc|root|run|sbin|srv|sys|tmp|usr|var|[^\w\-]|$)/,
-        /\bchown\s+.*-R.*\s+\/(?:bin|boot|dev|etc|home|lib|lib64|lost\+found|mnt|opt|proc|root|run|sbin|srv|sys|tmp|usr|var|[^\w\-]|$)/,
-        // Recursive delete of HOME / cwd / glob. The target takes an optional
-        // trailing path or glob: without it `rm -rf ~/` and `rm -rf ~/*` — the
-        // two ways anyone actually wipes a home directory — both walked past.
-        /\brm\s+(?:-[a-zA-Z]*\s+)*-[rfRF]+[a-zA-Z]*(?:\s+-[a-zA-Z]+)*\s+(?:~|\$HOME|\$\{HOME\}|\.|\*|\.\*)(?:[\/\\]\S*)?(?:\s|$)/,
-        /\brm\s+.*\s+(?:~|\$HOME|\$\{HOME\}|\*|\.\*)(?:[\/\\]\S*)?(?:\s|$)/,
-        // Low level disk access
-        /\bdd\s+.*of=\/dev\//,
-        /\bmkfs\b/,
-        />\s*\/dev\/(?:sd[a-z]|nvme|hd[a-z]|mmcblk)/,
-        // Pipe-to-shell from network
-        /\bcurl\b.*\|\s*(?:bash|sh|zsh|fish)\b/,
-        /\bwget\b.*\|\s*(?:bash|sh|zsh|fish)\b/,
-        // Fork bomb
-        /:\s*\(\s*\)\s*\{\s*:\s*\|\s*:\s*&\s*\}\s*;\s*:/,
-        // System control
-        /\breboot\b/, /\bshutdown\b/, /\bpoweroff\b/, /\bhalt\b/,
-        // Destructive git
-        /\bgit\s+clean\s+.*-[a-zA-Z]*[fdx]/,
-        /\bgit\s+reset\s+.*--hard/,
-        /\bgit\s+push\s+.*--force\b/,
-        /\bgit\s+push\s+.*-f\b/,
-        // Credential exfiltration surface
-        /\b(?:cat|cp|scp|curl|wget)\b.*(?:\.ssh\/id_|\.gnupg|\/etc\/shadow)/
-    ]
-
-    function isBlacklisted(cmd): bool {
-        if (!cmd) return false;
-        return blacklistPatterns.some(pattern => pattern.test(cmd));
+    function reason(code) {
+        switch (code) {
+        case "read": return Translation.tr("Local check · read only")
+        case "diagnostic": return Translation.tr("Local check · privileged diagnostic without a password prompt")
+        case "adjust": return Translation.tr("Local check · reversible setting within limits")
+        case "summary": return Translation.tr("Process names only · arguments hidden")
+        case "trusted": return Translation.tr("Approved for this file and chat")
+        case "private": return Translation.tr("The output may contain private data")
+        case "changes": return Translation.tr("This can change files or system settings")
+        case "privilege": return Translation.tr("This action needs elevated privileges")
+        case "path": return Translation.tr("Check the target file and its location")
+        case "scope": return Translation.tr("The search may include personal files")
+        case "pipeline": return Translation.tr("Review the commands receiving this output")
+        case "syntax": return Translation.tr("The shell can expand or redirect part of this command")
+        case "external": return Translation.tr("An external tool controls this action")
+        case "default": return Translation.tr("Default mode asks before running a command")
+        case "yolo": return Translation.tr("Approved in Yolo mode")
+        case "unavailable": return Translation.tr("Local check unavailable. Review before running.")
+        case "mode": return Translation.tr("Permission mode changed. Review this action.")
+        default: return Translation.tr("The local check could not verify this action")
+        }
     }
 
-    /**
-     * Subcommands and flags that turn one of the whitelisted commands into a
-     * writing one. Matching on the command name alone said "read-only" to
-     * `find -delete`, `ip link set … down` and `journalctl --vacuum-size=0`,
-     * all of which auto-ran in Auto mode whenever the judge wasn't reachable.
-     */
-    readonly property var whitelistDisqualifiers: [
-        // find can delete and can run arbitrary programs
-        /\bfind\b[\s\S]*\s-(?:delete|exec|execdir|ok|okdir|fls|fprint|fprintf)\b/,
-        // ip reconfigures networking; only the query verbs are read-only
-        /\bip\b[\s\S]*\s(?:add|del|delete|set|change|replace|flush|append|up|down)\b/,
-        // journalctl can discard the journal
-        /\bjournalctl\b[\s\S]*--(?:vacuum|rotate|flush|relinquish|setup-keys)/
-    ]
-
-    function isWhitelisted(cmd): bool {
-        if (!cmd) return false;
-        const trimmed = cmd.trim();
-        // Any shell metacharacter disqualifies from the fast path.
-        if (/[;&|<>`$(){}]/.test(trimmed)) return false;
-        if (whitelistDisqualifiers.some(pattern => pattern.test(trimmed))) return false;
-        return whitelistPrefixes.some(p =>
-            trimmed === p || trimmed.startsWith(p + " ") || trimmed.startsWith(p + "\t"));
+    function cancel() {
+        deadline.stop()
+        pending = null
+        if (worker.running) idle.restart()
     }
-
-    function audit(cmd, tier, decision) {
-        const line = `${new Date().toISOString()} | ${tier} | ${decision} | ${cmd.replace(/\n/g, "\\n")}`;
-        Quickshell.execDetached(["bash", "-c",
-            `mkdir -p '${root.logDir}' && printf '%s\\n' '${CF.StringUtils.shellSingleQuoteEscape(line)}' >> '${root.logDir}/command-audit.log'`]);
+    function finish(result) {
+        const request = pending
+        if (!request) return
+        cancel()
+        const allow = result?.decision === "allow" && request.mode === root.mode
+            && (request.mode === "yolo" || (request.mode === "auto"
+                && ["read", "diagnostic", "adjust", "summary", "trusted"].includes(result.reason)
+                && (request.kind !== "run_shell_command" || !!result.script || !!result.ticket)))
+        request.callback(allow, root.reason(result?.reason), result)
     }
-
-    // In-flight evaluation state (chat flow serializes commands, so one at a time).
-    property var _onAllow: null
-    property var _onConfirm: null
-    property string _cmd: ""
-    property bool _staticSafe: false
-
-    /**
-     * Evaluate a command. Exactly one of the callbacks fires (asynchronously
-     * when the judge is involved):
-     *   onAllow(reason)   — run it without asking
-     *   onConfirm(reason) — surface Approve/Reject to the user
-     */
-    function evaluate(cmd, geminiKey, onAllow, onConfirm) {
-        if (root.yoloMode) {
-            audit(cmd, "yolo", "auto-approve");
-            onAllow("YOLO mode: auto-approved");
-            return;
+    function evaluate(kind, command, pattern, callback, options = {}) {
+        if (pending) {
+            callback(false, reason("unavailable"), {})
+            return
         }
-        if (isBlacklisted(cmd)) {
-            audit(cmd, "blacklist", "confirm");
-            onConfirm("Potentially destructive command — review carefully before approving");
-            return;
-        }
-        if (root.alwaysConfirm) {
-            // Default mode: the judge's opinion is still worth having, but it can't
-            // decide on the user's behalf, so skip straight to asking.
-            audit(cmd, "always-confirm", "confirm");
-            onConfirm("Every command needs approval in Default mode");
-            return;
-        }
-
-        const staticSafe = isWhitelisted(cmd);
-        if (!geminiKey || geminiKey.length === 0) {
-            if (staticSafe) {
-                audit(cmd, "whitelist", "auto-approve");
-                onAllow("Read-only command");
-            } else {
-                audit(cmd, "no-judge", "confirm");
-                onConfirm("No Gemini key for the safety judge — manual approval required");
-            }
-            return;
-        }
-
-        // Judge reviews everything that isn't blacklisted, whitelisted or not.
-        root._cmd = cmd;
-        root._onAllow = onAllow;
-        root._onConfirm = onConfirm;
-        root._staticSafe = staticSafe;
-        judgeProc.environment = { "GEMINI_API_KEY": geminiKey };
-        const request = {
-            "system_instruction": { "parts": [{ "text":
-                "You are a shell-command safety judge for a desktop AI assistant on Linux. "
-                + "Given one command, decide if it is safe to run automatically on the user's machine. "
-                + "allow: read-only or trivially reversible, no data loss, no privacy risk, no network exfiltration, no system config change. "
-                + "confirm: anything else, including installs, writes outside temp dirs, sudo, service changes, or anything ambiguous. "
-                + "Reply with ONLY minified JSON: {\"verdict\":\"allow\"|\"confirm\",\"reason\":\"<max 10 words>\"}" }] },
-            "contents": [{ "parts": [{ "text": cmd }] }],
-            "generationConfig": { "temperature": 0, "maxOutputTokens": 60 }
-        };
-        judgeProc.command = ["bash", "-c",
-            `curl -sS --max-time 8 -X POST '${root.judgeEndpoint}' `
-            + `-H 'Content-Type: application/json' -H "x-goog-api-key: $GEMINI_API_KEY" `
-            + `--data '${CF.StringUtils.shellSingleQuoteEscape(JSON.stringify(request))}'`];
-        judgeProc.buffer = "";
-        judgeProc.running = true;
+        idle.stop()
+        const data = {kind, command, pattern, mode, id: ++serial, value: options.value,
+            offset: options.offset, limit: options.limit, grants: options.grants ?? []}
+        pending = {id: data.id, mode, kind, callback, data: JSON.stringify(data) + "\n"}
+        deadline.restart()
+        if (worker.running) flush()
+        else worker.running = true
     }
-
-    function _judgeFallback(reasonPrefix) {
-        if (root._staticSafe) {
-            audit(root._cmd, "judge-fallback-whitelist", "auto-approve");
-            root._onAllow?.(reasonPrefix + " — allowed by whitelist");
-        } else {
-            audit(root._cmd, "judge-fallback", "confirm");
-            root._onConfirm?.(reasonPrefix + " — manual approval required");
-        }
-        root._onAllow = null;
-        root._onConfirm = null;
+    function flush() {
+        if (!pending?.data) return
+        worker.write(pending.data)
+        pending.data = ""
     }
-
-    property Process judgeProc: Process {
-        property string buffer: ""
+    Timer {
+        id: deadline
+        interval: 1800
+        onTriggered: {
+            worker.running = false
+            root.finish({reason: "unavailable"})
+        }
+    }
+    Timer {
+        id: idle
+        interval: 10000
+        onTriggered: if (!root.pending) worker.running = false
+    }
+    Process {
+        id: worker
+        command: ["/usr/bin/python3", "-I", "-S", Quickshell.shellPath("scripts/ai/command_guard.py")]
+        stdinEnabled: true
+        onRunningChanged: if (running) root.flush()
+        onExited: if (root.pending) root.finish({reason: "unavailable"})
         stdout: SplitParser {
-            onRead: data => judgeProc.buffer += data
-        }
-        onExited: (exitCode, exitStatus) => {
-            if (root._onAllow === null && root._onConfirm === null) return;
-            if (exitCode !== 0) {
-                root._judgeFallback("Safety judge unreachable");
-                return;
-            }
-            try {
-                const response = JSON.parse(judgeProc.buffer);
-                let text = response.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
-                text = text.replace(/```json|```/g, "").trim();
-                const verdict = JSON.parse(text);
-                if (verdict.verdict === "allow") {
-                    root.audit(root._cmd, "judge", `auto-approve (${verdict.reason ?? ""})`);
-                    root._onAllow?.(`Judge: ${verdict.reason ?? "safe"}`);
-                    root._onAllow = null;
-                    root._onConfirm = null;
-                } else {
-                    root.audit(root._cmd, "judge", `confirm (${verdict.reason ?? ""})`);
-                    root._onConfirm?.(`Judge: ${verdict.reason ?? "needs review"}`);
-                    root._onAllow = null;
-                    root._onConfirm = null;
-                }
-            } catch (e) {
-                root._judgeFallback("Safety judge returned an unparsable verdict");
+            onRead: line => {
+                let result
+                try { result = JSON.parse(line) } catch (e) { root.finish({reason: "unavailable"}); return }
+                if (result?.id === root.pending?.id) root.finish(result)
             }
         }
     }

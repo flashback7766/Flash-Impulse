@@ -24,14 +24,14 @@ ColumnLayout {
 
     property list<string> renderedLatexHashes: []
     property string renderedSegmentContent: ""
-    property string shownText: ""
-    property bool fadeChunkSplitting: !forceDisableChunkSplitting && !editing && !/\n\|/.test(shownText) && Config.options.sidebar.ai.textFadeIn
+    readonly property string shownText: renderMarkdown ? renderedSegmentContent : String(segmentContent ?? "")
+    property bool fadeChunkSplitting: renderMarkdown && !forceDisableChunkSplitting && !editing && !/\n\|/.test(shownText) && Config.options.sidebar.ai.textFadeIn
 
     Layout.fillWidth: true
 
     Timer {
         id: renderTimer
-        interval: 1000
+        interval: 240
         repeat: false
         onTriggered: {
             renderLatex()
@@ -60,9 +60,11 @@ ColumnLayout {
     }
 
     function renderLatex() {
+        if (!segmentContent) return;
         // Fenced and inline code first: a shell snippet is exactly where stray
         // dollars live, and it is never maths.
-        const masked = segmentContent
+        const source = String(segmentContent);
+        const masked = source
             .replace(/```[\s\S]*?(?:```|$)/g, m => " ".repeat(m.length))
             .replace(/`[^`\n]*`/g, m => " ".repeat(m.length));
 
@@ -90,41 +92,25 @@ ColumnLayout {
     }
 
     function handleRenderedLatex(hash, force = false) {
-        if (renderedLatexHashes.includes(hash) || force) {
-            const imagePath = LatexRenderer.renderedImagePaths[hash];
-            const markdownImage = `![latex](${imagePath})`;
-
-            const expression = LatexRenderer.processedExpressions[hash];
-            renderedSegmentContent = renderedSegmentContent.replace(expression, markdownImage);
-        }
+        if (!renderedLatexHashes.includes(hash) && !force) return;
+        const imagePath = LatexRenderer.renderedImagePaths[hash];
+        const expression = LatexRenderer.processedExpressions[hash];
+        // A render still in flight has no image yet; substituting "undefined"
+        // here permanently corrupted the message. Wait for onRenderFinished.
+        if (!imagePath || !expression) return;
+        const markdownImage = `![latex](${imagePath})`;
+        // `replace()` only touched the first copy of a repeated expression.
+        renderedSegmentContent = String(renderedSegmentContent).split(expression).join(markdownImage);
     }
 
-    onDoneChanged: {
-        renderTimer.restart();
-    }
-    onEditingChanged: {
-        if (!editing) {
-            renderLatex()
-        } else {
-            // console.log("Editing mode enabled", segmentContent)
-            root.shownText = segmentContent
-        }
-    }
-
+    onDoneChanged: if (done && renderMarkdown) renderTimer.restart()
     onSegmentContentChanged: {
-        // console.log("Segment content changed: " + segmentContent);
-        renderedSegmentContent = segmentContent;
-        if (!root.editing && segmentContent) {
-            root.renderLatex();
-        }
+        renderedSegmentContent = String(segmentContent ?? "")
+        renderedLatexHashes = []
+        if (renderMarkdown && /[$\\]/.test(renderedSegmentContent)) renderTimer.restart()
+        else renderTimer.stop()
     }
-
-    onRenderedSegmentContentChanged: {
-        // console.log("Rendered segment content changed: " + renderedSegmentContent);
-        if (renderedSegmentContent) {
-            root.shownText = renderedSegmentContent;
-        }
-    }
+    onRenderMarkdownChanged: if (renderMarkdown) renderTimer.restart()
 
     // When something finishes rendering
     // 1. Check if the hash is in the list
@@ -141,43 +127,16 @@ ColumnLayout {
     spacing: 0
     Repeater {
         id: textLinesRepeater
-        property list<real> textLineOpacities: []
-        model: ScriptModel {
-            // Split by either double newlines or single newlines in a list
-            values: root.fadeChunkSplitting ? root.shownText.split(/\n\n(?= {0,2})|\n(?= {0,2}[-\*])/g).filter(line => line.trim() !== "") : [root.shownText]
-            onValuesChanged: {
-                while (textLinesRepeater.textLineOpacities.length < values.length) {
-                    textLinesRepeater.textLineOpacities.push(root.messageData.done ? 1 : 0);
-                }
-            }
-        }
+        readonly property var lines: root.fadeChunkSplitting
+            ? root.shownText.split(/\n\n|\n(?= {0,2}[-*])/g).filter(line => line.trim()) : [root.shownText]
+        model: lines.length
         delegate: TextArea {
             id: textArea
             required property int index
-            required property string modelData
-
-            // Fade in animation
-            visible: opacity > 0
-            opacity: fadeChunkSplitting ? (textLinesRepeater.textLineOpacities[index] ?? (root.messageData.done ? 1 : 0)) : 1
-            Connections {
-                target: root.messageData
-                function onDoneChanged() {
-                    if (root.messageData.done) {
-                        textLinesRepeater.textLineOpacities[textArea.index] = 1
-                    }
-                }
-            }
-            Connections {
-                target: textLinesRepeater.model
-                function onValuesChanged() {
-                    if (textLinesRepeater.model.values.length > textArea.index + 1) {
-                        textLinesRepeater.textLineOpacities[textArea.index] = 1
-                    }
-                }
-            }
-            Behavior on opacity {
-                animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-            }
+            // Never hold back the last paragraph while its text is streaming.
+            // A fade runs only once, when a new paragraph starts.
+            Component.onCompleted: if (!root.done && root.fadeChunkSplitting && Impulse.motion) appear.start()
+            ImpulseMove { id: appear; target: textArea; property: "opacity"; from: 0.28; to: 1; time: 155 }
 
             Layout.fillWidth: true
             // TextArea brings ~6px of padding of its own from the control style.
@@ -189,23 +148,26 @@ ColumnLayout {
             // on a dark one every paragraph sat in a visible box.
             background: null
             padding: 0
-            readOnly: !editing
-            selectByMouse: enableMouseSelection || editing
+            leftPadding: 0
+            rightPadding: 0
+            topPadding: 0
+            bottomPadding: 0
+            readOnly: true
+            selectByMouse: root.enableMouseSelection
             renderType: Text.NativeRendering
             font.family: Appearance.font.family.reading
             font.hintingPreference: Font.PreferNoHinting // Prevent weird bold text
-            font.pixelSize: Appearance.font.pixelSize.small
-            selectedTextColor: Appearance.colors.colOnSecondaryContainer
-            selectionColor: Appearance.colors.colSecondaryContainer
+            font.pixelSize: 15
+            horizontalAlignment: TextEdit.AlignLeft
+            selectedTextColor: Impulse.ink
+            selectionColor: Qt.alpha(Impulse.blue, Impulse.dark ? 0.35 : 0.22)
+            palette.text: Impulse.ink
+            palette.link: Impulse.blue
             wrapMode: TextEdit.Wrap
-            color: Appearance.colors.colOnLayer1
-            textFormat: renderMarkdown ? TextEdit.MarkdownText : TextEdit.PlainText
-            text: modelData
+            color: Impulse.ink
+            textFormat: root.renderMarkdown ? TextEdit.MarkdownText : TextEdit.PlainText
+            text: textLinesRepeater.lines[index] ?? ""
 
-            onTextChanged: {
-                if (!root.editing) return
-                segmentContent = text
-            }
 
             onLinkActivated: (link) => {
                 Qt.openUrlExternally(link)
@@ -216,16 +178,10 @@ ColumnLayout {
                 anchors.fill: parent
                 acceptedButtons: Qt.NoButton // Only for hover
                 hoverEnabled: true
-                cursorShape: parent.hoveredLink !== "" ? Qt.PointingHandCursor : 
-                    (enableMouseSelection || editing) ? Qt.IBeamCursor : Qt.ArrowCursor
+                cursorShape: parent.hoveredLink !== "" ? Qt.PointingHandCursor :
+                    root.enableMouseSelection ? Qt.IBeamCursor : Qt.ArrowCursor
             }
 
-            // Rectangle {
-            //     anchors.fill: parent
-            //     color: "#22786378"
-            //     border.width: 1
-            //     border.color: "#7E7E7E"
-            // }
         }
     }
 }

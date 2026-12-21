@@ -1,4 +1,5 @@
 import QtQuick
+import qs.services
 
 ApiStrategy {
     id: root
@@ -27,9 +28,6 @@ ApiStrategy {
         return model.endpoint;
     }
 
-    function buildAuthorizationHeader(apiKeyEnvVarName) {
-        return `-H "x-api-key: $${apiKeyEnvVarName}" -H 'anthropic-version: 2023-06-01' -H 'anthropic-beta: prompt-caching-2024-07-31'`
-    }
 
     function buildRequestData(model, messages, systemPrompt, temperature, tools, pendingFilePath) {
         const anthropicMessages = [];
@@ -165,24 +163,6 @@ ApiStrategy {
         return requestData;
     }
 
-    function buildScriptFileSetup(filePath) {
-        const trimmedFilePath = filePath.replace(/^file:\/\//, "");
-        const escapedPath = trimmedFilePath.replace(/'/g, "'\\''" );
-        let content = "";
-        content += "ATTACH_PATH='" + escapedPath + "'\n";
-        content += "ATTACH_MIME=$(file -b --mime-type \"$ATTACH_PATH\")\n";
-        // Images: base64 → inlineFile JSON (handled as image blocks)
-        // Other: read text → textFile JSON (handled as text blocks)
-        content += "if echo \"$ATTACH_MIME\" | grep -qE '^image/'; then\n";
-        content += "  ATTACH_B64=$(base64 -w0 \"$ATTACH_PATH\")\n";
-        content += "  printf '{\"inlineFile\": {\"data\": \"%s\", \"mimeType\": \"%s\"}}\\n,\\n' \"$ATTACH_B64\" \"$ATTACH_MIME\"\n";
-        content += "else\n";
-        content += "  ATTACH_TEXT=$(head -c 100000 \"$ATTACH_PATH\" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))' 2>/dev/null || head -c 50000 \"$ATTACH_PATH\")\n";
-        content += "  ATTACH_NAME=$(basename \"$ATTACH_PATH\")\n";
-        content += "  printf '{\"textFile\": {\"content\": %s, \"mimeType\": \"%s\", \"name\": \"%s\"}}\\n,\\n' \"$ATTACH_TEXT\" \"$ATTACH_MIME\" \"$ATTACH_NAME\"\n";
-        content += "fi\n";
-        return content;
-    }
 
     function finalizeScriptContent(content) {
         return content;
@@ -212,11 +192,11 @@ ApiStrategy {
                     const errMsg = errJson.error?.message ?? JSON.stringify(errJson);
                     message.rawContent += `**API Error** (${errType}): ${errMsg}`;
                     message.content += `**API Error** (${errType}): ${errMsg}`;
-                    return { finished: true };
+                    return { finished: true, error: true };
                 }
             } catch(e) {
                 // Unrecognised non-data line (e.g. HTTP header, keepalive). Skip silently.
-                console.log("[Anthropic] Skipping unrecognised line:", cleanData.substring(0, 80));
+                return {};
             }
             return {};
         }
@@ -227,7 +207,11 @@ ApiStrategy {
         let json;
         try {
             json = JSON.parse(jsonStr);
-        } catch(e) { return {}; }
+        } catch(e) { return {invalidTool: true}; }
+        if (json.type === "error") {
+            message.rawContent += json.error?.message || "API error"
+            return {finished: true, error: true}
+        }
 
         if (json.type === "message_start" && json.message?.usage) {
             root.inputTokens = json.message.usage.input_tokens ?? 0;
@@ -270,8 +254,9 @@ ApiStrategy {
 
         if (json.type === "content_block_stop" && root._isToolCall) {
             root._isToolCall = false;
-            let args = {};
-            try { args = JSON.parse(root._toolCallArgs); } catch(e) {}
+            let args
+            try { args = JSON.parse(root._toolCallArgs || "{}") } catch(e) { return {invalidTool: true} }
+            if (!args || typeof args !== "object" || Array.isArray(args)) return {invalidTool: true}
             
             const fc = { name: root._toolCallName, args: args, id: root._toolCallId };
             
@@ -297,6 +282,7 @@ ApiStrategy {
             const outputTokens = json.usage?.output_tokens ?? 0;
             return {
                 finished: true,
+                invalidTool: !!message.functionCall && json.delta?.stop_reason !== "tool_use",
                 tokenUsage: {
                     input: root.inputTokens,
                     output: outputTokens,
@@ -315,6 +301,6 @@ ApiStrategy {
     }
 
     function onRequestFinished(message) {
-        return { finished: false };
+        return { invalidTool: root._isToolCall };
     }
 }

@@ -1,87 +1,71 @@
 pragma ComponentBehavior: Bound
-
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Layouts
 
-/**
- * What's waiting to be sent once the current answer finishes.
- *
- * Without it, a message typed mid-answer just vanishes from the input box with
- * nothing to show it was accepted — the queue has to be visible for queueing to
- * read as anything other than a dropped message.
- */
-Item {
+Rectangle {
     id: root
-
     property var messages: Ai.queuedMessages ?? []
-    readonly property int count: root.messages.length
-
-    implicitHeight: root.count > 0 ? bar.implicitHeight : 0
-    visible: implicitHeight > 0
-    clip: true
-
-    Behavior on implicitHeight {
-        animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+    readonly property int count: messages.length
+    readonly property var first: messages[0]
+    readonly property string preview: {
+        const label = typeof first === "string" ? first : first?.text ?? ""
+        const name = first?.attachment?.path?.split("/").pop()
+        return [name, label.replace(/\s+/g, " ")].filter(Boolean).join("  ·  ")
     }
+    visible: count || implicitHeight > 0
+    enabled: count > 0
+    clip: true
+    radius: Impulse.cardRadius
+    color: Impulse.surface
+    implicitHeight: count ? 52 : 0
+    opacity: count ? 1 : 0
+    Behavior on implicitHeight { ImpulseMove { time: 160 } }
+    Behavior on opacity { ImpulseMove { time: 130 } }
 
-    Rectangle {
-        id: bar
+    RowLayout {
         anchors.left: parent.left
         anchors.right: parent.right
+        anchors.leftMargin: Impulse.cardInset
+        anchors.rightMargin: Impulse.iconGap
         anchors.bottom: parent.bottom
-        implicitHeight: barRow.implicitHeight + 12
-        radius: Appearance.rounding.small
-        color: Appearance.colors.colLayer2
-
-        RowLayout {
-            id: barRow
-            anchors.fill: parent
-            anchors.leftMargin: 12
-            anchors.rightMargin: 4
-            anchors.topMargin: 6
-            anchors.bottomMargin: 6
-            spacing: Impulse.gap
-
-            MaterialSymbol {
-                Layout.alignment: Qt.AlignVCenter
-                iconSize: Appearance.font.pixelSize.normal
-                color: Appearance.colors.colSubtext
-                text: "schedule_send"
-            }
-
-            ColumnLayout {
+        height: 52
+        spacing: Impulse.iconGap
+        MaterialSymbol { text: "schedule_send"; iconSize: 19; color: Impulse.accent }
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            spacing: 0
+            ImpulseText {
                 Layout.fillWidth: true
-                spacing: 0
-
-                StyledText {
-                    Layout.fillWidth: true
-                    font.pixelSize: Appearance.font.pixelSize.smaller
-                    font.weight: Font.DemiBold
-                    color: Appearance.colors.colOnLayer2
-                    text: root.count === 1 ? Translation.tr("Queued, sends when this answer finishes")
-                        : Translation.tr("%1 queued, sent in order").arg(root.count)
-                }
-
-                StyledText {
-                    Layout.fillWidth: true
-                    visible: text.length > 0
-                    elide: Text.ElideRight
-                    maximumLineCount: 1
-                    font.pixelSize: Appearance.font.pixelSize.smaller
-                    color: Appearance.colors.colSubtext
-                    text: (root.messages[0] ?? "").replace(/\s+/g, " ")
-                }
+                Layout.minimumWidth: 0
+                weight: 650
+                font.pixelSize: 13
+                animateChange: true
+                text: Translation.tr("Queued · %1").arg(root.count)
             }
-
-            AiMessageControlButton {
-                Layout.alignment: Qt.AlignVCenter
-                buttonIcon: "close"
-                onClicked: Ai.clearQueue()
-                StyledToolTip { text: Translation.tr("Discard queued messages") }
+            ImpulseTrackText {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                size: 13
+                weight: 510
+                color: Impulse.muted
+                text: root.preview
+                duration: 155
             }
+        }
+        ChatIcon {
+            visible: root.count > 1
+            hint: Translation.tr("Remove first queued message")
+            symbol: "playlist_remove"
+            onClicked: Ai.queuedMessages = Ai.queuedMessages.slice(1)
+        }
+        ChatIcon {
+            hint: Translation.tr("Discard queued messages")
+            symbol: "close"
+            onClicked: Ai.clearQueue()
         }
     }
 }

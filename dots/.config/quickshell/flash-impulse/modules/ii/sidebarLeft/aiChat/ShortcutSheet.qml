@@ -16,16 +16,18 @@ Item {
     id: root
 
     property bool shown: false
-    // Latches on the first open: see the Loader below.
-    property bool everShown: false
-    onShownChanged: if (root.shown) root.everShown = true
 
-    visible: opacity > 0
+    visible: root.shown || opacity > 0
     enabled: root.shown
     opacity: root.shown ? 1 : 0
     Behavior on opacity {
-        animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+        ImpulseMove { time: 180 }
     }
+
+    // One column width for every chip, so the descriptions line up instead of
+    // stepping in and out with the length of each key, but shrinks on narrow
+    // sidebars so the description keeps a usable measure.
+    readonly property real chipWidth: Math.max(104, Math.min(122, root.width * 0.36))
 
     readonly property var groups: [
         {
@@ -75,11 +77,16 @@ Item {
     }
 
     Rectangle {
+        id: panel
         anchors.fill: parent
         // Opaque for the same reason the history sheet is: a list of key names
         // over a conversation is unreadable against it.
-        color: Appearance.colors.colLayer1Base
-        radius: Appearance.rounding.normal
+        color: Impulse.base
+        radius: Impulse.panelRadius
+        border.width: 1
+        border.color: Impulse.line
+
+        transform: Translate { y: 12 * (1 - root.opacity) }
 
         // hoverEnabled too: without it this swallows clicks but not hover, and a
         // hovered control underneath keeps its tooltip floating over the sheet.
@@ -90,34 +97,35 @@ Item {
         Loader {
             id: contentLoader
             anchors.fill: parent
-            anchors.margins: Impulse.cardInset
-            active: root.everShown
+            anchors.margins: Impulse.panelInset
+            active: root.shown || root.opacity > 0
             sourceComponent: ColumnLayout {
                 spacing: Impulse.gap
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: Impulse.tightGap
+                    spacing: Impulse.gap
 
-                    StyledText {
+                    ImpulseText {
                         Layout.fillWidth: true
-                        font.pixelSize: Appearance.font.pixelSize.larger
-                        font.weight: Font.DemiBold
-                        color: Appearance.colors.colOnLayer1
+                        Layout.minimumWidth: 0
+                        font.pixelSize: 21
+                        weight: 680
+                        color: Impulse.ink
                         text: Translation.tr("Keyboard")
                     }
 
-                    RippleButton {
-                        implicitWidth: 34
-                        implicitHeight: 34
-                        buttonRadius: Appearance.rounding.small
+                    ImpulseButton {
+                        implicitWidth: 40
+                        implicitHeight: 40
                         onClicked: root.shown = false
                         contentItem: MaterialSymbol {
                             horizontalAlignment: Text.AlignHCenter
                             text: "close"
-                            iconSize: Appearance.font.pixelSize.larger
-                            color: Appearance.colors.colOnLayer1
+                            iconSize: 22
+                            color: Impulse.ink
                         }
+                        StyledToolTip { text: Translation.tr("Close (Esc)") }
                     }
                 }
 
@@ -143,15 +151,15 @@ Item {
                                 id: group
                                 required property var modelData
                                 Layout.fillWidth: true
-                                spacing: 1
+                                spacing: 2
 
-                                StyledText {
+                                ImpulseText {
                                     Layout.topMargin: 8
-                                    Layout.leftMargin: 4
-                                    font.pixelSize: Appearance.font.pixelSize.smallest
-                                    font.weight: Font.DemiBold
+                                    font.pixelSize: 11
+                                    weight: 640
                                     font.capitalization: Font.AllUppercase
-                                    color: Appearance.colors.colSubtext
+                                    font.letterSpacing: 0.6
+                                    color: Impulse.muted
                                     text: group.modelData.label
                                 }
 
@@ -167,40 +175,40 @@ Item {
 
                                         Rectangle {
                                             Layout.alignment: Qt.AlignTop
-                                            // One column width for every chip, so the
-                                            // descriptions line up instead of stepping
-                                            // in and out with the length of each key.
-                                            implicitWidth: 110
-                                            implicitHeight: 22
-                                            radius: Appearance.rounding.verysmall
-                                            color: Appearance.colors.colLayer2
+                                            implicitWidth: root.chipWidth
+                                            implicitHeight: 24
+                                            radius: Impulse.smallRadius
+                                            color: Impulse.surface
+                                            border.width: 1
+                                            border.color: Impulse.line
 
-                                            StyledText {
+                                            ImpulseText {
                                                 id: keyLabel
                                                 anchors.centerIn: parent
                                                 width: parent.width - 10
                                                 horizontalAlignment: Text.AlignHCenter
                                                 elide: Text.ElideRight
                                                 font.family: Appearance.font.family.monospace
-                                                font.pixelSize: Appearance.font.pixelSize.smaller
-                                                color: Appearance.colors.colOnLayer2
+                                                font.pixelSize: 12
+                                                color: Impulse.ink
                                                 text: shortcut.modelData[0]
                                             }
                                         }
 
-                                        StyledText {
+                                        ImpulseText {
                                             Layout.fillWidth: true
+                                            Layout.minimumWidth: 0
                                             Layout.alignment: Qt.AlignVCenter
                                             wrapMode: Text.Wrap
-                                            font.pixelSize: Appearance.font.pixelSize.smaller
-                                            color: Appearance.colors.colOnLayer1
+                                            elide: Text.ElideNone
+                                            font.pixelSize: 12
+                                            color: Impulse.ink
                                             text: shortcut.modelData[1]
                                         }
                                     }
                                 }
                             }
                         }
-
                     }
 
                     Item { Layout.fillWidth: true; Layout.fillHeight: true }

@@ -61,7 +61,7 @@ Singleton {
             property string desktopNote: ""
 
             property JsonObject ai: JsonObject {
-                property string model: "gemini-2.5-flash"
+                property string model: ""
                 property real temperature: 0.5
                 // Message density. Compact tightens the spacing between messages
                 // without touching type size — it's about how much fits on screen,

@@ -54,6 +54,8 @@ ApiStrategy {
                             }]
                         };
                         if (textOnly && textOnly.trim().length > 0) result["content"] = textOnly;
+                        if (model.useBearer && /^deepseek-/i.test(model.model) && message.reasoning)
+                            result.reasoning_content = message.reasoning;
                         return result;
                     }
                     // Image attached via base64
@@ -114,33 +116,13 @@ ApiStrategy {
         return model.extraParams ? Object.assign({}, baseData, model.extraParams) : baseData;
     }
 
-    function buildAuthorizationHeader(apiKeyEnvVarName: string): string {
-        return `-H "Authorization: Bearer \$\{${apiKeyEnvVarName}\}"`;
-    }
 
-    function buildScriptFileSetup(filePath) {
-        const trimmedFilePath = filePath.replace(/^file:\/\//, "");
-        const escapedPath = trimmedFilePath.replace(/'/g, "'\\''");
-        let content = "";
-        content += "ATTACH_PATH='" + escapedPath + "'\n";
-        content += "ATTACH_MIME=$(file -b --mime-type \"$ATTACH_PATH\")\n";
-        // Images: base64-encode and output as inlineFile JSON
-        // Other files: read text content and output as textFile JSON
-        content += "if echo \"$ATTACH_MIME\" | grep -qE '^image/'; then\n";
-        content += "  ATTACH_B64=$(base64 -w0 \"$ATTACH_PATH\")\n";
-        content += "  printf '{\"inlineFile\": {\"data\": \"%s\", \"mimeType\": \"%s\"}}\\n' \"$ATTACH_B64\" \"$ATTACH_MIME\"\n";
-        content += "else\n";
-        content += "  ATTACH_TEXT=$(head -c 100000 \"$ATTACH_PATH\" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))' 2>/dev/null || head -c 50000 \"$ATTACH_PATH\")\n";
-        content += "  ATTACH_NAME=$(basename \"$ATTACH_PATH\")\n";
-        content += "  printf '{\"textFile\": {\"content\": %s, \"mimeType\": \"%s\", \"name\": \"%s\"}}\\n' \"$ATTACH_TEXT\" \"$ATTACH_MIME\" \"$ATTACH_NAME\"\n";
-        content += "fi\n";
-        return content;
-    }
 
     // Accumulate streamed tool call fragments
     property string _toolCallName: ""
     property string _toolCallArgs: ""
     property string _toolCallId: ""
+    property bool _badTool: false
 
     function parseResponseLine(line, message) {
         let cleanData = line.trim();
@@ -176,42 +158,36 @@ ApiStrategy {
                 const errorMsg = "**Error**: " + (dataJson.error.message || JSON.stringify(dataJson.error));
                 message.rawContent += errorMsg;
                 message.content += errorMsg;
-                return { finished: true };
+                return { finished: true, error: true };
             }
 
             const delta = dataJson.choices?.[0]?.delta;
             const finishReason = dataJson.choices?.[0]?.finish_reason;
 
-            // Accumulate tool call fragments. Don't emit per-delta — handleFunctionCall
-            // is non-idempotent (it appends UI blocks, runs commands, fires makeRequest),
-            // so the function call is emitted exactly once when the stream finishes
-            // (finish_reason path below, or onRequestFinished as a fallback).
-            if (delta?.tool_calls) {
-                for (let i = 0; i < delta.tool_calls.length; i++) {
-                    const tc = delta.tool_calls[i];
-                    if (tc.id) _toolCallId = tc.id;
-                    if (tc["function"]?.name) _toolCallName = tc["function"].name;
-                    if (tc["function"]?.arguments) _toolCallArgs += tc["function"].arguments;
-                }
-                // Fall through so finish_reason in the same chunk still triggers the emit below.
+            // Never combine fragments from different tools. Dispatch happens
+            // after a clean end of the whole HTTP response in Ai.qml.
+            const calls = delta?.tool_calls ?? (delta?.function_call ? [{"function": delta.function_call}] : [])
+            for (const tc of calls) {
+                const fn = tc["function"]
+                if ((tc.index ?? 0) !== 0 || (tc.id && _toolCallId && tc.id !== _toolCallId)
+                        || (fn?.name && _toolCallName && fn.name !== _toolCallName)
+                        || (fn?.arguments !== undefined && typeof fn.arguments !== "string")
+                        || calls.length > 1) _badTool = true
+                if (tc.id) _toolCallId = tc.id
+                if (fn?.name) _toolCallName = fn.name
+                if (fn?.arguments) _toolCallArgs += fn.arguments
             }
-
-            // Emit tool call when finish_reason arrives (may be in a separate chunk)
-            if ((finishReason === "tool_calls" || finishReason === "function_call") && _toolCallName.length > 0) {
-                let args = {};
-                try { args = JSON.parse(_toolCallArgs); } catch(e) {}
-                const fc = { name: _toolCallName, args: args, id: _toolCallId };
-                message.functionName = _toolCallName;
-                message.functionCall = fc;
-                message.rawContent += "\n\n[[ Function: " + _toolCallName + "(" + _toolCallArgs + ") ]]\n";
-                _toolCallName = "";
-                _toolCallArgs = "";
-                _toolCallId = "";
-                return { functionCall: fc, finished: false };
+            const result = {}
+            if (finishReason === "tool_calls" || finishReason === "function_call") {
+                let args
+                try { args = JSON.parse(_toolCallArgs) } catch (e) { _badTool = true }
+                if (!_toolCallName || !args || typeof args !== "object" || Array.isArray(args)) _badTool = true
+                if (!_badTool) result.functionCall = {name: _toolCallName, args, id: _toolCallId}
+                result.finished = true
+                _toolCallName = ""
+                _toolCallArgs = ""
+                _toolCallId = ""
             }
-
-            // Still accumulating tool call fragments — no other deltas to process this chunk
-            if (delta?.tool_calls && !finishReason) return {};
 
             let newContent = "";
             const responseContent = delta?.content || dataJson.message?.content;
@@ -221,7 +197,6 @@ ApiStrategy {
             if (responseReasoning && responseReasoning.length > 0) {
                 root.isReasoning = true;
                 root.appendReasoning(message, responseReasoning, false);
-                return {};
             }
             if (responseContent && responseContent.length > 0) {
                 if (root.isReasoning) {
@@ -234,58 +209,32 @@ ApiStrategy {
             // Write to rawContent only; flush timer syncs to content
             message.rawContent += newContent;
 
-            // Check finish reason
-            if (finishReason === "stop") {
-                return { finished: true };
-            }
-
             if (dataJson.usage) {
-                const reasoningTokens = dataJson.usage.completion_tokens_details?.reasoning_tokens ?? 0;
-                if (reasoningTokens > 0) message.reasoningTokens = reasoningTokens;
-                return {
-                    // No reasoningTokens here: OpenAI already folds it into
-                    // completion_tokens, so it isn't a hidden addition to total the
-                    // way Gemini's thoughtsTokenCount or a cache write is — showing
-                    // it as its own line would just double-count what output already
-                    // includes.
-                    tokenUsage: {
-                        input: dataJson.usage.prompt_tokens ?? -1,
-                        output: dataJson.usage.completion_tokens ?? -1,
-                        total: dataJson.usage.total_tokens ?? -1
-                    }
-                };
+                const usage = dataJson.usage
+                message.reasoningTokens = usage.completion_tokens_details?.reasoning_tokens ?? 0
+                result.tokenUsage = {
+                    input: usage.prompt_tokens ?? -1,
+                    output: usage.completion_tokens ?? -1,
+                    total: usage.total_tokens ?? -1,
+                    cacheRead: usage.prompt_tokens_details?.cached_tokens ?? 0
+                }
             }
-
-            if (dataJson.done) {
-                return { finished: true };
-            }
-            
+            if (finishReason === "stop" || dataJson.done) result.finished = true
+            return result
         } catch (e) {
-            // Don't dump unparseable lines to chat — log only
-            console.log("[AI] OpenAI: Could not parse line: ", e);
+            // Ignore SSE control fields. A malformed JSON data event can
+            // contain a missing tool fragment and invalidates the entire call.
+            if (cleanData.startsWith("{") || line.trim().startsWith("data:")) _badTool = true
+            return {}
         }
-        
-        return {};
     }
-    
+
     function onRequestFinished(message) {
-        // Emit any tool call that was accumulating when the stream ended
-        if (_toolCallName.length > 0) {
-            let args = {};
-            try { args = JSON.parse(_toolCallArgs); } catch(e) {}
-            const fc = { name: _toolCallName, args: args, id: _toolCallId };
-            message.functionName = _toolCallName;
-            message.functionCall = fc;
-            message.rawContent += "\n\n[[ Function: " + _toolCallName + "(" + _toolCallArgs + ") ]]\n";
-            _toolCallName = "";
-            _toolCallArgs = "";
-            _toolCallId = "";
-            return { functionCall: fc, finished: false };
-        }
-        return {};
+        return {invalidTool: _badTool || !!_toolCallName || !!_toolCallArgs || !!_toolCallId}
     }
-    
+
     function reset() {
+        _badTool = false
         isReasoning = false;
         _toolCallName = "";
         _toolCallArgs = "";
