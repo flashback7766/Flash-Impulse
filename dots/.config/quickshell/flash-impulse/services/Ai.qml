@@ -690,7 +690,7 @@ Never translate: code, commands, flags, paths, filenames, config keys, identifie
                 + "and don't chain unrelated work.";
         }
         return "## Auto mode\nThe local reviewer clears supported read-only diagnostics. Other actions "
-            + "goes to the user for approval. Keep each command to a single purpose.";
+            + "go to the user for approval. Keep each command to a single purpose.";
     }
 
     readonly property string desktopRules: `
@@ -1039,7 +1039,7 @@ The shell (Quickshell config "flash-impulse"):
             "name": "read_file", "label": "Read",
             "description": "Read a text file from disk and return its contents with line numbers. Prefer this over `cat` — the output is bounded and the numbering is what `edit_file` refers to. Read a file before editing it.",
             "properties": {
-                "path": {"type": "string", "description": "Absolute path to the file."},
+                "path": {"type": "string", "description": "Absolute path or a ~/ path. Use ~/ for home paths and never guess a username."},
                 "offset": {"type": "integer", "description": "First line to return, 1-based. Omit to start at the beginning."},
                 "limit": {"type": "integer", "description": "How many lines to return. Omit for up to 2000."}
             },
@@ -1050,7 +1050,7 @@ The shell (Quickshell config "flash-impulse"):
             "description": "List files matching a glob pattern within a directory. Use to find where something lives before reading it.",
             "properties": {
                 "pattern": {"type": "string", "description": "Glob pattern, e.g. `**/*.qml` or `*.conf`."},
-                "path": {"type": "string", "description": "Absolute directory to search in. Defaults to the home directory."}
+                "path": {"type": "string", "description": "Directory to search. Use ~/.config/hypr for Hyprland. Use ~/ for home paths and never guess a username."}
             },
             "required": ["pattern"]
         },
@@ -1059,7 +1059,7 @@ The shell (Quickshell config "flash-impulse"):
             "description": "Search file contents with a regular expression and return matching lines with their file and line number. Use to find a symbol or a string across a tree.",
             "properties": {
                 "pattern": {"type": "string", "description": "Extended regular expression to search for."},
-                "path": {"type": "string", "description": "Absolute directory to search. Defaults to the home directory."},
+                "path": {"type": "string", "description": "Directory to search. Use ~/.config/hypr for Hyprland. Use ~/ for home paths and never guess a username."},
                 "glob": {"type": "string", "description": "Only search files matching this glob, e.g. `*.qml`."}
             },
             "required": ["pattern"]
@@ -3013,6 +3013,8 @@ The shell (Quickshell config "flash-impulse"):
         root.commandSafety.evaluate(external ? "mcp" : name, target, pattern,
             (allow, verdict, decision) => {
                 if (!message || !message.functionPending || root.aborted || chatId !== root.currentChatId) return
+                if (allow && reading && decision?.displayPath)
+                    message.commandText = decision.displayPath + message.commandText.slice(target.length)
                 if (decision?.ticket && scope === root.reviewScope && !GlobalStates.screenLocked) {
                     message.readOffer = {scope, ticket: decision.ticket, kind: name,
                         offset: decision.offset, limit: decision.limit, path: decision.path}

@@ -81,7 +81,7 @@ Item {
         }
 
         StyledText {
-            visible: Config.options.bar.modules.mediaTitle
+            visible: Config.options.bar.modules.mediaTitle && root.width >= 60
             // Used to also carry an explicit `width:` referencing
             // `CircularProgress.size` — CircularProgress is the component, not
             // an instance, so that property never existed and the binding

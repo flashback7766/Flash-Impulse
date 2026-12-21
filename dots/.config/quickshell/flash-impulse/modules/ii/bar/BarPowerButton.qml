@@ -66,7 +66,8 @@ ImpulseButton {
 
     StyledPopup {
         hoverTarget: root
-        active: root.visible && root.showHint && !root.menuOpen
+        manual: true
+        open: root.visible && root.showHint && !root.menuOpen
         ImpulseText {
             anchors.centerIn: parent
             text: Translation.tr(power.statusText)
@@ -80,7 +81,10 @@ ImpulseButton {
     StyledPopup {
         id: menu
         hoverTarget: root
-        active: root.menuOpen
+        manual: true
+        open: root.menuOpen
+        keyboard: true
+        onCloseRequested: root.menuOpen = false
         ColumnLayout {
             anchors.centerIn: parent
             spacing: Impulse.textGap

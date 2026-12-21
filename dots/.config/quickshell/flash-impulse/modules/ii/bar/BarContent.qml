@@ -18,25 +18,24 @@ Item { // Bar content region
 
     readonly property var modules: Config.options.bar.modules
 
-    // Both capsules flanking the workspaces get the same width, which is what
-    // puts the workspaces on the screen's centre line rather than merely in the
-    // middle of whatever is left over.
-    //
-    // Measured, not hardcoded. The old value was a pair of constants picked
-    // when the resource row had three chips; VRAM and GPU joined it later and
-    // nothing re-tuned them, so the media title spent its life elided down to a
-    // couple of characters. Everything in here has a natural width except the
-    // track title, which elides — so that one gets a reserved allowance and the
-    // rest are asked how wide they are.
+    // Keep the two groups equal so the workspaces stay centred. Reserve both
+    // outside controls before giving any spare space to an elidable track title.
+    readonly property real groupBudget: {
+        const workspaces = modules.workspaces ? middleCenterGroup.implicitWidth : 0
+        const gaps = middleSection.spacing + 8 + (Config.options.bar.borderless ? middleSection.spacing + 1 : 0)
+        const left = Appearance.rounding.screenRounding
+            + (modules.leftSidebarButton ? leftSidebarButton.implicitWidth : 0)
+            + (modules.activeWindow && useShortenedForm === 0 ? 110 : 0)
+        return Math.max(0, Math.floor((root.width - workspaces) / 2 - gaps - Math.max(left, rightSectionRowLayout.implicitWidth)))
+    }
     readonly property real centerSideModuleWidth: {
-        if (root.useShortenedForm === 2)
-            return Appearance.sizes.barCenterSideModuleWidthHellaShortened;
-
-        const mediaShown = root.modules.media && root.useShortenedForm < 2;
-        const left = (resourcesWidget.visible ? resourcesWidget.implicitWidth : 0) + (mediaShown ? (root.modules.mediaTitle ? Config.options.bar.mediaTitleWidth : 46) : 0);
-        const right = rightCenterGroupContent.contentWidth;
-        const floor = root.useShortenedForm === 1 ? Math.min(Config.options.bar.centerModuleMinWidth, Appearance.sizes.barCenterSideModuleWidthShortened) : Config.options.bar.centerModuleMinWidth;
-        return Math.max(left, right, floor);
+        const resources = modules.resources ? resourcesWidget.implicitWidth : 0
+        const media = modules.media && useShortenedForm < 2 ? (modules.mediaTitle ? Config.options.bar.mediaTitleWidth : 46) : 0
+        const left = resources + media + leftCenterGroup.sidePadding * 2
+        const floor = useShortenedForm === 2 ? Appearance.sizes.barCenterSideModuleWidthHellaShortened
+            : useShortenedForm === 1 ? Math.min(Config.options.bar.centerModuleMinWidth, Appearance.sizes.barCenterSideModuleWidthShortened)
+            : Config.options.bar.centerModuleMinWidth
+        return Math.min(groupBudget, Math.max(left, rightCenterGroupContent.contentWidth, floor))
     }
 
     component VerticalBarSeparator: Rectangle {
@@ -123,6 +122,7 @@ Item { // Bar content region
                 Layout.leftMargin: 18 + (leftSidebarButton.visible ? 0 : Appearance.rounding.screenRounding)
                 Layout.rightMargin: Appearance.rounding.screenRounding
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
                 Layout.fillHeight: true
                 visible: root.modules.activeWindow && root.useShortenedForm === 0
             }
@@ -142,17 +142,19 @@ Item { // Bar content region
             id: leftCenterGroup
             anchors.verticalCenter: parent.verticalCenter
             implicitWidth: root.centerSideModuleWidth
-            visible: root.modules.resources || root.modules.media
+            visible: root.modules.resources || (root.modules.media && root.useShortenedForm < 2)
 
             Resources {
                 id: resourcesWidget
                 visible: root.modules.resources
-                alwaysShowAllResources: root.useShortenedForm === 2
+                Layout.minimumWidth: 0
+                alwaysShowAllResources: root.useShortenedForm === 2 || root.groupBudget < 366
                 Layout.fillWidth: root.useShortenedForm === 2
             }
 
             Media {
                 visible: root.modules.media && root.useShortenedForm < 2
+                    && (!root.modules.resources || root.groupBudget >= resourcesWidget.implicitWidth + leftCenterGroup.sidePadding * 2 + 24)
                 Layout.fillWidth: true
                 // Without this, a RowLayout child's minimum width defaults to
                 // its implicitWidth — here, the circle plus the *unelided*
@@ -204,6 +206,10 @@ Item { // Bar content region
             anchors.verticalCenter: parent.verticalCenter
             implicitWidth: root.centerSideModuleWidth
             implicitHeight: rightCenterGroupContent.implicitHeight
+            enabled: contentShown
+            readonly property bool contentShown: (root.modules.clock && classicClock.active) || classicUtilities.visible || classicBattery.visible
+            opacity: contentShown ? 1 : 0
+            Behavior on opacity { ImpulseMove { time: 205 } }
 
             onClicked: {
                 GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen;
@@ -213,19 +219,23 @@ Item { // Bar content region
                 id: rightCenterGroupContent
                 anchors.fill: parent
 
-                ClockWidget {
-                    visible: root.modules.clock
+                BarClockReadout {
+                    id: classicClock
+                    visible: root.modules.clock && shownReveal > 0
+                    duplicate: DesktopClocks.duplicate(root.QsWindow.window?.screen?.name ?? "")
                     showDate: (root.modules.clockDate && root.useShortenedForm < 2)
                     Layout.alignment: Qt.AlignVCenter
                     Layout.fillWidth: true
                 }
 
                 UtilButtons {
+                    id: classicUtilities
                     visible: (root.modules.utilButtons && root.useShortenedForm === 0)
                     Layout.alignment: Qt.AlignVCenter
                 }
 
                 BatteryIndicator {
+                    id: classicBattery
                     visible: (root.modules.battery && root.useShortenedForm < 2 && Battery.available)
                     Layout.alignment: Qt.AlignVCenter
                 }
@@ -307,7 +317,7 @@ Item { // Bar content region
                 RowLayout {
                     id: indicatorsRowLayout
                     anchors.centerIn: parent
-                    property real realSpacing: 15
+                    property real realSpacing: root.useShortenedForm === 2 ? 7 : 15
                     spacing: 0
 
                     Revealer {

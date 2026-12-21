@@ -55,6 +55,7 @@ Item {
                 y: (slot.isIcon ? -5 : 5) * (1 - slot.opacity)
             }
             Image {
+                id: appImage
                 anchors.centerIn: parent
                 source: slot.isIcon ? slot.glyph.slice(1) : ""
                 sourceSize: Qt.size(36, 36)
@@ -67,8 +68,8 @@ Item {
             }
             ImpulseText {
                 anchors.centerIn: parent
-                visible: !slot.isIcon
-                text: slot.isIcon ? "" : slot.glyph.slice(1)
+                visible: !slot.isIcon || appImage.status === Image.Error
+                text: slot.isIcon ? root.caption : slot.glyph.slice(1)
                 font.family: root.nerdFont ? Appearance.font.family.iconNerd : Appearance.font.family.main
                 font.pixelSize: 14
                 weight: 620

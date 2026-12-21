@@ -7,7 +7,7 @@ MouseArea {
     id: root
     property bool borderless: Config.options.bar.borderless
     property bool alwaysShowAllResources: false
-    implicitWidth: rowLayout.implicitWidth + rowLayout.anchors.leftMargin + rowLayout.anchors.rightMargin
+    implicitWidth: rowLayout.implicitWidth + 8
     implicitHeight: Appearance.sizes.barHeight
     hoverEnabled: !Config.options.bar.tooltips.clickToShow
 
@@ -15,9 +15,12 @@ MouseArea {
         id: rowLayout
 
         spacing: 0
-        anchors.fill: parent
-        anchors.leftMargin: 4
-        anchors.rightMargin: 4
+        // If even the compact row cannot fit, keep all four gauges readable
+        // inside their group. Leave the full size hover target in place.
+        anchors.centerIn: parent
+        height: parent.height
+        width: Math.max(implicitWidth, root.width - 8)
+        scale: width > 0 ? Math.min(1, Math.max(0, root.width - 8) / width) : 1
 
         BarNetworkRate {
             visible: Config.options.bar.resources.showNetworkSpeed && !root.alwaysShowAllResources

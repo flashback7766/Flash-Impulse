@@ -50,7 +50,10 @@ The 11 presets include [OpenCode Go](https://opencode.ai/docs/console/go/),
 [Groq](https://console.groq.com/docs/models), [Mistral](https://docs.mistral.ai/api/endpoint/models),
 Ollama, LM Studio and llama.cpp. Custom profiles support Chat Completions,
 Responses, Anthropic Messages, Gemini and Ollama. With OpenCode Go, the catalogue
-selects the API per model and lists supported reasoning levels.
+selects the API per model and lists supported reasoning levels. To rotate a
+key, open the provider, paste the new value and select **Save key without
+changing models**. If the keyring is unavailable, the sidebar can use a pasted
+key for the current session. Unlock the keyring and retry to persist it.
 
 **Auto** reviews supported actions locally. The small bundled classifier runs
 on demand with Python. It needs no network, model server, GPU or API key. Your
@@ -93,9 +96,28 @@ bottom of the screen. The vertical bar keeps its existing layout.
 Click the Flash-Impulse logo on either new bar or the pencil icon in the new
 panel to switch layouts in place. Select two shortcut icons to swap their order.
 Click the date for the calendar, tasks and timer. The arrows beside Wi-Fi and
-Bluetooth expand device lists. The **…** button swaps the resource meters for the
-system tray and utility actions. The new bars use numbered workspaces with a dot
-for occupied desktops. Classic retains the original workspace icon options.
+Bluetooth expand device lists. The chevron beside the resource meters reveals
+the tray and utility actions. Hover a workspace icon to see its number.
+
+Click or long-press the active window title to maximize, enter fullscreen,
+toggle floating, move the window to another workspace or close it. Floating
+windows can also stay visible across workspaces. Press **Esc** to dismiss.
+
+Horizontal bars hide the time when the desktop clock is fully visible on the
+same monitor. Cover it with a window and the bar clock returns. The date stays
+in the bar if the widget omits it. Change this in **Settings → Shell → Bar contents**.
+
+### Audio effects
+
+Open **Settings → System → Audio** or use the equalizer shortcut in the volume
+mixer. Turn on **Audio effects**, pick a preset or tune ten bands from −12 to
++12 dB. Double-click a band or focus it and press **0** to reset it. Stereo
+width ranges from mono at 0% through the original width at 100% to 160%.
+The room effect is available in stereo.
+
+Effects start disabled. They use PipeWire (`pw-cli`) and WirePlumber smart filters.
+Applications routed directly to a device may bypass the filter. Switching
+effects off removes the filter and keeps your device volume unchanged.
 
 ## Desktop widgets
 

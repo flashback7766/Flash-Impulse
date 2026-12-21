@@ -107,6 +107,13 @@ ContentPage {
                     }
                 }
             }
+            ConfigSwitch {
+                buttonIcon: "schedule"
+                text: Translation.tr("Hide the bar clock when the desktop clock is visible")
+                enabled: root.modules.clock && !Config.options.bar.vertical
+                checked: Config.options.bar.hideDuplicateClock
+                onToggled: Config.options.bar.hideDuplicateClock = checked
+            }
             ConfigRow {
                 uniform: true
                 ConfigSwitch {

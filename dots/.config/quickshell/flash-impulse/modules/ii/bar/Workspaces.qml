@@ -229,12 +229,12 @@ ButtonMouseArea {
                 model: wsModel.shownCount
                 delegate: WorkspaceItem {
                     id: wsApp
-                    property var biggestWindow: wsModel.biggestWindow[index]
-                    property var mainAppIconSource: Quickshell.iconPath(AppSearch.guessIcon(biggestWindow?.class), "image-missing")
+                    readonly property string appClass: wsModel.biggestWindow[index]?.class ?? ""
+                    readonly property string mainAppIconSource: Config.options.bar.workspaces.showAppIcons ? AppSearch.workspaceIcon(appClass) : ""
 
                     AppIcon {
                         id: appIcon
-                        property real cornerMargin: (!root.superPressAndHeld && Config.options?.bar.workspaces.showAppIcons && wsApp.biggestWindow) ? (root.workspaceButtonWidth - root.workspaceIconSize) / 2 : root.workspaceIconMarginShrinked
+                        property real cornerMargin: (!root.superPressAndHeld && wsApp.mainAppIconSource) ? (root.workspaceButtonWidth - root.workspaceIconSize) / 2 : root.workspaceIconMarginShrinked
                         anchors {
                             bottom: parent.bottom
                             right: parent.right
@@ -242,7 +242,7 @@ ButtonMouseArea {
                             rightMargin: (parent.implicitWidth - root.workspaceButtonWidth) / 2 + cornerMargin
                         }
 
-                        animated: !wsApp.biggestWindow // Prevent the "image-missing" icon
+                        animated: false
                         visible: false // Prevent dupe: the colorizer already copies the icon
 
                         source: wsApp.mainAppIconSource
@@ -274,7 +274,7 @@ ButtonMouseArea {
                             brightness: 0
                             source: appIcon
 
-                            opacity: !Config.options?.bar.workspaces.showAppIcons ? 0 : (wsApp.biggestWindow && !root.superPressAndHeld && Config.options?.bar.workspaces.showAppIcons) ? 1 : wsApp.biggestWindow ? root.workspaceIconOpacityShrinked : 0
+                            opacity: !wsApp.mainAppIconSource ? 0 : root.superPressAndHeld ? root.workspaceIconOpacityShrinked : 1
                             visible: opacity > 0
                             scale: ((!root.superPressAndHeld && Config.options?.bar.workspaces.showAppIcons) ? root.workspaceIconSize : root.workspaceIconSizeShrinked) / root.workspaceIconSize
 
@@ -378,7 +378,8 @@ ButtonMouseArea {
 
     component NumberWorkspaceItem: WorkspaceItem {
         id: wsNum
-        property bool hasBiggestWindow: !!wsModel.biggestWindow[index]
+        readonly property string appClass: wsModel.biggestWindow[index]?.class ?? ""
+        readonly property bool hasAppIcon: Config.options.bar.workspaces.showAppIcons && !!AppSearch.workspaceIcon(appClass)
         property int wsId: wsModel.getWorkspaceIdAt(index)
         property color contentColor: (wsModel.occupied[wsNum.index] && wsId !== wsModel.fakeWorkspace) ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer1Inactive
         property bool showingNumbers: {
@@ -386,7 +387,7 @@ ButtonMouseArea {
                 return true;
             if (GlobalStates.screenLocked)
                 return false;
-            if (Config.options?.bar.workspaces.alwaysShowNumbers && (!Config.options?.bar.workspaces.showAppIcons || !wsNum.hasBiggestWindow))
+            if (Config.options?.bar.workspaces.alwaysShowNumbers && !wsNum.hasAppIcon)
                 return true;
             return false;
         }

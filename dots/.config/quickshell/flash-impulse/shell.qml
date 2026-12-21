@@ -22,6 +22,11 @@ ShellRoot {
     // Stuff for every panel family
     ReloadPopup {}
 
+    LazyLoader {
+        active: Config.ready && Config.options.audio.effects.enabled
+        component: AudioEffects { options: Config.options.audio.effects }
+    }
+
     Component.onCompleted: {
         MaterialThemeLoader.reapplyTheme()
         Hyprsunset.load()

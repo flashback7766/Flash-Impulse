@@ -95,6 +95,14 @@ Singleton {
         return str.toLowerCase().replace(/_/g, "-");
     }
 
+    // A workspace can always show its number when the theme has no icon.
+    function workspaceIcon(appClass) {
+        if (!appClass) return "";
+        const name = guessIcon(appClass);
+        if (!name || name === "application-x-executable" || name === "image-missing") return "";
+        return Quickshell.iconPath(name, true);
+    }
+
     function guessIcon(str) {
         if (!str || str.length == 0) return "image-missing";
 

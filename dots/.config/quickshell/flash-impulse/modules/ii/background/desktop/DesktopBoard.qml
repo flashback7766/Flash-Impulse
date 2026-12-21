@@ -53,6 +53,27 @@ Item {
     readonly property var activeItems: editing ? draft : saved ? Layout.restore(saved.items, catalog) : preset(1)
     readonly property bool legacyClock: Config.options.background.widgets.clock.enable && !Config.options.background.widgets.clock.showOnlyWhenLocked
     readonly property bool legacyWeather: Config.options.background.widgets.weather.enable
+    function rectsOverlap(a, b) {
+        return !!a && !!b && a.x < b.x + b.w && b.x < a.x + a.w
+            && a.y < b.y + b.h && b.y < a.y + a.h
+    }
+    function overlapsWidget(rect, skipIndex) {
+        if (!rect) return false
+        for (let i = 0; i < slots.count; i++) {
+            if (i === skipIndex) continue
+            const other = slots.itemAt(i)
+            const otherBox = other?.active ? other.item?.box : null
+            if (otherBox && rectsOverlap(rect, otherBox)) return true
+        }
+        return false
+    }
+    readonly property var clockBox: {
+        if (!visible || editing || fullscreen || GlobalStates.screenLocked || legacyClock || slots.count === 0) return null
+        const clockSlot = slots.itemAt(0)
+        const box = clockSlot?.active ? clockSlot.item?.box : null
+        if (!box || overlapsWidget(box, 0)) return null
+        return { x: box.x, y: box.y, w: box.w, h: box.h, date: !!clockSlot.item?.hasDate }
+    }
 
     function opacityFor(key) {
         return Math.max(catalog[key]?.minOpacity ?? 0, activeStyles[key]?.opacity ?? defaultOpacity)
@@ -155,6 +176,7 @@ Item {
             }
         }
         Repeater {
+            id: slots
             model: Object.keys(board.catalog)
             delegate: Loader {
                 id: slot
@@ -168,6 +190,9 @@ Item {
                 z: item?.moving ? 3 : board.raised === modelData ? 2 : 1
                 sourceComponent: Item {
                     readonly property bool moving: frame._gesturing
+                    readonly property var box: frame.visible && body.item && frame.width > 0 && frame.height > 0
+                        ? ({ x: area.x + frame.x, y: area.y + frame.y, w: frame.width, h: frame.height }) : null
+                    readonly property bool hasDate: slot.modelData === "clock" && slot.settings.dateMode !== 2 && !!body.item?.dateLabel
                     DesktopFrame {
                         id: frame
                         entry: Layout.geometry(slot.placement ?? slot.spec, slot.spec, area.width, area.height)

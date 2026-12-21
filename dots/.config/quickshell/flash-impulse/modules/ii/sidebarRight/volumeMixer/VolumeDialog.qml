@@ -27,6 +27,25 @@ WindowDialog {
         isSink: root.isSink
     }
 
+    RowLayout {
+        visible: root.isSink
+        Layout.fillWidth: true
+        ConfigSwitch {
+            buttonIcon: "equalizer"
+            text: Translation.tr("Audio effects")
+            checked: Config.options.audio.effects.enabled
+            onToggled: Config.options.audio.effects.enabled = checked
+        }
+        DialogButton {
+            buttonText: Translation.tr("Equalizer")
+            onClicked: {
+                root.dismiss()
+                GlobalStates.sidebarRightOpen = false
+                Quickshell.execDetached(["env", "FLASH_IMPULSE_SETTINGS_PAGE=audio", "qs", "-p", Quickshell.shellPath("settings.qml")])
+            }
+        }
+    }
+
     WindowDialogButtonRow {
         DialogButton {
             buttonText: Translation.tr("Details")

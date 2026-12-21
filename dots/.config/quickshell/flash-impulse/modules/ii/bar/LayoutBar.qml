@@ -14,7 +14,18 @@ Rectangle {
     readonly property var modules: Config.options.bar.modules
     readonly property bool narrow: width < 1280
     readonly property real inset: floating ? 16 : 6
-    readonly property real sideWidth: Math.max(0, (width - center.width) / 2 - inset - 8)
+    readonly property real rowGap: narrow ? Impulse.iconGap : Impulse.controlInset
+    readonly property int duplicateClock: DesktopClocks.duplicate(root.QsWindow.window?.screen?.name ?? "")
+    // A changing clock must not switch the resource strip to the tray.
+    // Measure the largest clock state once and only animate its own capsule.
+    readonly property real reservedCenter: {
+        if (!floating || !modules.clock) return center.width
+        const divider = 1 + 2 * rowGap
+        const media = centerTrack.visible ? centerTrack.implicitWidth + divider : 0
+        const power = centerPower.visible ? centerPower.implicitWidth + divider : 0
+        return Math.min(center.limit, 2 * Impulse.controlInset + media + centerClock.fullWidth + power)
+    }
+    readonly property real sideWidth: Math.max(0, (width - reservedCenter) / 2 - inset - 8)
     color: floating ? "transparent" : Impulse.bar
     property bool toolsOpen: false
     property real toolsProgress: toolsOpen ? 1 : 0
@@ -32,6 +43,7 @@ Rectangle {
         property bool volume: true
         property bool pinLeft: false
         property bool pinRight: false
+        property real padScale: 1
         readonly property real targetWidth: row.implicitWidth > 0 ? Math.min(limit, row.implicitWidth + row.anchors.leftMargin + row.anchors.rightMargin) : 0
         // Icon, language, and active title changes can alter the natural width.
         Behavior on implicitWidth {
@@ -72,9 +84,9 @@ Rectangle {
             width: section.pinLeft
                 ? Math.min(implicitWidth, Math.max(0, section.limit - anchors.leftMargin - anchors.rightMargin))
                 : Math.max(section.pinRight ? implicitWidth : 0, parent.width - anchors.leftMargin - anchors.rightMargin)
-            anchors.leftMargin: Impulse.controlInset
-            anchors.rightMargin: section.volume && !section.central && root.floating ? Impulse.iconGap : Impulse.controlInset
-            spacing: root.narrow ? Impulse.iconGap : Impulse.controlInset
+            anchors.leftMargin: Impulse.controlInset * section.padScale
+            anchors.rightMargin: (section.volume && !section.central && root.floating ? Impulse.iconGap : Impulse.controlInset) * section.padScale
+            spacing: root.rowGap
         }
     }
 
@@ -137,15 +149,40 @@ Rectangle {
         central: true
         limit: root.width * 0.42
         anchors.horizontalCenter: parent.horizontalCenter
+        padScale: root.floating && !centerTrack.visible && !centerPower.visible && root.modules.clock ? centerClock.shownReveal : 1
+        opacity: padScale
         Loader {
             active: !root.floating && root.modules.workspaces
             visible: active
             sourceComponent: DesktopStrip { available: center.limit - 22 }
         }
         BarTrack { narrow: root.narrow; id: centerTrack; visible: root.floating && root.modules.media && root.width >= 990 }
-        Line { visible: centerTrack.visible && centerClock.visible }
-        BarClockReadout { id: centerClock; showDate: root.modules.clockDate && root.width >= 1050; visible: root.floating && root.modules.clock }
-        Line { visible: centerClock.visible && centerPower.visible }
+        Line {
+            id: centerLeftLine
+            readonly property real reveal: !centerTrack.visible ? 0
+                : centerPower.visible ? 1
+                : (root.floating && root.modules.clock) ? centerClock.shownReveal : 0
+            visible: reveal > 0
+            implicitWidth: reveal
+            opacity: reveal
+            Layout.leftMargin: -root.rowGap * (1 - reveal)
+        }
+        BarClockReadout {
+            id: centerClock
+            showDate: root.modules.clockDate && root.width >= 1050
+            duplicate: root.duplicateClock
+            visible: root.floating && root.modules.clock && shownReveal > 0
+            Layout.leftMargin: centerTrack.visible ? -root.rowGap * (1 - shownReveal) : 0
+        }
+        Line {
+            id: centerRightLine
+            readonly property real reveal: (root.floating && root.modules.clock && centerPower.visible) ? centerClock.shownReveal : 0
+            visible: reveal > 0
+            implicitWidth: reveal
+            opacity: reveal
+            Layout.leftMargin: -root.rowGap * (1 - reveal)
+            Layout.rightMargin: !centerTrack.visible ? -root.rowGap * (1 - reveal) : 0
+        }
         BarPowerButton { id: centerPower; visible: root.floating && root.modules.statusIcons }
     }
     Section {
@@ -155,18 +192,20 @@ Rectangle {
         anchors.rightMargin: root.inset
         // Reserve the actual localized labels and inter-item gaps before showing graphs.
         readonly property real room: {
-            const gap = root.narrow ? Impulse.iconGap : Impulse.controlInset
+            const gap = root.rowGap
             let used = Impulse.controlInset + (root.floating ? Impulse.iconGap : Impulse.controlInset) + 7 + 1 + gap
             if (root.modules.resources && slot.trayWidth > 0) used += toolsButton.implicitWidth + gap
-            for (const control of [keyboard, status, clockLine, rightPower, rightClock])
+            for (const control of [keyboard, status, rightPower])
                 if (control.visible) used += control.implicitWidth + gap
+            if (!root.floating && root.modules.clock) used += rightClock.fullWidth + gap
+            if (!root.floating && root.width > 950 && (rightPower.visible || root.modules.clock)) used += 1 + gap
             return root.sideWidth - used - 3
         }
         // The same slot holds both rows. Neither opacity nor the tray's
         // expanded state participates in measuring the surrounding bar.
         Item {
             id: slot
-            readonly property bool withMeters: root.modules.resources && right.room > 220
+            readonly property bool withMeters: root.modules.resources && right.room >= meters.implicitWidth && meters.implicitWidth > 0
             readonly property bool showTray: root.modules.tray && tray.hasItems
             readonly property bool showUtils: root.modules.utilButtons
             readonly property real trayWidth: (showTray ? tray.implicitWidth : 0)
@@ -184,8 +223,8 @@ Rectangle {
                 available: right.room
                 opacity: 1 - Impulse.phase(slot.t, 0, 0.70)
                 transform: Translate { y: -9 * Impulse.phase(slot.t, 0, 0.72) }
-                visible: slot.withMeters
-                enabled: slot.t < 0.5
+                visible: root.modules.resources
+                enabled: slot.withMeters && slot.t < 0.5
                 dense: right.room < 268
                 graphs: root.floating && right.room > 425
             }
@@ -321,8 +360,24 @@ Rectangle {
                 }
             }
         }
-        Line { id: clockLine; visible: !root.floating && root.width > 950 && (rightPower.visible || rightClock.visible) }
+        Line {
+            id: clockLine
+            readonly property real reveal: (root.floating || root.width <= 950) ? 0
+                : rightPower.visible ? 1
+                : root.modules.clock ? rightClock.shownReveal : 0
+            visible: reveal > 0
+            implicitWidth: reveal
+            opacity: reveal
+            Layout.leftMargin: -root.rowGap * (1 - reveal)
+        }
         BarPowerButton { id: rightPower; visible: !root.floating && root.modules.statusIcons && root.width > 900 }
-        BarClockReadout { id: rightClock; showDate: root.modules.clockDate && root.width >= 1500; visible: !root.floating && root.modules.clock }
+        BarClockReadout {
+            id: rightClock
+            showDate: root.modules.clockDate && root.width >= 1500
+            duplicate: root.duplicateClock
+            visible: !root.floating && root.modules.clock && shownReveal > 0
+            Layout.leftMargin: (slot.visible || toolsButton.visible || keyboard.visible || status.visible || clockLine.visible || rightPower.visible)
+                ? -root.rowGap * (1 - shownReveal) : 0
+        }
     }
 }

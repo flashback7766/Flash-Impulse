@@ -35,7 +35,8 @@ Singleton {
 
     // Lists
     function correctType(node, isSink) {
-        return (node.isSink === isSink) && node.audio
+        return node?.isSink === isSink && node.audio
+            && node.name !== "effect_input.flash_impulse" && node.name !== "effect_output.flash_impulse"
     }
     function appNodes(isSink) {
         return Pipewire.nodes.values.filter((node) => { // Should be list<PwNode> but it breaks ScriptModel

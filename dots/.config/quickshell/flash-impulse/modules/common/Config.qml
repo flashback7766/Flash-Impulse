@@ -169,6 +169,12 @@ Singleton {
             }
 
             property JsonObject audio: JsonObject {
+                property JsonObject effects: JsonObject {
+                    property bool enabled: false
+                    property list<real> bands: [0,0,0,0,0,0,0,0,0,0]
+                    property int stereo: 100
+                    property int room: 0
+                }
                 // Values in %
                 property JsonObject protection: JsonObject {
                     // Prevent sudden bangs
@@ -266,6 +272,7 @@ Singleton {
             }
 
             property JsonObject bar: JsonObject {
+                property bool hideDuplicateClock: true
                 property string layout: "classic" // classic, floating, unified
                 property JsonObject autoHide: JsonObject {
                     property bool enable: false

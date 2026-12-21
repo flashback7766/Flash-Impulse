@@ -13,19 +13,24 @@ LazyLoader {
     default property Item contentItem
     property real popupBackgroundMargin: 0
 
-    property bool fadeOnDismiss: false
+    // Click menus have their own lifetime, independent of tooltip preferences.
+    property bool manual: false
+    property bool open: false
+    property bool keyboard: false
+    signal closeRequested()
+    property bool fadeOnDismiss: manual
     property int displayTime: 1750
     property Timer clickTimeout: Timer { interval: root.displayTime }
     property Connections clickFeedback: Connections {
         target: root.hoverTarget
-        enabled: Config.options.bar.tooltips.clickToShow
+        enabled: !root.manual && Config.options.bar.tooltips.clickToShow
         function onClicked() {
             if (root.fadeOnDismiss && root.clickTimeout.running) root.clickTimeout.stop()
             else root.clickTimeout.restart()
         }
     }
     // Crossing neighboring icons should not create a stream of surfaces.
-    readonly property bool hovering: !!hoverTarget?.visible && !Config.options.bar.tooltips.clickToShow
+    readonly property bool hovering: !manual && !!hoverTarget?.visible && !Config.options.bar.tooltips.clickToShow
         && (hoverTarget.containsMouse ?? hoverTarget.hovered ?? false)
     property Timer hoverDelay: Timer {
         interval: 275
@@ -38,7 +43,7 @@ LazyLoader {
         else if (retained) hoverReady = true
     }
     readonly property bool requested: !!hoverTarget?.visible
-        && (Config.options.bar.tooltips.clickToShow ? clickTimeout.running : hoverReady)
+        && (manual ? open : Config.options.bar.tooltips.clickToShow ? clickTimeout.running : hoverReady)
     // Keep the surface mapped only for the exit transition. Moving directly
     // back onto the meter reverses the animation on the same surface.
     property bool retained: false
@@ -74,7 +79,7 @@ LazyLoader {
         implicitHeight: popupBackground.implicitHeight + Appearance.sizes.elevationMargin * 2 + root.popupBackgroundMargin
 
         mask: Region {
-            item: popupBackground
+            item: root.requested ? popupBackground : null
         }
 
         exclusionMode: ExclusionMode.Ignore
@@ -97,6 +102,12 @@ LazyLoader {
         }
         WlrLayershell.namespace: "quickshell:popup"
         WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: root.keyboard && root.requested ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        Shortcut {
+            sequence: "Escape"
+            enabled: root.keyboard && root.requested
+            onActivated: root.closeRequested()
+        }
 
         StyledRectangularShadow {
             target: popupBackground
@@ -105,6 +116,10 @@ LazyLoader {
 
         Rectangle {
             id: popupBackground
+            enabled: root.requested
+            transform: Translate {
+                y: root.manual ? (Config.options.bar.bottom ? 4 : -4) * (1 - popupWindow.reveal) : 0
+            }
             opacity: popupWindow.reveal
             readonly property real margin: 10
             anchors {

@@ -109,10 +109,55 @@ Variants {
             animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
         }
 
+        readonly property var legacyWeatherBox: {
+            const item = legacyWeatherLoader.item
+            if (!legacyWeatherLoader.shown || !legacyWeatherLoader.visible || legacyWeatherLoader.opacity <= 0
+                    || !item || !item.visible || item.opacity <= 0 || item.width <= 0 || item.height <= 0)
+                return null
+            return {
+                x: widgetCanvas.x + legacyWeatherLoader.x + item.x,
+                y: widgetCanvas.y + legacyWeatherLoader.y + item.y,
+                w: item.width,
+                h: item.height
+            }
+        }
+        readonly property var legacyClockBox: {
+            if (!bgRoot.visible || bgRoot.editing || GlobalStates.screenLocked || !!bgRoot.activeWorkspaceWithFullscreen)
+                return null
+            const cfg = Config.options.background.widgets.clock
+            if (!cfg.enable || cfg.showOnlyWhenLocked) return null
+            const item = legacyClockLoader.item
+            if (!legacyClockLoader.shown || !legacyClockLoader.visible || legacyClockLoader.opacity <= 0
+                    || !item || !item.visible || item.opacity <= 0 || item.width <= 0 || item.height <= 0)
+                return null
+            const box = {
+                x: widgetCanvas.x + legacyClockLoader.x + item.x,
+                y: widgetCanvas.y + legacyClockLoader.y + item.y,
+                w: item.width,
+                h: item.height
+            }
+            if ((legacyWeatherBox && board.rectsOverlap(box, legacyWeatherBox)) || board.overlapsWidget(box, -1))
+                return null
+            const hasDate = item.clockStyle === "digital" ? cfg.digital.showDate
+                : cfg.cookie.dateInClock && cfg.cookie.dateStyle !== "hide"
+            return { x: box.x, y: box.y, w: box.w, h: box.h, date: hasDate }
+        }
+        readonly property var desktopClockBox: {
+            if (!bgRoot.visible || bgRoot.editing || GlobalStates.screenLocked || !!bgRoot.activeWorkspaceWithFullscreen)
+                return null
+            if (board.legacyClock) return legacyClockBox
+            const box = board.clockBox
+            if (!box || (legacyWeatherBox && board.rectsOverlap(box, legacyWeatherBox))) return null
+            return box
+        }
+        onDesktopClockBoxChanged: DesktopClocks.report(bgRoot.modelData?.name, desktopClockBox)
+
         Component.onCompleted: {
             if (bgRoot.wallpaperPath !== "" && getWallpaperSizeProc.path !== bgRoot.wallpaperPath)
                 bgRoot.updateZoomScale();
+            DesktopClocks.report(bgRoot.modelData?.name, bgRoot.desktopClockBox);
         }
+        Component.onDestruction: DesktopClocks.report(bgRoot.modelData?.name, null)
 
         onWallpaperPathChanged: {
             bgRoot.updateZoomScale();
@@ -325,6 +370,7 @@ Variants {
                 }
 
                 FadeLoader {
+                    id: legacyWeatherLoader
                     shown: Config.options.background.widgets.weather.enable
                     sourceComponent: WeatherWidget {
                         screenWidth: bgRoot.screen.width
@@ -336,6 +382,7 @@ Variants {
                 }
 
                 FadeLoader {
+                    id: legacyClockLoader
                     shown: Config.options.background.widgets.clock.enable
                     sourceComponent: ClockWidget {
                         screenWidth: bgRoot.screen.width

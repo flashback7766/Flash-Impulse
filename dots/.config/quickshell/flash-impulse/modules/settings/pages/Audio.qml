@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
 import qs.services
+import qs.modules.settings
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
@@ -13,14 +14,16 @@ import qs.modules.common.widgets
 ContentPage {
     forceWidth: true
 
+    AudioEqualizer {}
+
     ContentSection {
         icon: "hearing"
-        title: Translation.tr("Earbang protection")
-        description: Translation.tr("Caps the volume and the size of a single step, so a stray key can't deafen you")
+        title: Translation.tr("Volume protection")
+        description: Translation.tr("Set the maximum volume and limit sudden increases.")
 
         ConfigSwitch {
             buttonIcon: "hearing"
-            text: Translation.tr("Earbang protection")
+            text: Translation.tr("Limit volume changes")
             checked: Config.options.audio.protection.enable
             onCheckedChanged: {
                 Config.options.audio.protection.enable = checked;

@@ -26,6 +26,11 @@ ID again. The model and provider filters share the same search box.
   `KeyringStorage` stores credentials in the system keyring. A different base URL
   or protocol uses a separate key slot. A custom slot is cleared on provider removal.
   Built-in key slots can also be used by legacy models.
+* **Save key without changing models** updates an existing profile. The Secret
+  Service bridge uses a stable record ID across languages. With PyGObject and
+  libsecret it merges older records per slot on read and writes the new record
+  on an explicit change. A locked keyring or a failed save leaves pending edits
+  in memory. Unlock it and select **Retry** before reloading the shell.
 
 ## Request lifecycle
 
@@ -78,6 +83,19 @@ command with absolute executable paths, a bounded runtime and noninteractive
 sudo for a small set of diagnostics. Unknown syntax, arbitrary writes and
 privileged changes require review. The classifier is conservative and cannot
 guarantee that every diagnostic or file is safe.
+
+Auto checks up to 16 steps joined by `|`, `&&`, `||` or `;`. Each step can end
+in `2>/dev/null` or `2>&1`. Redirecting to another file requires confirmation.
+For example, `checkupdates 2>/dev/null || pacman -Qu 2>/dev/null` is a supported
+query. The package metadata pipeline accepts `xargs -r pacman -Si` only after
+`pacman -Qu | awk '{print $1}'`. The worker separates package names by newline
+and ends option parsing before passing them to pacman.
+
+Some models supply a placeholder home directory. If `/home/user` does not exist,
+read, list and search tools can resolve `/home/user/.config/hypr` and
+`/home/user/.config/quickshell` under the current home. The same path and
+privacy checks still apply. Writes and arbitrary shell commands never use this
+substitution.
 
 Auto supports absolute brightness from 10 to 100%, output volume up to 80%,
 muting output, selecting a power profile and a small set of bar settings.

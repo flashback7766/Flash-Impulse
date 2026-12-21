@@ -81,8 +81,12 @@ Singleton {
 
     HyprlandFocusGrab {
         id: grab
-        windows: root.dismissable.every(w => !w?.focusable) || root.dismissable.some(w => hasActive(w?.contentItem)) ? [...root.dismissable, ...root.persistent] : [...root.dismissable]
-        active: root.dismissable.length > 0
+        // During a reload the window can be destroyed before its loader
+        // unregisters it. A stale entry invalidates the whole native list.
+        readonly property var panels: root.dismissable.filter(w => !!w)
+        windows: panels.every(w => !w.focusable) || panels.some(w => root.hasActive(w.contentItem))
+            ? panels.concat(root.persistent.filter(w => !!w)) : panels
+        active: panels.length > 0
         onCleared: () => {
             root.dismiss();
         }

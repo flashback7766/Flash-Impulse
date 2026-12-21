@@ -195,8 +195,8 @@ ApplicationWindow {
             name: Translation.tr("Audio"),
             icon: "volume_up",
             category: Translation.tr("System"),
-            description: Translation.tr("Volume limits and step size"),
-            keywords: "audio volume sound protection overdrive increment звук громкость защита лимит шаг",
+            description: Translation.tr("Equalizer, stereo width and volume limits"),
+            keywords: "audio volume sound protection overdrive increment eq equalizer bass spatial stereo room звук громкость защита лимит шаг эквалайзер бас объём стерео",
             component: "modules/settings/pages/Audio.qml"
         },
         {
@@ -393,9 +393,10 @@ ApplicationWindow {
         }
     ]
 
-    property string currentPageId: "home"
+    readonly property string initialPageId: Quickshell.env("FLASH_IMPULSE_SETTINGS_PAGE") === "audio" ? "audio" : "home"
+    property string currentPageId: initialPageId
     readonly property var currentPage: pages.find(p => p.id === currentPageId) ?? pages[0]
-    property var history: [{ id: "home", offset: 0 }]
+    property var history: [{ id: initialPageId, offset: 0 }]
     property int cursor: 0
     readonly property bool compact: width < 976
     property bool drawer: false

@@ -21,6 +21,9 @@ jobs:
       - run: lua5.4 tests/touchpad.lua
       - run: TZ=America/New_York node tests/calendar.cjs
       - run: node tests/resources.cjs
+      - run: node tests/clock.cjs
+      - run: node tests/window-actions.cjs
+      - run: node tests/audio.cjs
       - run: node tests/desktop.cjs
       - run: node tests/model-names.cjs
       - run: node tests/provider-profiles.cjs
