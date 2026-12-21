@@ -18,7 +18,7 @@ Singleton {
     property bool ethernet: false
 
     property bool wifiEnabled: false
-    property bool wifiScanning: false
+    readonly property bool wifiScanning: rescanProcess.running
     property bool wifiConnecting: connectProc.running
     property WifiAccessPoint wifiConnectTarget
     property string pendingSsid: ""
@@ -37,7 +37,7 @@ Singleton {
     property string wifiStatus: "disconnected"
 
     property string networkName: ""
-    property int networkStrength
+    readonly property int networkStrength: active?.strength ?? 0
     property string materialSymbol: root.ethernet
         ? "lan"
         : (root.wifiEnabled && root.wifiStatus === "connected")
@@ -68,8 +68,7 @@ Singleton {
     }
 
     function rescanWifi(): void {
-        wifiScanning = true;
-        rescanProcess.running = true;
+        if (!rescanProcess.running) rescanProcess.running = true
     }
 
     function connectToWifiNetwork(accessPoint: WifiAccessPoint): void {
@@ -162,47 +161,43 @@ Singleton {
     Process {
         id: rescanProcess
         command: ["nmcli", "dev", "wifi", "list", "--rescan", "yes"]
-        stdout: SplitParser {
-            onRead: {
-                wifiScanning = false;
-                getNetworks.running = true;
-            }
-        }
+        // A scan can return no rows, including while the radio wakes up.
+        // Refresh the cached list once, including empty and error exits.
+        onExited: getNetworks.running = true
     }
 
-    // Status update
     function update() {
-        updateConnectionType.startCheck();
+        updateConnectionType.running = true
         wifiStatusProcess.running = true
-        updateNetworkName.running = true;
-        updateNetworkStrength.running = true;
+        updateNetworkName.running = true
+        if (!rescanProcess.running) getNetworks.running = true
     }
 
+    Timer {
+        id: refresh
+        interval: 120
+        onTriggered: root.update()
+    }
     Process {
-        id: subscriber
         running: true
-        command: ["nmcli", "monitor"]
+        // An abruptly terminated shell cannot reap its monitor. On Linux
+        // let the kernel stop the listener when the parent disappears.
+        command: ["sh", "-c", "if command -v setpriv >/dev/null 2>&1; then exec setpriv --pdeathsig TERM -- nmcli monitor; fi; exec nmcli monitor"]
         stdout: SplitParser {
-            onRead: root.update()
+            // A single reconnect emits a burst of device and route updates.
+            onRead: if (!refresh.running) refresh.start()
         }
     }
 
     Process {
         id: updateConnectionType
-        property string buffer
         command: ["sh", "-c", "nmcli -t -f TYPE,STATE d status && nmcli -t -f CONNECTIVITY g"]
+        environment: ({ LC_ALL: "C" })
         running: true
-        function startCheck() {
-            buffer = "";
-            updateConnectionType.running = true;
-        }
-        stdout: SplitParser {
-            onRead: data => {
-                updateConnectionType.buffer += data + "\n";
-            }
-        }
-        onExited: (exitCode, exitStatus) => {
-            const lines = updateConnectionType.buffer.trim().split('\n');
+        stdout: StdioCollector { id: statusOutput }
+        onExited: code => {
+            if (code !== 0) return
+            const lines = statusOutput.text.trim().split('\n');
             const connectivity = lines.pop() // none, limited, full
             let hasEthernet = false;
             let hasWifi = false;
@@ -239,23 +234,10 @@ Singleton {
 
     Process {
         id: updateNetworkName
-        command: ["sh", "-c", "nmcli -t -f NAME c show --active | head -1"]
+        command: ["nmcli", "-g", "NAME", "--escape", "no", "c", "show", "--active"]
         running: true
-        stdout: SplitParser {
-            onRead: data => {
-                root.networkName = data;
-            }
-        }
-    }
-
-    Process {
-        id: updateNetworkStrength
-        running: true
-        command: ["sh", "-c", "nmcli -f IN-USE,SIGNAL,SSID device wifi | awk '/^\\*/{if (NR!=1) {print $2}}'"]
-        stdout: SplitParser {
-            onRead: data => {
-                root.networkStrength = parseInt(data);
-            }
+        stdout: StdioCollector {
+            onStreamFinished: root.networkName = text.split("\n")[0]
         }
     }
 
@@ -277,28 +259,32 @@ Singleton {
     Process {
         id: getNetworks
         running: true
-        command: ["nmcli", "-g", "ACTIVE,SIGNAL,FREQ,SSID,BSSID,SECURITY", "d", "w"]
+        command: ["nmcli", "-g", "ACTIVE,SIGNAL,FREQ,SSID,BSSID,SECURITY", "d", "w", "list", "--rescan", "no"]
         environment: ({
             LANG: "C",
             LC_ALL: "C"
         })
         stdout: StdioCollector {
             onStreamFinished: {
-                const PLACEHOLDER = "STRINGWHICHHOPEFULLYWONTBEUSED";
-                const rep = new RegExp("\\\\:", "g");
-                const rep2 = new RegExp(PLACEHOLDER, "g");
-
-                const allNetworks = text.trim().split("\n").map(n => {
-                    const net = n.replace(rep, PLACEHOLDER).split(":");
+                // nmcli escapes both the separator and backslashes in SSIDs.
+                const allNetworks = text.split("\n").map(line => {
+                    const fields = [""]
+                    for (let i = 0; i < line.length; ++i) {
+                        if (line[i] === ":") fields.push("")
+                        else {
+                            if (line[i] === "\\" && i + 1 < line.length) ++i
+                            fields[fields.length - 1] += line[i]
+                        }
+                    }
                     return {
-                        active: net[0] === "yes",
-                        strength: parseInt(net[1]),
-                        frequency: parseInt(net[2]),
-                        ssid: net[3],
-                        bssid: net[4]?.replace(rep2, ":") ?? "",
-                        security: net[5] || ""
-                    };
-                }).filter(n => n.ssid && n.ssid.length > 0);
+                        active: fields[0] === "yes",
+                        strength: parseInt(fields[1]) || 0,
+                        frequency: parseInt(fields[2]) || 0,
+                        ssid: fields[3],
+                        bssid: fields[4] ?? "",
+                        security: fields[5] ?? ""
+                    }
+                }).filter(n => n.ssid)
 
                 // Group networks by SSID and prioritize connected ones
                 const networkMap = new Map();
