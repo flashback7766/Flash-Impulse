@@ -30,7 +30,8 @@ MouseArea {
         anchors.centerIn: parent
         readonly property real topPart: Math.max(dateText.baselineOffset, timeText.baselineOffset)
         readonly property real bottomPart: Math.max(dateText.implicitHeight - dateText.baselineOffset, timeText.implicitHeight - timeText.baselineOffset)
-        readonly property real baseTop: (height - topPart - bottomPart) / 2
+        // Share one line box even while a label is fading or fully hidden.
+        readonly property real textBaseline: (height + topPart - bottomPart) / 2
         readonly property real gap: 10 * Math.min(clock.dateReveal, clock.timeReveal)
         implicitWidth: dateSlot.width + gap + timeSlot.width
         width: implicitWidth
@@ -46,7 +47,7 @@ MouseArea {
             visible: clock.dateReveal > 0
             ImpulseText {
                 id: dateText
-                y: content.baseTop + content.topPart - baselineOffset
+                y: content.textBaseline - baselineOffset
                 color: Impulse.muted
                 text: Qt.locale(Translation.languageCode).toString(DateTime.clock.date, "ddd, d MMM")
                 weight: 550
@@ -63,14 +64,14 @@ MouseArea {
             ImpulseText {
                 id: timeText
                 anchors.right: parent.right
-                // Centre the larger digits on the date. Revealing either label
-                // changes only its width and opacity, never the baseline.
-                y: content.baseTop + content.topPart - baselineOffset
-                    + (font.pixelSize - dateText.font.pixelSize) / 2
+                y: content.textBaseline - baselineOffset
                 text: DateTime.time
-                font.pixelSize: 16
+                // Keep the same digit height, including the Cyrillic fallback.
+                font.family: dateText.font.family
+                font.pixelSize: dateText.font.pixelSize
+                font.weight: dateText.cyrillic ? Font.Bold : Font.Normal
                 weight: 680
-                font.letterSpacing: 0.35
+                font.letterSpacing: 0.5
             }
         }
     }

@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs
 import qs.modules.common
+import qs.services as Services
 import qs.modules.common.panels.lock
 import qs.modules.ii.bar as Bar
 import qs.modules.ii.lock
@@ -90,11 +91,13 @@ ShellRoot {
                 return label.mapToItem(clock, 0, label.baselineOffset).y
             }
             function checkAlignment() {
-                const date = bar.find(clock, Text, t => t.font.pixelSize === 14)
-                timeLabel = bar.find(clock, Text, t => t.font.pixelSize === 16)
+                timeLabel = bar.find(clock, Text, t => t.text === Services.DateTime.time)
+                const date = bar.find(clock, Text, t => t !== timeLabel)
                 root.check(date && timeLabel, "clock labels")
                 initialBaseline = labelBaseline(timeLabel)
-                root.check(Math.abs(initialBaseline - labelBaseline(date) - 1) < 0.1, "clock optical alignment")
+                root.check(Math.abs(initialBaseline - labelBaseline(date)) < 0.01, "clock baseline")
+                root.check(date.font.family === timeLabel.font.family
+                    && date.font.pixelSize === timeLabel.font.pixelSize, "clock digit size")
             }
         }
         LockSurface { id: dock; anchors.fill: parent; context: mock }
