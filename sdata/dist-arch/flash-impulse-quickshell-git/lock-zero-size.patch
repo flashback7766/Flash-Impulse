@@ -1,0 +1,14 @@
+diff --git a/src/wayland/session_lock/surface.cpp b/src/wayland/session_lock/surface.cpp
+index b8644c0..803e657 100644
+--- a/src/wayland/session_lock/surface.cpp
++++ b/src/wayland/session_lock/surface.cpp
+@@ -69,3 +69,6 @@ void QSWaylandSessionLockSurface::ext_session_lock_surface_v1_configure(
+ ) {
+-	if (!this->window()) return;
++	// Some compositors send a final 0x0 configure while removing an
++	// output. No Wayland buffer can match it. Keep the last valid size
++	// until the surface is destroyed or a usable configure supersedes it.
++	if (!this->window() || width == 0 || height == 0) return;
+
+--
+2.56.1
