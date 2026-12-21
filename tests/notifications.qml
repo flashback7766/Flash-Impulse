@@ -31,7 +31,8 @@ ShellRoot {
             switch (step++) {
             case 0:
                 if (n.list.length) {
-                    if (n.list.length === 1 && n.list[0].summary === "second" && !n.unread && !n.popupList.length)
+                    if (n.list.length === 1 && n.list[0].summary === "updated" && n.list[0].body === "replacement body"
+                            && !n.unread && !n.popupList.length && !n.list[0].actions.length)
                         console.log("NOTIFICATIONS_PASS")
                     else console.error("NOTIFICATIONS_FAIL: history")
                     Qt.quit()
@@ -61,6 +62,16 @@ ShellRoot {
                 break
             case 7:
                 if (n.unread || n.list.length !== 1) throw Error("Stale transient notification")
+                // Replace the live entry in place. Reload with the replacement
+                // still active to exercise history and server-handle teardown.
+                n.cancelTimeout(n.list[0].notificationId)
+                Quickshell.execDetached(["notify-send", "-a", "Fixture", "-t", "120", "-r",
+                    String(n.list[0].notificationId), "updated", "replacement body"])
+                break
+            case 8:
+                if (n.list.length !== 1 || n.list[0].summary !== "updated"
+                        || !n.list[0].popup || n.list[0].body !== "replacement body")
+                    throw Error("Incorrect replacement or lost hover pause")
                 Quickshell.reload(false)
                 break
             }

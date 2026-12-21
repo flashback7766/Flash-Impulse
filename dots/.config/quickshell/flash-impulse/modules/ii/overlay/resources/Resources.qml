@@ -127,6 +127,7 @@ StyledOverlayWidget {
                     }
                 }
                 Rectangle {
+                    id: chart
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     color: Impulse.raised
@@ -135,11 +136,11 @@ StyledOverlayWidget {
                         model: 3
                         Rectangle {
                             required property int index
-                            width: parent.width
+                            width: chart.width
                             height: 1
                             color: Impulse.line
                             opacity: 0.5
-                            y: Math.round(parent.height * (index + 1) / 4)
+                            y: Math.round(chart.height * (index + 1) / 4)
                         }
                     }
                     Graph {

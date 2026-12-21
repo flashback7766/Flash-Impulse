@@ -20,6 +20,7 @@ Singleton {
         required property int notificationId
         property list<var> actions: []
         property bool popup: false
+        property bool timeoutPaused: false
         property bool unread: false
         property bool isTransient: false
         property string appIcon: ""
@@ -101,17 +102,48 @@ Singleton {
         Notif {
             id: wrapper
             required property Notification notification
-            actions: wrapper.notification?.actions.map(action => ({
-                identifier: action.identifier, text: action.text
-            })) ?? []
-            isTransient: wrapper.notification?.transient ?? false
-            appIcon: wrapper.notification?.appIcon ?? ""
-            appName: wrapper.notification?.appName ?? ""
-            body: wrapper.notification?.body ?? ""
-            image: wrapper.notification?.image ?? ""
-            summary: wrapper.notification?.summary ?? ""
-            urgency: String(wrapper.notification?.urgency ?? "normal")
-
+            // Copy values while the server object is alive. A D-Bus handle
+            // can disappear before Qt releases bindings during a reload.
+            function readFields() {
+                const source = notification
+                if (!source) return
+                actions = source.actions.map(action => ({identifier: action.identifier, text: action.text}))
+                isTransient = source.transient
+                appIcon = source.appIcon
+                appName = source.appName
+                body = source.body
+                image = source.image
+                summary = source.summary
+                urgency = String(source.urgency)
+            }
+            Component.onCompleted: readFields()
+            function replace() {
+                if (!notification || !root.list.includes(wrapper)) return
+                if (cachedIcon && (image !== notification.image || notification.transient)) {
+                    root.removeIcons([wrapper])
+                    cachedIcon = ""
+                }
+                readFields()
+                if (isTransient && !popup) {
+                    root.discardNotification(notificationId)
+                    return
+                }
+                if (popup && !timeoutPaused) root.scheduleTimeout(wrapper, notification.expireTimeout)
+                if (!saveUpdates.running) saveUpdates.start()
+            }
+            // A single replacement can change several fields in one turn.
+            property Connections updates: Connections {
+                target: wrapper.notification
+                function onActionsChanged() { Qt.callLater(wrapper.replace) }
+                function onTransientChanged() { Qt.callLater(wrapper.replace) }
+                function onAppIconChanged() { Qt.callLater(wrapper.replace) }
+                function onAppNameChanged() { Qt.callLater(wrapper.replace) }
+                function onBodyChanged() { Qt.callLater(wrapper.replace) }
+                function onImageChanged() { Qt.callLater(wrapper.replace) }
+                function onSummaryChanged() { Qt.callLater(wrapper.replace) }
+                function onUrgencyChanged() { Qt.callLater(wrapper.replace) }
+                function onExpireTimeoutChanged() { Qt.callLater(wrapper.replace) }
+            }
             onNotificationChanged: {
                 if (notification === null) {
                     root.discardNotification(notificationId);
@@ -197,18 +229,30 @@ Singleton {
             // Popup
             if (!root.popupInhibited) {
                 newNotifObject.popup = true;
-                if (notification.expireTimeout != 0) {
-                    newNotifObject.timer = notifTimerComponent.createObject(newNotifObject, {
-                        "notificationId": newNotifObject.notificationId,
-                        "interval": notification.expireTimeout < 0 ? (Config?.options.notifications.timeout ?? 7000) : notification.expireTimeout,
-                    });
-                }
+                root.scheduleTimeout(newNotifObject, notification.expireTimeout)
                 newNotifObject.unread = true;
             }
             root.notify(newNotifObject);
             // console.log(notifToString(newNotifObject));
             notifFileView.setText(stringifyList(root.list));
         }
+    }
+
+    // Bound disk writes for progress notifications that replace themselves.
+    Timer {
+        id: saveUpdates
+        interval: 180
+        onTriggered: notifFileView.setText(root.stringifyList(root.list))
+    }
+    function scheduleTimeout(item, timeout) {
+        if (timeout === 0) {
+            item.timer?.stop()
+            return
+        }
+        if (!item.timer)
+            item.timer = notifTimerComponent.createObject(item, {notificationId: item.notificationId})
+        item.timer.interval = timeout < 0 ? (Config?.options.notifications.timeout ?? 7000) : timeout
+        item.timer.restart()
     }
 
     function markAllRead() {
@@ -248,9 +292,11 @@ Singleton {
     }
 
     function cancelTimeout(id) {
-        const index = root.list.findIndex((notif) => notif.notificationId === id);
-        if (root.list[index] != null)
-            root.list[index].timer?.stop();
+        const item = root.list.find(n => n.notificationId === id)
+        if (item) {
+            item.timeoutPaused = true
+            item.timer?.stop()
+        }
     }
 
     function timeoutNotification(id) {
