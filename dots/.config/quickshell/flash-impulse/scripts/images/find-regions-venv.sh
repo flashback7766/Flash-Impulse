@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-
-source $(eval echo ${FLASH_IMPULSE_VENV:-$ILLOGICAL_IMPULSE_VIRTUAL_ENV})/bin/activate
-"$SCRIPT_DIR/find_regions.py" "$@"
-deactivate
+set -eu
+directory=$(dirname -- "$0")
+state=${XDG_STATE_HOME:-"$HOME/.local/state"}
+venv=${FLASH_IMPULSE_VENV:-${ILLOGICAL_IMPULSE_VIRTUAL_ENV:-"$state/quickshell/.venv"}}
+if [[ $venv == \~/* ]]; then
+    venv="$HOME/${venv:2}"
+fi
+if [[ -x "$venv/bin/python" ]]; then
+    exec "$venv/bin/python" "$directory/find_regions.py" "$@"
+fi
+exec python3 "$directory/find_regions.py" "$@"

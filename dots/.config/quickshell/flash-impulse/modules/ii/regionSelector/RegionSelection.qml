@@ -18,7 +18,8 @@ PanelWindow {
     color: "transparent"
     WlrLayershell.namespace: "quickshell:regionSelector"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+    WlrLayershell.keyboardFocus: root.phase === RegionSelection.Phase.Post
+        ? WlrKeyboardFocus.None : WlrKeyboardFocus.OnDemand
     exclusionMode: ExclusionMode.Ignore
     anchors {
         left: true
@@ -36,6 +37,7 @@ PanelWindow {
     property var selectionMode: RegionSelection.SelectionMode.RectCorners
     property var phase: RegionSelection.Phase.Select
     signal dismiss()
+    signal recordingSelected(string output)
 
     // Styles
     property string screenshotDir: Directories.screenshotTemp
@@ -192,46 +194,35 @@ PanelWindow {
         screenshotDir: root.screenshotDir
         screenshotPath: root.screenshotPath
         onExited: (exitCode, exitStatus) => {
-            if (root.enableContentRegions) imageDetectionProcess.running = true;
-            root.preparationDone = !checkRecordingProc.running;
+            if (exitCode === 0 && root.enableContentRegions) imageDetectionProcess.running = true
+            root.visible = true
         }
     }
-    property bool isRecording: root.action === RegionSelection.SnipAction.Record || root.action === RegionSelection.SnipAction.RecordWithSound
-    property bool recordingShouldStop: false
-    Process {
-        id: checkRecordingProc
-        running: isRecording
-        command: ["pidof", "wf-recorder"]
-        onExited: (exitCode, exitStatus) => {
-            root.preparationDone = !screenshotProc.running
-            root.recordingShouldStop = (exitCode === 0);
-        }
-    }
-    property bool preparationDone: false
-    onPreparationDoneChanged: {
-        if (!preparationDone) return;
-        if (root.isRecording && root.recordingShouldStop) {
-            Quickshell.execDetached([Directories.recordScriptPath]);
-            root.dismiss();
-            return;
-        }
-        root.visible = true;
-    }
+    readonly property bool isRecording: action === RegionSelection.SnipAction.Record
+        || action === RegionSelection.SnipAction.RecordWithSound
 
     Process {
         id: imageDetectionProcess
-        command: ["bash", "-c", `${Directories.scriptPath}/images/find-regions-venv.sh ` 
-            + `--hyprctl ` 
-            + `--image '${StringUtils.shellSingleQuoteEscape(root.screenshotPath)}' ` 
-            + `--max-width ${Math.round(root.screen.width * root.falsePositivePreventionRatio)} ` 
-            + `--max-height ${Math.round(root.screen.height * root.falsePositivePreventionRatio)} `]
+        command: [Directories.scriptPath + "/images/find-regions-venv.sh",
+            "--hyprctl", "--image", root.screenshotPath,
+            "--max-width", String(Math.round(root.screen.width * root.monitorScale * root.falsePositivePreventionRatio)),
+            "--max-height", String(Math.round(root.screen.height * root.monitorScale * root.falsePositivePreventionRatio))]
         stdout: StdioCollector {
             id: imageDimensionCollector
             onStreamFinished: {
-                imageRegions = RegionFunctions.filterImageRegions(
-                    JSON.parse(imageDimensionCollector.text),
-                    root.windowRegions
-                );
+                // Region detection is optional. A cancelled grab or a
+                // missing OpenCV installation must leave manual drag usable.
+                const data = text.trim()
+                if (!data || !root.monitorScale) return
+                try {
+                    const regions = JSON.parse(data).map(item => ({
+                        at: item.at.map(n => n / root.monitorScale),
+                        size: item.size.map(n => n / root.monitorScale)
+                    }))
+                    root.imageRegions = RegionFunctions.filterImageRegions(regions, root.windowRegions)
+                } catch (error) {
+                    root.imageRegions = []
+                }
             }
         }
     }
@@ -263,6 +254,7 @@ PanelWindow {
         if (root.regionWidth <= 0 || root.regionHeight <= 0) {
             console.warn("[Region Selector] Invalid region size, skipping snip.");
             root.dismiss();
+            return;
         }
 
         // Clamp region to screen bounds
@@ -279,18 +271,22 @@ PanelWindow {
         const screenshotDir = Config.options.screenSnip.savePath !== "" ? //
             Config.options.screenSnip.savePath : "";
         var screenshotAction = root.getScreenshotAction();
+        // wf-recorder uses global logical coordinates. ImageMagick crops
+        // a single output screenshot in device pixels.
+        const scale = root.isRecording ? 1 : root.monitorScale
         const command = ScreenshotAction.getCommand(
-            root.regionX * root.monitorScale, //
-            root.regionY * root.monitorScale, //
-            root.regionWidth * root.monitorScale,// 
-            root.regionHeight * root.monitorScale, //
+            root.regionX * scale + (root.isRecording ? root.monitorOffsetX : 0),
+            root.regionY * scale + (root.isRecording ? root.monitorOffsetY : 0),
+            root.regionWidth * scale,
+            root.regionHeight * scale,
             root.screenshotPath, //
             screenshotAction, //
             screenshotDir
         )
         Quickshell.execDetached(command);
-        if (root.action == RegionSelection.SnipAction.Record || root.action == RegionSelection.SnipAction.RecordWithSound) {
+        if (root.isRecording) {
             root.phase = RegionSelection.Phase.Post
+            root.recordingSelected(root.screen.name)
             root.selectionMode = RegionSelection.SelectionMode.RectCorners
         } else {
             root.dismiss();

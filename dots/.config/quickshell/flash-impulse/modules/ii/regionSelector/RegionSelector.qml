@@ -9,8 +9,10 @@ import Quickshell.Hyprland
 Scope {
     id: root
 
+    property string recordingOutput: ""
     function dismiss() {
         GlobalStates.regionSelectorOpen = false
+        recordingOutput = ""
     }
 
     property var action: RegionSelection.SnipAction.Copy
@@ -21,11 +23,13 @@ Scope {
         delegate: Loader {
             id: regionSelectorLoader
             required property var modelData
-            active: GlobalStates.regionSelectorOpen
+            active: GlobalStates.regionSelectorOpen && (!root.recordingOutput
+                || modelData?.name === root.recordingOutput)
 
             sourceComponent: RegionSelection {
                 screen: regionSelectorLoader.modelData
                 onDismiss: root.dismiss()
+                onRecordingSelected: output => root.recordingOutput = output
                 action: root.action
                 selectionMode: root.selectionMode
             }
@@ -33,12 +37,14 @@ Scope {
     }
 
     function screenshot() {
+        if (recordingOutput) dismiss()
         root.action = RegionSelection.SnipAction.Copy
         root.selectionMode = RegionSelection.SelectionMode.RectCorners
         GlobalStates.regionSelectorOpen = true
     }
 
     function search() {
+        if (recordingOutput) dismiss()
         root.action = RegionSelection.SnipAction.Search
         if (Config.options.search.imageSearch.useCircleSelection) {
             root.selectionMode = RegionSelection.SelectionMode.Circle
@@ -49,29 +55,44 @@ Scope {
     }
 
     function ocr() {
+        if (recordingOutput) dismiss()
         root.action = RegionSelection.SnipAction.CharRecognition
         root.selectionMode = RegionSelection.SelectionMode.RectCorners
         GlobalStates.regionSelectorOpen = true
     }
 
-    function record() {
-        root.action = RegionSelection.SnipAction.Record
+    // Stop once, before taking screenshots or creating per-output windows.
+    // An idle recorder returns 1. On an error, keep the desktop as it was.
+    Process {
+        id: stopRecorder
+        command: [Directories.recordScriptPath, "--stop"]
+        property int requestedAction
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode === 1 && root.action === requestedAction)
+                GlobalStates.regionSelectorOpen = true
+        }
+    }
+    function requestRecording(action) {
+        if (stopRecorder.running) return
+        root.dismiss()
+        root.action = action
         root.selectionMode = RegionSelection.SelectionMode.RectCorners
-        // If already open then re-trigger to stop recording
-        if (GlobalStates.regionSelectorOpen) GlobalStates.regionSelectorOpen = false
-        GlobalStates.regionSelectorOpen = true
+        stopRecorder.requestedAction = action
+        stopRecorder.running = true
+    }
+    function record() {
+        requestRecording(RegionSelection.SnipAction.Record)
     }
 
     function recordWithSound() {
-        root.action = RegionSelection.SnipAction.RecordWithSound
-        root.selectionMode = RegionSelection.SelectionMode.RectCorners
-        // If already open then re-trigger to stop recording
-        if (GlobalStates.regionSelectorOpen) GlobalStates.regionSelectorOpen = false
-        GlobalStates.regionSelectorOpen = true
+        requestRecording(RegionSelection.SnipAction.RecordWithSound)
     }
 
     IpcHandler {
         target: "region"
+        function recordingFinished() {
+            if (root.recordingOutput) root.dismiss()
+        }
 
         function screenshot() {
             root.screenshot()
