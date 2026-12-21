@@ -78,7 +78,7 @@ Variants {
         }
 
         readonly property bool editing: GlobalStates.desktopEditor === modelData.name && !GlobalStates.screenLocked
-        WlrLayershell.keyboardFocus: !GlobalStates.screenLocked && (editing || board.hasNotes)
+        WlrLayershell.keyboardFocus: !GlobalStates.screenLocked && (editing || board.acceptsKeyboard)
             ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
         onVisibleChanged: if (!visible && editing) GlobalStates.desktopEditor = ""
         Connections {

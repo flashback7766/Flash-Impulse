@@ -21,7 +21,8 @@ Item {
         resources: { title: Translation.tr("Resources"), icon: "monitoring", file: "DeskResources", minW: 230, minH: 144, w: 282, h: 162, x: 0.98, y: 0.36 },
         battery: { title: Translation.tr("Battery"), icon: "battery_charging_full", file: "DeskBattery", minW: 210, minH: 105, w: 244, h: 116, x: 0.025, y: 0.35 },
         notes: { title: Translation.tr("Notes"), icon: "edit_note", file: "DeskNotes", minW: 210, minH: 130, w: 290, h: 182, x: 0.025, y: 0.62 },
-        fastfetch: { title: "Fastfetch", icon: "terminal", file: "DeskFastfetch", minW: 318, minH: 196, w: 382, h: 224, x: 0.50, y: 0.035 }
+        terminal: { title: Translation.tr("Terminal"), icon: "terminal", file: "DeskTerminal", minW: 330, minH: 198, w: 680, h: 396, x: 0.5, y: 0.06 },
+        fastfetch: { title: "Fastfetch", icon: "data_object", file: "DeskFastfetch", minW: 318, minH: 196, w: 382, h: 224, x: 0.50, y: 0.035 }
     })
     readonly property var presets: [
         {title: Translation.tr("Minimal"), keys: ["clock"]},
@@ -29,7 +30,7 @@ Item {
         {title: Translation.tr("Dashboard"), keys: ["clock", "weather", "player", "calendar", "resources", "battery", "notes"]},
         {title: Translation.tr("Empty"), keys: []}
     ]
-    readonly property bool hasNotes: !!activeItems.notes
+    readonly property bool acceptsKeyboard: !!activeItems.notes || !!activeItems.terminal
     property var draft: ({})
     property bool snap: true
     property bool toolsAbove: false
@@ -156,9 +157,14 @@ Item {
                             id: body
                             active: slot.modelData !== "weather" || !!board.saved?.items?.weather || Config.options.bar.weather.enable
                             anchors.fill: parent
-                            Component.onCompleted: setSource(Qt.resolvedUrl(slot.spec.file + ".qml"), {
-                                editing: Qt.binding(() => board.editing)
-                            })
+                            Component.onCompleted: {
+                                const properties = { editing: Qt.binding(() => board.editing) }
+                                if (slot.modelData === "terminal") {
+                                    properties.output = board.output
+                                    properties.committed = Qt.binding(() => !!board.saved?.items?.terminal)
+                                }
+                                setSource(Qt.resolvedUrl(slot.spec.file + ".qml"), properties)
+                            }
                         }
                     }
                 }
@@ -166,8 +172,9 @@ Item {
         }
         Loader {
             anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: board.toolsAbove ? parent.top : undefined
-            anchors.bottom: board.toolsAbove ? undefined : parent.bottom
+            // One positional binding avoids a transient top+bottom stretch.
+            y: board.toolsAbove ? 0 : parent.height - height
+            height: item?.implicitHeight ?? 0
             z: 5
             active: board.editing
             sourceComponent: DesktopTools { target: board }

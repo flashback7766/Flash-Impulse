@@ -107,6 +107,18 @@ lock and fullscreen. Weather uses the shell’s existing location settings.
 Notes are shared between outputs, saved locally as plain text
 and hidden on the lock screen. Removing the note widget keeps its text.
 
+**Terminal** starts your shell in a private tmux server per output when
+you save the layout. Install `tmux` and Python 3 on existing installations.
+Click inside to type. Drag to select, use Ctrl+Shift+C/V to copy and paste,
+and scroll with the wheel or Shift+PageUp/PageDown. Confirm multiline paste
+with the check mark. The terminal has an opaque background for readability.
+
+Removing the widget, locking the screen or reloading Quickshell detaches the
+view. Add it back on the same monitor to reconnect to running commands.
+Run `exit` to end the shell and use the refresh button to start another.
+This is a text terminal. Graphics protocols and application mouse reporting
+are unsupported.
+
 For a key binding use `qs -c flash-impulse ipc call desktopWidgets edit` on
 an empty workspace. The same IPC target supports `status` and `cancel`.
 

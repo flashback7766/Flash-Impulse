@@ -1,7 +1,7 @@
 groups=(flash-impulse)
 pkgname=flash-impulse-basic
 pkgver=1.0
-pkgrel=4
+pkgrel=5
 pkgdesc='Flash-Impulse Basic Dependencies'
 arch=(any)
 # Renamed from illogical-impulse-*. `replaces` is what makes pacman swap the old
@@ -22,6 +22,7 @@ depends=(
   wget
   ripgrep
   jq
+  tmux
   xdg-user-dirs
   # Used in install script
   rsync

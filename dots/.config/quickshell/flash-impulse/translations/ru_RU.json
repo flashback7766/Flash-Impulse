@@ -1,4 +1,9 @@
 {
+  "Paste": "Вставить",
+  "Paste multiple lines?": "Вставить несколько строк?",
+  "Save to start a shell": "Сохраните, чтобы запустить терминал",
+  "Install tmux to use the terminal": "Для терминала нужен tmux",
+  "Session closed": "Сеанс завершён",
   "Unknown title": "Без названия",
   "Unknown artist": "Неизвестный исполнитель",
   "Playing": "Играет",
@@ -572,7 +577,7 @@
   "Math result": "Результат вычисления",
   "Fidelity": "Точность",
   "Prefixes": "Префиксы",
-  "Terminal": "Терминала",
+  "Terminal": "Терминал",
   "Incorrect password": "Неверный пароль",
   "Line-separated": "Разделение по строкам",
   "Always": "Всегда",

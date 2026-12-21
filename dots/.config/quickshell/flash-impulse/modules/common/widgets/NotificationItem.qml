@@ -13,8 +13,16 @@ Item { // Notification item area
     id: root
     property var notificationObject
     // Models can drop the notification before its exit delegate goes away.
-    readonly property var record: notificationObject ?? ({
-        summary: "", body: "", appName: "", image: "", actions: [], urgency: NotificationUrgency.Normal
+    // Keep a value object. Qt can clear a deleted QObject reference without
+    // re-evaluating the null fallback on the old object binding.
+    readonly property var record: ({
+        notificationId: notificationObject?.notificationId,
+        summary: notificationObject?.summary ?? "",
+        body: notificationObject?.body ?? "",
+        appName: notificationObject?.appName ?? "",
+        image: notificationObject?.image ?? "",
+        actions: notificationObject?.actions ?? [],
+        urgency: notificationObject?.urgency ?? NotificationUrgency.Normal
     })
     enabled: !!notificationObject
     property bool expanded: false
