@@ -247,6 +247,7 @@ Singleton {
                         property real y: 100
                     }
                 }
+                property bool interactive: true
                 property string wallpaperPath: ""
                 property string thumbnailPath: ""
                 property bool hideWhenFullscreen: true
@@ -486,6 +487,12 @@ Singleton {
             property JsonObject lock: JsonObject {
                 property bool useHyprlock: false
                 property bool launchOnStartup: false
+                property JsonObject aod: JsonObject {
+                    property bool enable: true
+                    property bool onBattery: true
+                    property int delay: 10
+                    property int brightness: 40
+                }
                 property JsonObject blur: JsonObject {
                     property bool enable: true
                     property real radius: 100

@@ -57,7 +57,7 @@ Item {
         const delta = key === Qt.Key_PageUp ? -1 : key === Qt.Key_PageDown ? 1 : 0
         if (delta) {
             const target = Math.min(pages - 1, Math.max(0, page + delta))
-            go(target, target * capacity)
+            if (target !== page) go(target, target * capacity)
             return
         }
         let index = selected
@@ -119,7 +119,10 @@ Item {
             id: sheet
             required property int index
             readonly property int start: index * root.capacity
-            active: Math.abs(index - root.position) <= 1.01 || index === root.page
+            // Build the selected page first. Preload neighbors in spare
+            // frames once the entrance is complete, unless already paging.
+            active: index === root.page || visible || (root.reveal >= 1 && Math.abs(index - root.position) <= 1.01)
+            asynchronous: index !== root.page && !visible
             visible: Math.abs(index - root.position) < 1
             x: (index - root.position) * root.width
             width: root.width
@@ -229,8 +232,12 @@ Item {
             if (i >= root.items.length) return -1
             if (loose) return i
             const dx = Math.abs(x - root.originX - (col + 0.5) * root.cellWidth)
-            const dy = Math.abs(y - root.originY - (row + 0.5) * root.cellHeight)
-            return dx <= Math.max(38, root.iconSize * 0.76) && dy < root.iconSize / 2 + 22 ? i : -1
+            // Include the whole label, even when it wraps to a second line.
+            // Leave only the gutters and the empty rows as dismiss targets.
+            const dy = y - root.originY - (row + 0.5) * root.cellHeight
+            const top = (root.iconSize + root.labelSize * 1.9) / 2
+            const bottom = root.iconSize / 2 + root.labelSize * 1.9 + 7
+            return dx <= root.cellWidth / 2 - 4 && dy >= -top - 6 && dy <= bottom ? i : -1
         }
         function cancel() {
             edge = 0
@@ -271,7 +278,9 @@ Item {
             moved = false
             held = false
         }
-        onPressAndHold: held = true
+        // A swipe that already took over must not turn into a reorder on
+        // a slow device. Allow a little more jitter for a resting finger.
+        onPressAndHold: if (!moved) held = true
         onPositionChanged: event => {
             if (!pressed) {
                 hoverIndex = hit(event.x, event.y, false)
@@ -279,11 +288,11 @@ Item {
             }
             if (!(pressedButtons & Qt.LeftButton)) return
             const dx = event.x - startX
-            if (!moved && Math.hypot(dx, event.y - startY) < 10) return
+            const mouse = event.source === Qt.MouseEventNotSynthesized
+            if (!moved && Math.hypot(dx, event.y - startY) < (mouse || held ? 10 : 16)) return
             if (!moved) {
                 moved = true
-                dragging = !root.filtering && !root.inFolder && pressIndex >= 0
-                    && (held || event.source === Qt.MouseEventNotSynthesized)
+                dragging = !root.filtering && !root.inFolder && pressIndex >= 0 && (held || mouse)
             }
             if (dragging) {
                 updateDrop()

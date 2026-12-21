@@ -59,6 +59,15 @@ class ShellChecks(unittest.TestCase):
         self.assertRegex(details, r"Capacity\s*\{\s*visible: root\.hasSwap[^}]*used: ResourceUsage\.swapUsed")
         self.assertNotIn("ResourceUsage.swapUsed", meters)
 
+    def test_lock_preserves_workspace(self):
+        # The old lock parked displays on temporary workspaces, then the
+        # monitor data service raced it by switching the session to workspace 1.
+        for name in ("modules/ii/lock/Lock.qml", "modules/common/panels/lock/LockScreen.qml",
+                     "services/HyprlandData.qml"):
+            source = (SHELL / name).read_text()
+            self.assertNotRegex(source, r"hl\.dsp\.focus|focusmonitor|dispatchWorkspace|recoverPhantomWorkspaces", name)
+        self.assertNotIn("unlockBackstop", (SHELL / "services/HyprlandData.qml").read_text())
+
     def test_power_actions_do_not_kill_apps(self):
         session = (SHELL / "modules/common/functions/Session.qml").read_text()
         self.assertNotRegex(session, r'\b(pkill|kill|killall)\b')

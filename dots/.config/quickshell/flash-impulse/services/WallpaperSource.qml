@@ -11,6 +11,9 @@ Singleton {
     readonly property string still: video ? Config.options.background.thumbnailPath : path
     readonly property bool hidden: sensitive(still)
     readonly property string safePath: hidden ? "" : still
+    readonly property bool darkOrbit: safePath.endsWith("/assets/images/default_wallpaper_dark.png")
+    readonly property bool orbit: Config.options.background.interactive && !video
+        && (darkOrbit || safePath.endsWith("/assets/images/default_wallpaper.png"))
     function sensitive(file) {
         const policy = Config.options.workSafety
         return !!file && policy.enable.wallpaper

@@ -1,0 +1,134 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Effects
+import qs.services
+import qs.modules.common
+import qs.modules.ii.background
+
+// Wallpaper and time stay on the same secured surface through authentication.
+// The lock-only effects must weigh zero on a direct desktop ↔ AOD transition.
+Item {
+    id: root
+    required property string output
+    required property real locked
+    required property real ambient
+    property bool interactive: false
+    property bool frozen: false
+    property point aim: Qt.point(width / 2, height / 2)
+    function ripple(at) {
+        if (interactive && orbit.item) orbit.item.ripple(at.x - landscape.x, at.y - landscape.y)
+    }
+    property var departure: []
+    property real desktopLevel: 0
+    readonly property rect clockBox: clock.bounds
+    readonly property bool gpu: GraphicsInfo.api !== GraphicsInfo.Software
+    readonly property bool live: gpu && WallpaperSource.orbit && !failed
+    readonly property bool dimOnly: !WallpaperSource.safePath
+    readonly property bool dark: dimOnly || (live ? WallpaperSource.darkOrbit : Impulse.dark)
+    readonly property real activeLock: Impulse.phase(locked - ambient, 0, 1)
+    readonly property real blur: Config.options.lock.blur.enable && gpu && !(GameMode.active && Config.options.gameMode.disableBlur)
+        ? Math.max(0, Math.min(1, Config.options.lock.blur.radius / 300)) * activeLock : 0
+    readonly property real zoom: Math.max(1, Config.options.background.parallax.workspaceZoom)
+    readonly property real extra: Math.max(1, Config.options.lock.blur.extraZoom)
+    // Keep the vertical composition on ultra-wide displays. The desktop
+    // still uses cover, so both ends of the hand-off agree exactly.
+    readonly property real framing: Math.min(1, height * 1.6 / Math.max(1, width))
+    property bool failed: false
+
+    Rectangle {
+        anchors.fill: parent
+        color: root.dark ? "#101216" : "#e5e0d2"
+    }
+
+    Item {
+        id: landscape
+        anchors.centerIn: parent
+        width: Math.round(parent.width * root.zoom)
+        height: Math.round(parent.height * root.zoom)
+        scale: root.live ? 1 : 1 + (root.extra - 1) * root.activeLock
+        Loader {
+            id: orbit
+            anchors.fill: parent
+            active: root.live
+            sourceComponent: Orbit {
+                lockProgress: root.locked
+                ambient: root.ambient
+                framing: root.framing
+                interactive: root.interactive
+                aim: Qt.point(root.aim.x - landscape.x, root.aim.y - landscape.y)
+                // The release layer already caches the whole scene.
+                layer.enabled: !root.frozen
+                onStatusChanged: if (status === ShaderEffect.Error) root.failed = true
+            }
+        }
+        Image {
+            anchors.fill: parent
+            source: root.live ? "" : WallpaperSource.safePath
+            sourceSize: Qt.size(width, height)
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            cache: false
+        }
+    }
+
+    // Blur a downsampled view. The high-resolution original underneath keeps
+    // the edges clear at the start and end of the transition.
+    Loader {
+        id: blurLayer
+        anchors.fill: parent
+        active: root.blur > 0.001
+        opacity: Math.min(1, root.blur * (root.live ? 1.5 : 6))
+        sourceComponent: Item {
+            ShaderEffectSource {
+                id: small
+                visible: false
+                width: Math.max(1, Math.round(parent.width * 0.30))
+                height: Math.max(1, Math.round(parent.height * 0.30))
+                sourceItem: landscape
+                textureSize: Qt.size(width, height)
+                smooth: true
+            }
+            MultiEffect {
+                anchors.fill: parent
+                scale: landscape.scale * root.zoom
+                autoPaddingEnabled: false
+                source: small
+                blurEnabled: true
+                blurMax: 48
+                blur: Math.sqrt(root.blur)
+            }
+        }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        visible: !root.live
+        color: root.dark ? "#14161a" : "#f4f1eb"
+        opacity: (root.dimOnly ? 0 : 0.39) * root.activeLock
+    }
+    Rectangle {
+        anchors.fill: parent
+        visible: !root.live
+        color: "black"
+        opacity: root.ambient * (root.dimOnly ? 1 : 0.94)
+    }
+    Loader {
+        active: root.departure.length > 0 && root.desktopLevel > 0
+        z: 1
+        anchors.fill: parent
+        enabled: false
+        sourceComponent: LockDeparture {
+            parts: root.departure
+            level: root.desktopLevel
+            wallpaper: root.gpu && !root.dimOnly ? landscape : null
+        }
+    }
+    LockClock {
+        id: clock
+        output: root.output
+        locked: root.activeLock
+        ambient: root.ambient
+        dark: root.dark
+        statusVisible: root.interactive
+    }
+}

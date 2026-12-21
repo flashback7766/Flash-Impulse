@@ -11,6 +11,17 @@ Rectangle {
     required property var target
     required property real availableHeight
     property bool expanded: true
+    property bool displaysOpen: false
+    property string copied: ""
+    readonly property var sources: {
+        const seen = new Set(Object.keys(DesktopLayouts.boards))
+        for (const p of DesktopLayouts.records)
+            if (p?.output && p.output !== "*") seen.add(p.output)
+        if (!target.sharing) seen.delete(target.output)
+        if (DesktopLayouts.shared && !target.sharing) seen.add("*")
+        return Array.from(seen).sort()
+    }
+    onDisplaysOpenChanged: if (scroll) scroll.contentY = 0
     readonly property string selected: target.selected
     readonly property var spec: target.catalog[selected]
     readonly property int opacityValue: target.opacityFor(selected)
@@ -36,6 +47,7 @@ Rectangle {
     Component.onCompleted: opacity = 1
     Behavior on opacity { ImpulseMove { time: 165 } }
     onSelectedChanged: {
+        displaysOpen = false
         tab = 0
         if (scroll) scroll.contentY = 0
     }
@@ -115,13 +127,14 @@ Rectangle {
                         weight: 680
                         font.pixelSize: 17
                     }
-                    ImpulseText {
-                        visible: tools.width >= 440
-                        Layout.maximumWidth: 110
-                        Layout.rightMargin: Impulse.tightGap
-                        text: tools.target.output
-                        color: Impulse.muted
-                        font.pixelSize: 12
+                    Action {
+                        visible: !tools.selected
+                        Layout.maximumWidth: Math.max(Impulse.rowHeight, tools.width * 0.32)
+                        symbol: tools.target.sharing ? "sync" : "monitor"
+                        label: tools.width >= 395 ? (tools.target.sharing ? Translation.tr("All displays") : tools.target.output) : ""
+                        hint: Translation.tr("Display layouts")
+                        toggled: tools.displaysOpen || tools.target.sharing
+                        onClicked: tools.displaysOpen = !tools.displaysOpen
                     }
                     Action {
                         visible: !!tools.selected
@@ -133,11 +146,101 @@ Rectangle {
                     }
                     Action {
                         visible: !tools.selected
-                        label: tools.width >= 390 ? Translation.tr("Snap to grid") : ""
+                        label: tools.width >= 492 ? Translation.tr("Snap to grid") : ""
                         hint: label ? "" : Translation.tr("Snap to grid")
                         symbol: "grid_4x4"
                         toggled: tools.target.snap
                         onClicked: tools.target.snap = !tools.target.snap
+                    }
+                }
+                Item {
+                    id: picker
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: amount * choices.implicitHeight
+                    property real amount: tools.displaysOpen && !tools.selected ? 1 : 0
+                    Behavior on amount { ImpulseMove { time: 185 } }
+                    clip: true
+                    visible: amount > 0
+                    enabled: tools.displaysOpen
+                    opacity: amount
+                    ColumnLayout {
+                        id: choices
+                        width: parent.width
+                        spacing: Impulse.gap
+                        GridLayout {
+                            columns: tools.width < 360 ? 1 : 2
+                            uniformCellWidths: true
+                            Layout.fillWidth: true
+                            columnSpacing: Impulse.tightGap
+                            rowSpacing: Impulse.tightGap
+                            Action {
+                                Layout.fillWidth: true
+                                symbol: "monitor"
+                                label: Translation.tr("Per display")
+                                colBackground: Impulse.card
+                                toggled: !tools.target.sharing
+                                onClicked: if (!toggled) {
+                                    tools.copied = ""
+                                    tools.target.switchSharing()
+                                }
+                            }
+                            Action {
+                                Layout.fillWidth: true
+                                symbol: "sync"
+                                label: Translation.tr("Sync all displays")
+                                colBackground: Impulse.card
+                                toggled: tools.target.sharing
+                                onClicked: if (!toggled) {
+                                    tools.copied = ""
+                                    tools.target.switchSharing()
+                                }
+                            }
+                        }
+                        ImpulseText {
+                            Layout.fillWidth: true
+                            Layout.leftMargin: Impulse.controlInset
+                            Layout.rightMargin: Impulse.controlInset
+                            font.pixelSize: 12
+                            color: Impulse.muted
+                            wrapMode: Text.Wrap
+                            text: tools.target.sharing
+                                ? Translation.tr("Edits on %1 apply to every display when you choose Done. Individual layouts are kept.").arg(tools.target.output)
+                                : Translation.tr("Editing %1 only. Copy a layout below or start a shared layout from this screen.").arg(tools.target.output)
+                        }
+                        ImpulseText {
+                            visible: tools.sources.length > 0
+                            Layout.leftMargin: Impulse.controlInset
+                            text: Translation.tr("Copy layout from")
+                            font.pixelSize: 13
+                            weight: 640
+                        }
+                        GridLayout {
+                            visible: tools.sources.length > 0
+                            Layout.fillWidth: true
+                            columns: tools.width < 385 ? 1 : 2
+                            uniformCellWidths: true
+                            columnSpacing: Impulse.tightGap
+                            rowSpacing: Impulse.tightGap
+                            Repeater {
+                                model: tools.sources
+                                delegate: Action {
+                                    required property string modelData
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    leading: true
+                                    symbol: tools.copied === modelData ? "check" : "content_copy"
+                                    label: modelData === "*" ? Translation.tr("Shared layout") : modelData
+                                    hint: Translation.tr("Copy layout from") + " " + label
+                                    toggled: tools.copied === modelData
+                                    colBackground: Impulse.card
+                                    onClicked: {
+                                        tools.target.copyFrom(modelData)
+                                        tools.copied = modelData
+                                    }
+                                }
+                            }
+                        }
+                        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Impulse.line }
                     }
                 }
                 ColumnLayout {

@@ -14,11 +14,95 @@ Scope {
 
     required property Component lockSurface
     property alias context: lockContext
+    readonly property bool secured: lock.locked && lock.secure
+    property bool leaving: false
+    property real exitProgress: 0
+    readonly property bool canRest: GlobalStates.screenLocked && !lockContext.unlockInProgress
+        && !lockContext.currentText.length && lockContext.targetAction === LockContext.ActionEnum.Unlock
+    readonly property bool autoAmbient: Config.options.lock.aod.enable
+        && (Config.options.lock.aod.onBattery || !Battery.available || !Battery.onBatteryPower)
+
+    // Replacing the shell while it owns ext-session-lock destroys the old
+    // protocol object. Keep the renderer alive until authentication completes.
+    // Binding restores the previous watch setting as soon as the lock is gone.
+    Binding {
+        target: Quickshell
+        property: "watchFiles"
+        when: GlobalStates.screenLocked || root.preparing
+        value: false
+    }
+
+    Binding {
+        target: GlobalStates
+        property: "desktopSuspended"
+        value: GlobalStates.screenLocked && lock.locked && lock.secure && !root.leaving
+    }
+
+    // AOD dimming is independent of the brightness slider, OSD and
+    // hypridle's saved level. Never write while the protocol is pending.
+    readonly property int brightnessLimit: Math.max(1, Math.min(100, Config.options.lock.aod.brightness))
+    readonly property bool dimDisplay: secured && GlobalStates.ambientDisplay && !leaving && brightnessLimit < 100
+    onDimDisplayChanged: {
+        if (dimDisplay) settleBrightness.restart()
+        else {
+            settleBrightness.stop()
+            backlight.stdinEnabled = false
+        }
+    }
+    Timer {
+        id: settleBrightness
+        // Skip a brief AOD visit and align the ramp with the darkening sky.
+        interval: Impulse.ms(250)
+        onTriggered: {
+            if (!root.dimDisplay || backlight.running) return
+            const buses = Brightness.monitors.filter(m => m.isDdc && m.ready).map(m => m.busNum)
+            backlight.command = ["/usr/bin/python3", "-I", "-S",
+                Quickshell.shellPath("scripts/desktop/aod_brightness.py"), String(root.brightnessLimit), ...buses]
+            backlight.stdinEnabled = true
+            backlight.running = true
+        }
+    }
+    Process {
+        id: backlight
+        // A rapid re-entry can arrive while a previous restore is in flight.
+        // Serialize ownership and never retry a failed/missing device in a loop.
+        onExited: if (root.dimDisplay && !stdinEnabled) settleBrightness.restart()
+    }
+
+    // One idle timer for the session. Input on any output wakes every surface.
+    Timer {
+        id: ambientTimer
+        interval: Math.max(5, Math.min(600, Config.options.lock.aod.delay)) * 1000
+        running: root.autoAmbient && root.canRest && !GlobalStates.ambientDisplay
+        onTriggered: root.rest()
+    }
+    function rest() {
+        if (!canRest) return
+        GlobalStates.ambientDisplay = true
+    }
+    function wake() {
+        if (!GlobalStates.screenLocked || leaving) return
+        if (GlobalStates.ambientDisplay) {
+            GlobalStates.ambientDisplay = false
+            lockContext.shouldReFocus()
+        }
+        if (ambientTimer.running) ambientTimer.restart()
+    }
+
     property Component sessionLockSurface: WlSessionLockSurface {
         id: sessionLockSurface
-        color: "transparent"
+        // The compositor can map a surface before its QML children are ready.
+        // Keep that first frame opaque, also on hotplug or a failed wallpaper.
+        color: "black"
         Loader {
-            active: GlobalStates.screenLocked
+            // A protocol surface is tied to its original output. On unplug
+            // Qt can briefly report the surviving screen on the old window.
+            readonly property string liveName: sessionLockSurface.screen?.name ?? ""
+            property string outputName: ""
+            onLiveNameChanged: if (!outputName && liveName) outputName = liveName
+            Component.onCompleted: if (!outputName) outputName = liveName
+            // Only the compositor ends this surface. Removing its content
+            // when the flag changes can present a blank last frame.
             anchors.fill: parent
             sourceComponent: root.lockSurface
         }
@@ -47,14 +131,14 @@ Scope {
         Connections {
             target: GlobalStates
             function onScreenLockedChanged() {
-                if (GlobalStates.screenLocked) {
-                    lockContext.reset();
-                    lockContext.tryFingerUnlock();
-                }
+                if (GlobalStates.screenLocked) GlobalStates.screenUnlockFailed = false
+                else root.cancelExit()
+                lockContext.reset()
             }
         }
 
         onUnlocked: (targetAction) => {
+            if (root.leaving || !GlobalStates.screenLocked || !lock.locked) return
             // Power requests can be refused by logind. Leave the lock ready
             // for another attempt, without retaining a password or action.
             if (targetAction !== LockContext.ActionEnum.Unlock) {
@@ -72,23 +156,54 @@ Scope {
                 return;
             }
 
+            if (targetAction !== LockContext.ActionEnum.Unlock) return
+
             // Unlock the keyring if configured to do so
             if (Config.options.lock.security.unlockKeyring) root.unlockKeyring(); // Async
             else KeyringStorage.fetchKeyringData()
 
-            // Unlock the screen before exiting, or the compositor will display a
-            // fallback lock you can't interact with.
-            GlobalStates.screenLocked = false;
-
-            // Reset
-            lockContext.reset();
-
-            // Post-unlock actions
-            if (lockContext.alsoInhibitIdle) {
-                lockContext.alsoInhibitIdle = false;
-                Idle.toggleInhibit(true);
-            }
+            // The entire authentication transition runs on the secured
+            // surface. A desktop fade may prepare underneath it now.
+            root.leaving = true
+            lockContext.unlockInProgress = true
+            lockContext.clearText()
+            lockContext.stopFingerPam()
+            if (Impulse.motion && lock.secure) prepareExit.restart()
+            else root.finishExit()
         }
+    }
+
+    // Let the compositor configure newly mapped surfaces before the
+    // animation clock starts. A second lock cancels both phases.
+    Timer {
+        id: prepareExit
+        interval: 20
+        onTriggered: if (root.leaving && GlobalStates.screenLocked && lock.locked) authenticatedExit.start()
+    }
+    NumberAnimation {
+        id: authenticatedExit
+        target: root
+        property: "exitProgress"
+        from: 0
+        to: 1
+        duration: Impulse.ms(GlobalStates.ambientDisplay ? 610 : 450)
+        easing.type: Easing.Linear
+        onFinished: root.finishExit()
+    }
+
+    function cancelExit() {
+        prepareExit.stop()
+        leaving = false
+        authenticatedExit.stop()
+        exitProgress = 0
+        lockContext.alsoInhibitIdle = false
+    }
+
+    function finishExit() {
+        if (!leaving || !GlobalStates.screenLocked || !lock.locked) return
+        const inhibit = lockContext.alsoInhibitIdle
+        GlobalStates.screenLocked = false
+        if (inhibit) Idle.toggleInhibit(true)
     }
 
     WlSessionLock {
@@ -124,23 +239,60 @@ Scope {
         onTriggered: lockContext.shouldReFocus()
     }
 
-    function lock() {
+    // Only the interactive Super+L binding asks for a pre-lock frame.
+    // The caller independently sends the regular logind request after
+    // 150 ms. Keep a local deadline in case that caller disappears.
+    property bool preparing: false
+    signal manualRequested()
+    Timer {
+        interval: 180
+        running: root.preparing && !GlobalStates.screenLocked
+        onTriggered: root.lock()
+    }
+
+    function lock(ambient = false) {
+        if (GlobalStates.screenLocked) {
+            // A fresh lock request (including suspend) invalidates an
+            // authenticated transition that has not finished yet.
+            if (leaving) {
+                cancelExit()
+                lockContext.reset()
+            }
+            if (ambient) rest()
+            else wake()
+            return
+        }
         if (Config.options.lock.useHyprlock) {
             Quickshell.execDetached(["bash", "-c", "pidof hyprlock || hyprlock"]);
             return;
         }
-        GlobalStates.screenLocked = true;
-        focusRetryTimer.restart();
+        GlobalStates.ambientDisplay = ambient
+        GlobalStates.screenLocked = true
+        if (!GlobalStates.screenLocked) GlobalStates.ambientDisplay = false
+        focusRetryTimer.restart()
     }
 
     IpcHandler {
         target: "lock"
 
+        function prepare(): string {
+            if (GlobalStates.screenLocked || root.preparing || !Impulse.motion || Config.options.lock.useHyprlock)
+                return "now"
+            root.manualRequested()
+            return root.preparing ? "fading" : "now"
+        }
         function activate(): void {
             root.lock();
         }
         function focus(): void {
-            lockContext.shouldReFocus();
+            root.wake()
+            lockContext.shouldReFocus()
+        }
+        function aod(): void { root.lock(true) }
+        function wake(): void { root.wake() }
+        function mode(): string {
+            if (!GlobalStates.screenLocked) return "unlocked"
+            return GlobalStates.ambientDisplay ? "aod" : "lockscreen"
         }
         // Restarting the shell while this owns the session lock leaves Hyprland in
         // its crashed-lockscreen fallback, which can only be cleared from a TTY.
@@ -165,7 +317,8 @@ Scope {
             + "decides to keyboard-unfocus the lock screen"
 
         onPressed: {
-            lockContext.shouldReFocus();
+            root.wake()
+            lockContext.shouldReFocus()
         }
     }
 

@@ -25,7 +25,8 @@ Scope {
         }
         LazyLoader {
             id: barLoader
-            active: GlobalStates.barOpen && !GlobalStates.screenLocked
+            // Keep the same layer and exclusive zone across a session lock.
+            active: GlobalStates.barOpen
             required property ShellScreen modelData
             component: PanelWindow { // Bar window
                 id: barRoot
@@ -41,9 +42,26 @@ Scope {
                 }
                 Connections {
                     target: GlobalStates
+                    function onCollectLockLayout(parts) {
+                        if (!barRoot.visible || !barContent.item || (Config.options.bar.autoHide.enable && !barRoot.mustShow)) return
+                        const bottom = Config.options.bar.bottom
+                        const base = bottom ? barRoot.screen.height - barContent.height : 0
+                        const floating = Appearance.sizes.floatingBar
+                        const sections = floating ? barContent.item.lockSections()
+                            : [{x: 0, y: 0, w: barContent.width, h: barContent.height, r: 0, alpha: 1}]
+                        for (const s of sections) {
+                            parts.push({output: barRoot.screen.name, kind: "bar", edge: bottom ? 1 : -1,
+                                box: {x: s.x, y: s.y + base, w: s.w, h: s.h}, mark: !!s.mark,
+                                glyphs: s.glyphs, radius: s.r, alpha: s.alpha * 100, fill: Impulse.bar})
+                        }
+                    }
+                    function onScreenLockedChanged() {
+                        showBarTimer.stop()
+                        barRoot.superShow = false
+                    }
                     function onSuperDownChanged() {
                         if (!Config?.options.bar.autoHide.showWhenPressingSuper.enable) return;
-                        if (GlobalStates.superDown) showBarTimer.restart();
+                        if (GlobalStates.superDown && !GlobalStates.screenLocked) showBarTimer.restart();
                         else {
                             showBarTimer.stop();
                             barRoot.superShow = false;
@@ -86,6 +104,13 @@ Scope {
 
                 MouseArea  {
                     id: hoverRegion
+                    // Move the contents only, including the corner decorators.
+                    enabled: !GlobalStates.screenLocked && opacity > 0.3
+                    opacity: GlobalStates.barReveal
+                    layer.enabled: opacity > 0 && opacity < 1
+                    transform: Translate {
+                        y: (Config.options.bar.bottom ? 14 : -14) * Math.pow(1 - GlobalStates.barReveal, 2)
+                    }
                     hoverEnabled: true
                     anchors {
                         fill: parent

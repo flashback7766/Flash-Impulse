@@ -1,7 +1,11 @@
 //@ pragma UseQApplication
 //@ pragma Env QS_NO_RELOAD_POPUP=1
 //@ pragma Env QT_QUICK_CONTROLS_STYLE=Basic
+//@ pragma Env QSG_USE_SIMPLE_ANIMATION_DRIVER=1
 //@ pragma Env QT_QUICK_FLICKABLE_WHEEL_DECELERATION=10000
+
+// Drive the shell's many windows from elapsed time. Compositor callbacks
+// may arrive at different rates on different outputs. Keep vsync enabled.
 
 // Remove two slashes below and adjust the value to change the UI scale
 ////@ pragma Env QT_SCALE_FACTOR=1

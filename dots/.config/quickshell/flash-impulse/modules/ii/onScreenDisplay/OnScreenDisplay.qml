@@ -15,8 +15,22 @@ Scope {
     property string currentIndicator: "volume"
     property string protectionMessage: ""
     readonly property bool shown: GlobalStates.osdVolumeOpen || GlobalStates.osdBrightnessOpen
-    property real reveal: shown ? 1 : 0
-    Behavior on reveal { ImpulseMove { time: root.shown ? 190 : 145 } }
+    property real reveal: 0
+    // The layer and its indicator have to be mapped before the visual
+    // timer starts. Continue from the same value on fast repeat presses.
+    function move(open) {
+        motion.stop()
+        const destination = open ? 1 : 0
+        if (!Impulse.motion || reveal === destination) {
+            reveal = destination
+            return
+        }
+        if (open && !osdLoader.item?.presented) return
+        motion.to = destination
+        motion.time = Math.round((open ? 190 : 145) * Math.abs(reveal - destination))
+        motion.start()
+    }
+    ImpulseMove { id: motion; target: root; property: "reveal" }
 
     function hide() {
         GlobalStates.osdVolumeOpen = false
@@ -36,7 +50,10 @@ Scope {
         }
         osdTimeout.restart()
     }
-    onShownChanged: if (!shown) osdTimeout.stop()
+    onShownChanged: {
+        if (!shown) osdTimeout.stop()
+        move(shown)
+    }
     onRevealChanged: if (!shown && reveal === 0) protectionMessage = ""
 
     Timer {
@@ -78,6 +95,16 @@ Scope {
         active: !!root.focusedScreen && (root.shown || root.reveal > 0)
         sourceComponent: PanelWindow {
             id: panel
+            property bool presented: false
+            Connections {
+                target: body.Window.window
+                enabled: !panel.presented && root.shown
+                function onFrameSwapped() {
+                    if (panel.presented || !root.shown) return
+                    panel.presented = true
+                    root.move(true)
+                }
+            }
             screen: root.focusedScreen
             color: "transparent"
             WlrLayershell.namespace: "quickshell:onScreenDisplay"

@@ -19,11 +19,10 @@ Item {
     // Monitor IDs need not match their array positions after hotplug.
     readonly property var biggestWindow: monitor?.activeWorkspace
         ? HyprlandData.biggestWindowForWorkspace(monitor.activeWorkspace.id) : null
-    // Coming out of the lock screen, a monitor can briefly report a phantom
-    // workspace id near INT32_MAX (HyprlandData recovers it within seconds).
-    // Shown raw, that read "Workspace 2147483646" here in the meantime.
+    // The numbered strip is limited to 100 entries. A real higher workspace
+    // can still be active, so its title must retain the actual number.
     readonly property int rawWorkspaceId: monitor?.activeWorkspace?.id ?? 1
-    readonly property int shownWorkspaceId: (rawWorkspaceId >= 1 && rawWorkspaceId <= 100) ? rawWorkspaceId : 1
+    readonly property int shownWorkspaceId: Math.max(1, rawWorkspaceId)
 
     implicitWidth: colLayout.implicitWidth
     readonly property bool inlineTitle: Appearance.sizes.floatingBar || Appearance.sizes.unifiedBar

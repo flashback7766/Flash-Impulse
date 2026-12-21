@@ -26,7 +26,8 @@ Scope {
         }
         LazyLoader {
             id: barLoader
-            active: GlobalStates.barOpen && !GlobalStates.screenLocked
+            // Keep the same layer and exclusive zone across a session lock.
+            active: GlobalStates.barOpen
             required property ShellScreen modelData
             component: PanelWindow { // Bar window
                 id: barRoot
@@ -44,9 +45,21 @@ Scope {
                 }
                 Connections {
                     target: GlobalStates
+                    function onCollectLockLayout(parts) {
+                        if (!barRoot.visible || (Config.options.bar.autoHide.enable && !barRoot.mustShow)) return
+                        const right = Config.options.bar.bottom
+                        const x = right ? barRoot.screen.width - barContent.width : 0
+                        parts.push({output: barRoot.screen.name, kind: "bar", vertical: true, edge: right ? 1 : -1,
+                            box: {x, y: 0, w: barContent.width, h: barContent.height},
+                            radius: 0, alpha: 100, fill: Impulse.bar})
+                    }
+                    function onScreenLockedChanged() {
+                        showBarTimer.stop()
+                        barRoot.superShow = false
+                    }
                     function onSuperDownChanged() {
                         if (!Config?.options.bar.autoHide.showWhenPressingSuper.enable) return;
-                        if (GlobalStates.superDown) showBarTimer.restart();
+                        if (GlobalStates.superDown && !GlobalStates.screenLocked) showBarTimer.restart();
                         else {
                             showBarTimer.stop();
                             barRoot.superShow = false;
@@ -84,6 +97,13 @@ Scope {
 
                 MouseArea  {
                     id: hoverRegion
+                    // Move the contents only, including the corner decorators.
+                    enabled: !GlobalStates.screenLocked && opacity > 0.3
+                    opacity: GlobalStates.barReveal
+                    layer.enabled: opacity > 0 && opacity < 1
+                    transform: Translate {
+                        x: (Config.options.bar.bottom ? 14 : -14) * Math.pow(1 - GlobalStates.barReveal, 2)
+                    }
                     hoverEnabled: true
                     anchors.fill: parent
 

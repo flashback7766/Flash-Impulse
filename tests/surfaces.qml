@@ -9,6 +9,8 @@ import qs.services as Services
 import qs.modules.common.panels.lock
 import qs.modules.ii.bar as Bar
 import qs.modules.ii.lock
+import qs.modules.ii.background.desktop
+import "modules/ii/background/desktop/styles.js" as Styles
 import qs.modules.ii.onScreenDisplay
 import qs.modules.ii.overlay
 import qs.modules.ii.sessionScreen
@@ -100,7 +102,49 @@ ShellRoot {
                     && date.font.pixelSize === timeLabel.font.pixelSize, "clock digit size")
             }
         }
-        LockSurface { id: dock; anchors.fill: parent; context: mock }
+        DeskResources {
+            id: stats
+            editing: false
+            width: 336
+            height: 192
+            underlay: Impulse.base
+            settings: Styles.resolve("resources", {
+                accent: "#151618", ink: "#151618", background: "#f6f5f1",
+                ramColor: "#b1d8bc", gpuColor: "#151618", vramColor: "#151618"
+            })
+            function checkPalette() {
+                const wasDark = Impulse.dark
+                Appearance.m3colors.darkmode = true
+                cardOpacity = 0
+                root.check(Qt.colorEqual(cpuColor, Impulse.accent), "dark CPU label and graph")
+                root.check(Qt.colorEqual(valueColor, Impulse.ink), "dark percentages")
+                root.check(Qt.colorEqual(ramColor, settings.ramColor), "overrode a readable swatch")
+                for (const alpha of [0, 25, 42, 55, 75, 100]) {
+                    cardOpacity = alpha
+                    for (const c of [cpuColor, ramColor, gpuColor, vramColor, valueColor, detailColor])
+                        root.check(contrast(c) >= 4.5, "resource contrast " + alpha + " " + c)
+                }
+                root.check(Qt.colorEqual(cpuColor, settings.accent), "opaque white card")
+                cardOpacity = 0
+                Appearance.m3colors.darkmode = false
+                root.check(Qt.colorEqual(cpuColor, "#151618") && Qt.colorEqual(valueColor, "#151618"),
+                    "light palette didn't restore saved swatches")
+                underlay = "#132437"
+                root.check(contrast(cpuColor) >= 4.5 && lightText, "dark wallpaper under light theme")
+                underlay = "#ece9d6"
+                root.check(contrast(cpuColor) >= 4.5 && !lightText, "light wallpaper")
+                Appearance.m3colors.darkmode = wasDark
+            }
+        }
+        LockClock {
+            id: lockClock
+            output: "test-monitor"
+            ambient: 0
+            locked: 1
+            dark: true
+            statusVisible: true
+        }
+        LockSurface { id: dock; anchors.fill: parent; context: mock; clockBox: lockClock.bounds }
     }
 
     Timer {
@@ -110,6 +154,23 @@ ShellRoot {
             const state = Persistent.states.overlay
             switch (root.step++) {
             case 0:
+                stats.checkPalette()
+                root.check(Config.options.lock.aod.delay === 10 && Config.options.lock.aod.onBattery
+                    && Config.options.lock.aod.brightness === 40,
+                    "automatic AOD defaults")
+                Config.options.background.widgets.clock.enable = false
+                Persistent.states.desktopLayouts = [{
+                    output: "test-monitor", items: {clock: {x: 0.5, y: 1, w: 336, h: 160}}, backdrop: 0,
+                    styles: {clock: {font: "DejaVu Sans", timeMode: 3, timePattern: "HH:mm:ss"}}
+                }]
+                const layouts = Services.DesktopLayouts
+                const profile = layouts.current("test-monitor")
+                layouts.commit(Object.assign({}, profile, {areaWidth: 1200, areaHeight: 850}), true, {})
+                root.check(layouts.synced && layouts.current("HDMI-A-1").source === "test-monitor"
+                    && layouts.current("HDMI-A-1").styles.clock.timeMode === 3, "shared clock profile")
+                layouts.separate()
+                root.check(!layouts.synced && !layouts.current("HDMI-A-1")
+                    && layouts.current("test-monitor").items.clock.w === 336, "independent profiles restored")
                 clock.checkAlignment()
                 clock.showDate = false
                 Config.options.bar.layout = "floating"
@@ -123,7 +184,14 @@ ShellRoot {
                 root.check(mock.targetAction === LockContext.ActionEnum.Poweroff && !root.requests, "password guard")
                 osd.triggerOsd("volume", "test")
                 break
-            case 1:
+            case 1: {
+                const box = lockClock.bounds
+                root.check(box.x === (dock.width - 336) / 2 && box.y === lockClock.y + lockClock.height - 160
+                    && box.width === 336 && box.height === 160, "lock clock left its desktop position")
+                root.check(lockClock.prefs.font === "DejaVu Sans", "lock clock font")
+                const panel = bar.find(dock, Rectangle, r => r.dockY !== undefined)
+                root.check(panel && panel.y + panel.height <= box.y - Impulse.panelInset, "password overlaps clock")
+                lockClock.ambient = 1
                 root.check(clock.dateReveal === 0 && clock.labelBaseline(clock.timeLabel) === clock.initialBaseline, "time moved when date hid")
                 clock.showDate = true
                 clock.duplicate = 3
@@ -141,12 +209,25 @@ ShellRoot {
                 root.check(!root.requests && mock.targetAction === LockContext.ActionEnum.Unlock, "first tap")
                 dock.power(LockContext.ActionEnum.Reboot)
                 root.check(root.requests === 1, "second tap")
+                dock.showDock = false
+                root.check(panel.opacity === 0 && mock.currentText.length === 300, "hidden dock or input reset")
+                dock.showDock = true
                 osd.triggerOsd("brightness")
                 root.check(!GlobalStates.osdVolumeOpen && GlobalStates.osdBrightnessOpen && !osd.protectionMessage, "switch")
                 osd.triggerOsd("gamma")
                 osd.hide()
                 break
-            case 2:
+            }
+            case 2: {
+                const restoredDock = bar.find(dock, Rectangle, r => r.dockY !== undefined)
+                root.check(restoredDock.opacity === 1, "password panel failed to return")
+                const resting = bar.find(lockClock, Item, item => item.minuteOnly && item.visible)
+                root.check(resting && resting.pattern === "HH:mm", "seconds visible in AOD")
+                const digits = bar.find(resting, Text, t => t.font.pixelSize > 36)
+                root.check(digits && (resting.GraphicsInfo.api === GraphicsInfo.Software
+                    || digits.renderType === Text.CurveRendering), "AOD enlarged native glyphs")
+                root.check(Math.abs(lockClock.cx + lockClock.x - dock.width / 2) <= 6, "AOD clock center")
+                lockClock.ambient = 0
                 root.check(clock.implicitWidth === 0 && !clock.enabled, "hidden clock occupies space")
                 clock.duplicate = 0
                 root.check(glyph.mix === 0 && (!Impulse.motion || glyph.interpolated), "workspace number fade")
@@ -155,6 +236,7 @@ ShellRoot {
                 state.notes.clickthrough = false
                 state.notes.pinned = true
                 break
+            }
             case 3:
                 root.check(clock.active && clock.shownReveal === 1 && clock.implicitWidth === clock.fullWidth, "clock failed to return")
                 clock.checkAlignment()

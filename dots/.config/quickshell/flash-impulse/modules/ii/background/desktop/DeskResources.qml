@@ -9,6 +9,39 @@ DeskSurface {
     implicitWidth: 230
     implicitHeight: 144
 
+    // The editor stores literal swatches. Evaluate them against the visible
+    // card, so a transparent white fill doesn't force black text in dark mode.
+    // This binding depends only on appearance, never on sensor samples.
+    property int cardOpacity: settings.opacity
+    // Reuse the shell's existing wallpaper sample. Never sample desktop
+    // contents or start a second image decoder just to choose a text color.
+    property color underlay: WallpaperSource.safePath && !WallpaperSource.video ? Appearance.wallpaperColor : Impulse.base
+    readonly property color backdrop: Qt.tint(underlay, Qt.alpha(settings.background || Impulse.base, cardOpacity / 100))
+    function linear(v: real): real {
+        return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
+    }
+    function luminance(c: color): real {
+        return 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b)
+    }
+    readonly property real backgroundLuminance: luminance(backdrop)
+    function contrast(c: color): real {
+        const text = luminance(Qt.tint(backdrop, c)) + 0.05
+        const surface = backgroundLuminance + 0.05
+        return Math.max(text / surface, surface / text)
+    }
+    readonly property bool lightText: contrast("#ffffff") > contrast("#000000")
+    function readable(chosen: var, fallback: color): color {
+        if (chosen && contrast(chosen) >= 4.5) return chosen
+        if (contrast(fallback) >= 4.5) return fallback
+        return lightText ? "#ffffff" : "#000000"
+    }
+    readonly property color valueColor: readable(settings.ink, Impulse.ink)
+    readonly property color detailColor: readable(muted, Impulse.muted)
+    readonly property color cpuColor: readable(settings.accent, lightText ? "#ffa15f" : "#933c06")
+    readonly property color ramColor: readable(settings.ramColor, lightText ? "#b1d8bc" : "#326646")
+    readonly property color gpuColor: readable(settings.gpuColor, lightText ? "#adcff0" : "#244e72")
+    readonly property color vramColor: readable(settings.vramColor, lightText ? "#d2b8fb" : "#694094")
+
     // Use the histories already sampled for the bar. No per-widget polling.
     readonly property bool wantsVram: ResourceUsage.gpuDetected && ResourceUsage.vramTotal > 0
     readonly property bool autoColumns: width >= 384 && width >= 1.95 * height
@@ -27,7 +60,7 @@ DeskSurface {
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
         text: Translation.tr("No fields selected")
-        color: root.muted
+        color: root.detailColor
     }
 
     component Metric: Item {
@@ -62,7 +95,7 @@ DeskSurface {
                 font.pixelSize: meter.labelSize
                 font.letterSpacing: 0.55
                 weight: 690
-                color: meter.available ? meter.tint : root.muted
+                color: meter.available ? meter.tint : root.detailColor
             }
             DeskText {
                 widget: root
@@ -75,12 +108,13 @@ DeskSurface {
                     : parent.width >= 280)
                 text: meter.detail
                 font.pixelSize: root.captionSize
-                color: root.muted
+                color: root.detailColor
                 font.features: ({ "tnum": 1 })
             }
             DeskText {
                 widget: root
                 id: value
+                color: root.valueColor
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.right: parent.right
                 text: meter.available ? Math.round(100 * Math.max(0, Math.min(1, meter.level))) + "%" : "—"
@@ -100,7 +134,7 @@ DeskSurface {
                 anchors.bottom: parent.bottom
                 width: parent.width
                 height: 1
-                color: Qt.alpha(root.ink, 0.12)
+                color: Qt.alpha(root.valueColor, 0.12)
             }
             Graph {
                 anchors.fill: parent
@@ -118,7 +152,7 @@ DeskSurface {
             visible: root.showCpu
             slot: 0
             label: "CPU"
-            tint: root.accent
+            tint: root.cpuColor
             level: ResourceUsage.cpuUsage
             history: ResourceUsage.cpuUsageHistory
             detail: ResourceUsage.cpuTemp > 0 ? ResourceUsage.cpuTemp + "°C" : ""
@@ -127,7 +161,7 @@ DeskSurface {
             visible: root.settings.ram
             slot: Number(root.showCpu)
             label: "RAM"
-            tint: root.settings.ramColor || (Impulse.dark ? "#b1d8bc" : "#326646")
+            tint: root.ramColor
             level: ResourceUsage.memoryUsedPercentage
             history: ResourceUsage.memoryUsageHistory
             detail: ResourceUsage.kbToGbString(ResourceUsage.memoryUsed)
@@ -136,7 +170,7 @@ DeskSurface {
             visible: root.settings.gpu
             slot: Number(root.showCpu) + Number(root.settings.ram)
             label: "GPU"
-            tint: root.settings.gpuColor || Impulse.blue
+            tint: root.gpuColor
             available: ResourceUsage.gpuDetected
             level: ResourceUsage.gpuUsage / 100
             history: ResourceUsage.gpuUsageHistory
@@ -146,7 +180,7 @@ DeskSurface {
             visible: root.showVram
             slot: root.count - 1
             label: "VRAM"
-            tint: root.settings.vramColor || (Impulse.dark ? "#d2b8fb" : "#694094")
+            tint: root.vramColor
             level: ResourceUsage.vramUsedPercentage
             history: visible ? ResourceUsage.vramUsageHistory : []
             detail: (ResourceUsage.vramUsed / 1073741824).toFixed(1) + " GB"

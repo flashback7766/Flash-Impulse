@@ -95,7 +95,36 @@ Rectangle {
         implicitHeight: 17
         color: Impulse.line
     }
+    // Copy just the public readouts, in their current positions. Never walk
+    // the full bar: titles, media, app icons and tray items stay on the desktop.
+    function lockSections() {
+        const sections = []
+        function add(section, controls) {
+            if (!section.visible || section.opacity <= 0 || section.width <= 0) return
+            const glyphs = []
+            function visit(item) {
+                if (!item.visible || item.opacity < 0.5 || item.width <= 0 || item.height <= 0) return
+                if (item instanceof Text) {
+                    if (!item.text || item.text.length > 40) return
+                    const p = item.mapToItem(section, 0, 0)
+                    glyphs.push({x: p.x, y: p.y, w: item.width, h: item.height,
+                        label: item.text, font: item.font, color: item.color,
+                        horizontal: item.horizontalAlignment, vertical: item.verticalAlignment})
+                    return
+                }
+                for (const child of item.visibleChildren) visit(child)
+            }
+            for (const item of controls) visit(item)
+            sections.push({x: section.x, y: section.y, w: section.width, h: section.height,
+                r: section.radius, alpha: section.opacity, mark: section === left, glyphs})
+        }
+        add(left, [leftDesktops])
+        add(center, [centerClock, centerPower])
+        add(right, [meters, toolsButton, keyboard, icons])
+        return sections
+    }
     Section {
+        id: left
         pinLeft: true
         anchors.left: parent.left
         anchors.leftMargin: root.inset

@@ -1,6 +1,7 @@
 //@ pragma UseQApplication
 //@ pragma Env QS_NO_RELOAD_POPUP=1
 //@ pragma Env QT_QUICK_CONTROLS_STYLE=Basic
+//@ pragma Env QSG_USE_SIMPLE_ANIMATION_DRIVER=1
 //@ pragma Env QT_QUICK_FLICKABLE_WHEEL_DECELERATION=10000
 
 // Adjust this to make the app smaller or larger
@@ -132,7 +133,7 @@ ApplicationWindow {
             icon: "overview_key",
             category: Translation.tr("Shell"),
             description: Translation.tr("App drawer, pinned apps and workspace grid"),
-            keywords: "overview launcher search grid rows columns scale обзор сетка масштаб столы строки столбцы запуск приложений",
+            keywords: "overview launcher launchpad app drawer folders search grid rows columns scale обзор меню сетка папки масштаб столы строки столбцы запуск приложений",
             component: "modules/settings/pages/Overview.qml"
         },
         {
@@ -159,7 +160,7 @@ ApplicationWindow {
             icon: "lock",
             category: Translation.tr("Shell"),
             description: Translation.tr("What the lock screen shows, and how it behaves"),
-            keywords: "lock screen idle blur security password fingerprint экран блокировки пароль отпечаток размытие",
+            keywords: "lock screen idle blur security password fingerprint interactive wallpaper orbit always on aod brightness экран блокировки яркость аод обои часы пароль отпечаток размытие",
             component: "modules/settings/pages/LockScreen.qml"
         },
         {
@@ -393,7 +394,10 @@ ApplicationWindow {
         }
     ]
 
-    readonly property string initialPageId: Quickshell.env("FLASH_IMPULSE_SETTINGS_PAGE") === "audio" ? "audio" : "home"
+    readonly property string initialPageId: {
+        const requested = Quickshell.env("FLASH_IMPULSE_SETTINGS_PAGE")
+        return requested && pages.some(p => p.id === requested) ? requested : "home"
+    }
     property string currentPageId: initialPageId
     readonly property var currentPage: pages.find(p => p.id === currentPageId) ?? pages[0]
     property var history: [{ id: initialPageId, offset: 0 }]

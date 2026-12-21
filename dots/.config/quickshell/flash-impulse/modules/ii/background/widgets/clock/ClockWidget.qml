@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.functions
@@ -16,17 +15,14 @@ AbstractBackgroundWidget {
     implicitHeight: contentColumn.implicitHeight
     implicitWidth: contentColumn.implicitWidth
 
-    readonly property string clockStyle: GlobalStates.screenLocked ? Config.options.background.widgets.clock.styleLocked : Config.options.background.widgets.clock.style
-    readonly property bool forceCenter: (GlobalStates.screenLocked && Config.options.lock.centerClock)
-    readonly property bool shouldShow: (!Config.options.background.widgets.clock.showOnlyWhenLocked || GlobalStates.screenLocked)
+    // This is always the desktop face. LockClock owns the secure one.
+    readonly property string clockStyle: Config.options.background.widgets.clock.style
     property bool wallpaperSafetyTriggered: false
     needsColText: clockStyle === "digital"
-    x: forceCenter ? ((root.screenWidth - root.width) / 2) : targetX
-    y: forceCenter ? ((root.screenHeight - root.height) / 2) : targetY
     visibleWhenLocked: true
 
     property var textHorizontalAlignment: {
-        if (!Config.options.background.widgets.clock.digital.adaptiveAlignment || root.forceCenter || Config.options.background.widgets.clock.digital.vertical) 
+        if (!Config.options.background.widgets.clock.digital.adaptiveAlignment || Config.options.background.widgets.clock.digital.vertical)
             return Text.AlignHCenter;
         if (root.x < root.scaledScreenWidth / 3)
             return Text.AlignLeft;
@@ -43,11 +39,12 @@ AbstractBackgroundWidget {
         FadeLoader {
             id: cookieClockLoader
             anchors.horizontalCenter: parent.horizontalCenter
-            shown: root.clockStyle === "cookie" && (root.shouldShow)
+            shown: root.clockStyle === "cookie"
             fade: false
             sourceComponent: Column {
                 spacing: 10
                 CookieClock {
+                    onDesktop: true
                     anchors.horizontalCenter: parent.horizontalCenter
                 }
                 FadeLoader {
@@ -61,7 +58,7 @@ AbstractBackgroundWidget {
         FadeLoader {
             id: digitalClockLoader
             anchors.horizontalCenter: parent.horizontalCenter
-            shown: root.clockStyle === "digital" && (root.shouldShow)
+            shown: root.clockStyle === "digital"
             fade: false
             sourceComponent: DigitalClock {
                 colText: root.colText
@@ -86,7 +83,7 @@ AbstractBackgroundWidget {
             id: statusTextBg
             anchors.centerIn: parent
             clip: true
-            opacity: (safetyStatusText.shown || lockStatusText.shown) ? 1 : 0
+            opacity: safetyStatusText.shown ? 1 : 0
             visible: opacity > 0
             implicitHeight: statusTextRow.implicitHeight + 5 * 2
             implicitWidth: statusTextRow.implicitWidth + 5 * 2
@@ -116,12 +113,6 @@ AbstractBackgroundWidget {
                     shown: root.wallpaperSafetyTriggered
                     statusIcon: "hide_image"
                     statusText: Translation.tr("Wallpaper safety enforced")
-                }
-                ClockStatusText {
-                    id: lockStatusText
-                    shown: GlobalStates.screenLocked && Config.options.lock.showLockedText
-                    statusIcon: "lock"
-                    statusText: Translation.tr("Locked")
                 }
                 Item {
                     Layout.fillWidth: root.textHorizontalAlignment !== Text.AlignRight

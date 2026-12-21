@@ -14,6 +14,39 @@ import qs.modules.ii.bar as Bar
 MouseArea {
     id: root
     required property LockContext context
+    property bool ambient: false
+    property bool showDock: true
+    signal pointerHere()
+    // Fade in only the newly selected dock. Keep the focused password
+    // editor alive on each Wayland surface so no key is lost on crossing.
+    property real arrival: showDock ? 1 : 0
+    Behavior on arrival {
+        enabled: root.showDock
+        ImpulseMove { time: 175 }
+    }
+    onShowDockChanged: {
+        if (showDock && !busy && passwordBox) passwordBox.forceActiveFocus()
+        if (!showDock) {
+            armed = unlock
+            disarm.stop()
+        }
+    }
+    property real dim: 0
+    property rect clockBox: Qt.rect(0, 0, 0, 0)
+    signal activity()
+    signal restRequested()
+    signal wallpaperPressed(point at)
+    // Track on the input surface. A handler behind its MouseArea cannot
+    // see these events, and a second grab would interfere with the form.
+    readonly property point aim: touch.active ? touch.point.position
+        : motion.hovered ? motion.point.position : Qt.point(width / 2, height / 2)
+    PointHandler {
+        id: touch
+        target: null
+        acceptedDevices: PointerDevice.TouchScreen
+        enabled: root.enabled
+        onActiveChanged: if (active) root.pointerHere()
+    }
     readonly property bool requirePasswordToPower: Config.options.lock.security.requirePasswordToPower
     readonly property bool busy: context.unlockInProgress
     readonly property bool failed: GlobalStates.screenUnlockFailed
@@ -23,8 +56,6 @@ MouseArea {
     readonly property int pending: requirePasswordToPower ? context.targetAction : armed
     readonly property string actionName: pending === unlock ? Translation.tr("Unlock")
         : pending === LockContext.ActionEnum.Poweroff ? Translation.tr("Shutdown") : Translation.tr("Reboot")
-    property real reveal: 0
-    Behavior on reveal { ImpulseMove { time: 260 } }
 
     function cancel() {
         if (busy) return;
@@ -65,29 +96,89 @@ MouseArea {
     Component.onCompleted: {
         passwordBox.text = context.currentText;
         passwordBox.forceActiveFocus();
-        reveal = 1;
     }
     onBusyChanged: if (!busy) passwordBox.forceActiveFocus()
-    onPressed: cancel()
+    onEnabledChanged: if (enabled && !busy) passwordBox.forceActiveFocus()
+    onPressed: event => {
+        pointerHere()
+        if (!ambient) wallpaperPressed(Qt.point(event.x, event.y))
+        activity()
+        cancel()
+    }
     Keys.onEscapePressed: {
-        if (!busy) {
-            cancel();
-            context.clearText();
+        if (busy) return
+        if (!ambient && pending === unlock && !context.currentText) restRequested()
+        else {
+            activity()
+            cancel()
+            context.clearText()
         }
+    }
+    onAmbientChanged: {
+        if (ambient) {
+            armed = unlock
+            disarm.stop()
+        }
+        if (!busy) passwordBox.forceActiveFocus()
+    }
+
+    // A new pointer enter or a cursor shape update alone is not activity.
+    // In particular it must not immediately cancel a direct lock into AOD.
+    HoverHandler {
+        id: motion
+        blocking: false
+        property point last: Qt.point(-1, -1)
+        onHoveredChanged: {
+            if (hovered) root.pointerHere()
+            last = point.position
+        }
+        onPointChanged: {
+            const pos = point.position
+            if (!hovered || last.x < 0 || Math.hypot(pos.x - last.x, pos.y - last.y) >= 7) {
+                if (hovered && last.x >= 0) {
+                    if (!root.showDock) root.pointerHere()
+                    root.activity()
+                }
+                last = pos
+            }
+        }
+    }
+    MouseArea {
+        anchors.fill: parent
+        z: 2
+        visible: root.ambient || !root.showDock
+        cursorShape: root.ambient ? Qt.BlankCursor : Qt.ArrowCursor
+        acceptedButtons: Qt.AllButtons
+        onPressed: { root.pointerHere(); root.activity() }
+        onWheel: { root.pointerHere(); root.activity() }
     }
 
     Rectangle {
         id: dock
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: Math.round(Math.min(92, parent.height * 0.075))
+        readonly property real margin: Math.round(Math.min(92, parent.height * 0.075))
+        readonly property real dockY: parent.height - height - margin
+        // Move the controls around a bottom-anchored clock. Leave the clock
+        // in the exact same place, even with a vertical or bottom bar.
+        readonly property real gap: Impulse.panelInset
+        readonly property real above: root.clockBox.y - height - gap
+        readonly property real below: root.clockBox.y + root.clockBox.height + gap
+        readonly property bool overlaps: root.clockBox.x < x + width + gap
+            && root.clockBox.x + root.clockBox.width > x - gap && dockY > above && dockY < below
+        y: {
+            if (!overlaps) return Math.max(8, dockY)
+            if (below + height + gap <= parent.height) return below
+            if (above >= gap) return above
+            return Math.max(8, above + height > parent.height - below ? gap : parent.height - height - gap)
+        }
         width: Math.min(430, parent.width - 28)
         height: contents.implicitHeight + 24
         color: Impulse.base
         border.color: Impulse.line
         radius: Impulse.panelRadius
-        opacity: root.reveal
-        transform: Translate { y: 14 * (1 - root.reveal) }
+        opacity: root.showDock ? root.arrival * (1 - Impulse.phase(root.dim, 0, 0.78)) : 0
+        scale: 0.965 + 0.035 * opacity
+        transform: Translate { y: 22 * (1 - dock.opacity) }
 
         ColumnLayout {
             id: contents
@@ -151,9 +242,22 @@ MouseArea {
                         color: Impulse.accent
                         opacity: passwordBox.length && !root.busy ? 1 : 0
                     }
-                    onTextChanged: if (root.context.currentText !== text) root.context.currentText = text
+                    onTextChanged: if (root.context.currentText !== text) {
+                        if (text.length) root.activity()
+                        root.context.currentText = text
+                    }
                     Keys.onPressed: event => {
-                        if (root.busy) return;
+                        if (root.busy) return
+                        const waking = root.ambient
+                        root.activity()
+                        // Keep the first printable password character. A wake
+                        // key alone must never submit an empty PAM attempt.
+                        if (waking && (!event.text || event.key === Qt.Key_Return
+                                || event.key === Qt.Key_Enter || event.key === Qt.Key_Space
+                                || event.key === Qt.Key_Escape || event.key === Qt.Key_Tab)) {
+                            event.accepted = true
+                            return
+                        }
                         root.context.resetClearTimer();
                         if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                             event.accepted = true;
@@ -203,6 +307,13 @@ MouseArea {
                     visible: root.pending !== root.unlock
                     label: Translation.tr("Cancel")
                     onClicked: root.cancel()
+                }
+                LockDockButton {
+                    enabled: !root.busy
+                    visible: root.pending === root.unlock && !root.context.currentText && dock.width >= 350
+                    symbol: "aod"
+                    label: Translation.tr("Always-on display")
+                    onClicked: root.restRequested()
                 }
                 LockDockButton {
                     enabled: !root.busy

@@ -22,7 +22,7 @@ local qsIsAlive = "pgrep -x 'qs|quickshell' >/dev/null"
 -- first. On release Hyprland skips the bind when the key was used as a
 -- modifier, so a tap opens the search and a chord stays a chord.
 hl.bind("SUPER + SUPER_L", hl.dsp.global("quickshell:searchToggleRelease"),
-    { release = true, description = "Shell: Toggle search" })
+    { release = true, description = "Shell: Toggle app drawer" })
 hl.bind("SUPER + SUPER_R", hl.dsp.global("quickshell:searchToggleRelease"), { release = true })
 hl.bind("SUPER + SUPER_L", hl.dsp.exec_cmd(qsIsAlive .. " || pkill fuzzel || fuzzel"), { release = true })
 hl.bind("SUPER + SUPER_R", hl.dsp.exec_cmd(qsIsAlive .. " || pkill fuzzel || fuzzel"), { release = true })
@@ -353,7 +353,12 @@ hl.bind("SUPER + ALT + Equal",
     hl.dsp.exec_cmd("notify-send 'Urgent notification' 'Ah hell no' -u critical -a 'Hyprland keybind'")) -- # [hidden]
 
 --##! Session
-hl.bind("SUPER + L", hl.dsp.exec_cmd("loginctl lock-session"), { description = "Session: Lock" })
+-- Only a manual request with visible apps gets a short pre-lock fade.
+-- The system lock is independent of a running or responsive shell.
+local manualLock = [[if [ "$(timeout 0.25s ]] .. qsIpcCall .. [[ lock prepare)" = fading ]; then sleep 0.15; fi; loginctl lock-session]]
+hl.bind("SUPER + L", hl.dsp.exec_cmd(manualLock), { description = "Session: Lock" })
+hl.bind("SUPER + ALT + L", hl.dsp.exec_cmd(qsIpcCall .. " lock aod || loginctl lock-session"),
+    { description = "Session: Lock into AOD" })
 hl.bind("SUPER + SHIFT + L", hl.dsp.exec_cmd("systemctl suspend || loginctl suspend"),
     { locked = true, description = "Session: Sleep" }) -- Sleep
 -- hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd("systemctl suspend || loginctl suspend"), {locked = true} ) -- # [hidden] Suspend when laptop lid is closed, uncomment if for whatever reason it's not the default behavior

@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 
+import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
@@ -18,6 +19,7 @@ Item {
     readonly property string clockStyle: Config.options.background.widgets.clock.style
 
     property real implicitSize: 230
+    property bool onDesktop: false
 
     property color colShadow: Appearance.colors.colShadow
     property color colBackground: Appearance.colors.colPrimaryContainer
@@ -68,7 +70,8 @@ Item {
 
     FileView {
         id: categoryFileView
-        path: Config.ready ? Directories.generatedWallpaperCategoryPath : ""
+        path: Config.ready && Config.options.background.widgets.clock.cookie.aiStyling
+            ? Directories.generatedWallpaperCategoryPath : ""
         watchChanges: true
         onFileChanged: reload()
         onLoaded: {
@@ -81,7 +84,8 @@ Item {
         target: root.useSineCookie ? sineCookieLoader : roundedPolygonCookieLoader
 
         RotationAnimation on rotation {
-            running: Config.options.background.widgets.clock.cookie.constantlyRotate
+            running: !GlobalStates.ambientDisplay && (!root.onDesktop || !GlobalStates.desktopSuspended)
+                && Impulse.continuous && Config.options.background.widgets.clock.cookie.constantlyRotate
             duration: 30000
             easing.type: Easing.Linear
             loops: Animation.Infinite

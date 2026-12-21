@@ -19,14 +19,14 @@ Item {
 
     property real shapeRotation: 0
 
-    Loader {
-        active: constantlyRotate
-        sourceComponent: FrameAnimation {
-            running: true
-            onTriggered: {
-                shapeRotation += 0.05
-            }
-        }
+    // Rotate the cached shape at 3 radians of phase per second. Rebuilding
+    // all 360 vertices once per frame scales badly on fast displays.
+    NumberAnimation on shapeRotation {
+        running: root.constantlyRotate && root.visible && Impulse.continuous
+        from: 0
+        to: 2 * Math.PI
+        duration: 2094
+        loops: Animation.Infinite
     }
 
     Behavior on sides {
@@ -36,6 +36,7 @@ Item {
     Shape {
         id: shape
         anchors.fill: parent
+        rotation: root.constantlyRotate ? -root.shapeRotation * 180 / (Math.PI * Math.max(1, root.sides)) : 0
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
@@ -53,7 +54,7 @@ Item {
                     var radius = root.implicitSize / 2 - root.amplitude
                     for (var i = 0; i <= steps; i++) {
                         var angle = (i / steps) * 2 * Math.PI
-                        var rotatedAngle = angle * root.sides + Math.PI/2 + (root.shapeRotation * root.constantlyRotate)
+                        var rotatedAngle = angle * root.sides + Math.PI/2
                         var wave = Math.sin(rotatedAngle) * root.amplitude
                         var x = Math.cos(angle) * (radius + wave) + cx
                         var y = Math.sin(angle) * (radius + wave) + cy

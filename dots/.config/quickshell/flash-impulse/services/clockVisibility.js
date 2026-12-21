@@ -38,6 +38,36 @@ function onScreen(win, monitors) {
             same(win.workspace, m.activeWorkspace) || same(win.workspace, m.specialWorkspace)))
 }
 
+// Make a short-lived, geometry-only description of the visible workspace.
+// Clip spanning windows to each output in logical coordinates. Discard fully
+// covered rectangles, titles, app IDs and all references to live clients.
+function windowShapes(monitors, windows) {
+    const shapes = []
+    const visible = windows.filter(win => onScreen(win, monitors))
+        .sort((a, b) => (a.focusHistoryID ?? 0) - (b.focusHistoryID ?? 0))
+    for (const monitor of monitors) {
+        const screen = bounds(monitor)
+        if (!monitor?.name || !valid(screen)) continue
+        const boxes = []
+        for (const win of visible) {
+            const rect = clientRect(win)
+            if (!intersects(rect, screen)) continue
+            const x = Math.max(rect.x, screen.x)
+            const y = Math.max(rect.y, screen.y)
+            const w = Math.min(rect.x + rect.w, screen.x + screen.w) - x
+            const h = Math.min(rect.y + rect.h, screen.y + screen.h) - y
+            const box = { x: x - screen.x, y: y - screen.y, w, h }
+            if (boxes.some(b => b.x <= box.x && b.y <= box.y
+                    && b.x + b.w >= box.x + w && b.y + b.h >= box.y + h)) continue
+            boxes.push(box)
+            if (boxes.length === 16 || (w === screen.w && h === screen.h)) break
+        }
+        for (const box of boxes.reverse())
+            shapes.push({ output: monitor.name, box, full: box.w === screen.w && box.h === screen.h })
+    }
+    return shapes
+}
+
 function unobstructed(box, output, monitors, windows, layers) {
     const monitor = monitors.find(m => m.name === output)
     if (!monitor || !valid(box)) return false
@@ -50,7 +80,7 @@ function unobstructed(box, output, monitors, windows, layers) {
     for (const level of [1,2,3]) {
         for (const layer of levels[level] ?? []) {
             if (!layer || layer.opacity === 0 || layer.mapped === false || layer.hidden) continue
-            if (["quickshell:background","quickshell:bar","quickshell:overlay","quickshell:popup","waybar"].includes(layer.namespace)) continue
+            if (["quickshell:background","quickshell:bar","quickshell:overlay","quickshell:lockReveal","quickshell:popup","waybar"].includes(layer.namespace)) continue
             if (intersects(area, layer)) return false
         }
     }

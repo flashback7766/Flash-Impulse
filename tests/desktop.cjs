@@ -127,3 +127,71 @@ assert.deepEqual(plain(layout.restoreStyles({
     clock: {font: "Roboto", weight: 700},
     terminal: {fontSize: 9, images: false, scrollSpeed: 300}
 })
+
+// The lock surface uses the same normalized geometry as the editor. The AOD
+// target lives in display coordinates, regardless of the bar's orientation.
+const clockSpec = layout.clockSpec("Clock")
+const savedClock = {x: 0.5, y: 0, w: 336, h: 160}
+const placed = layout.restore({clock: savedClock}, {clock: clockSpec}).clock
+assert.deepEqual(plain(layout.geometry(placed, clockSpec, 1888, 1110)), {x: 776, y: 0, w: 336, h: 160})
+for (const [width, height] of [[1920, 1200], [3840, 2160], [720, 1280], [480, 360], [3440, 1440]]) {
+    for (const battery of [true, false]) for (const stacked of [true, false]) {
+        const rest = layout.ambientClock(width, height, battery, stacked)
+        assert.equal(rest.x + rest.w / 2, width / 2)
+        assert.ok(rest.x >= 6 && rest.y >= 6)
+        assert.ok(rest.y + rest.h + (battery ? 30 : 0) + 6 <= height / 2 + 1)
+    }
+}
+for (const [source, minute] of [
+    ["hh:mm:ss.zzz", "hh:mm"], ["h:mm:ss.z AP", "h:mm AP"], ["HH.mm.ss", "HH.mm"],
+    ["hh:mm:ss 'o''clock' 'ss.zzz'", "hh:mm 'o''clock' 'ss.zzz'"],
+    ["hh:mm''ss.zzz", "hh:mm''"], ["ss", "hh:mm"], ["'s' HH:mm", "'s' HH:mm"]
+]) {
+    assert.equal(layout.minutePattern(source), minute)
+    assert.equal(layout.hasSeconds(minute), false)
+}
+assert.equal(layout.hasSeconds("HH:mm:ss 's'"), true)
+
+// Share a real 16:10 layout with a 16:9 output. A style edit, a resize of
+// another widget or even a very small screen must not shrink the source.
+const laptop = {
+    output: "eDP-1", areaWidth: 1888, areaHeight: 1110, snap: false, blur: 0, backdrop: 0,
+    styles: {clock: {font: "DejaVu Sans"}, terminal: {opacity: 35}},
+    items: {clock: savedClock, terminal: {x: 1, y: 1, w: 1168, h: 704}}
+}
+const original = plain(laptop)
+let shared = layout.sharedProfile(laptop, null, styleCatalog)
+assert.equal(shared.output, "*")
+assert.equal(shared.source, "eDP-1")
+assert.equal(shared.enabled, true)
+assert.deepEqual(plain(layout.project(null, styleCatalog, 100, 100)), {})
+assert.deepEqual(plain(layout.project({items: laptop.items}, styleCatalog, 1888, 990)), laptop.items)
+const onOutput = (profile, w, h) => ({
+    ...profile, output: "HDMI-A-1", areaWidth: w, areaHeight: h,
+    items: layout.project(profile, styleCatalog, w, h)
+})
+const hdmi = onOutput(shared, 1888, 990)
+assert.deepEqual(plain(hdmi.items.clock), {...savedClock, h: 143})
+assert.deepEqual(plain(hdmi.items.terminal), {x: 1, y: 1, w: 1168, h: 628})
+for (let count = 0; count < 12; count++) {
+    for (const [w, h] of [[1888, 990], [128, 80], [640, 1180], [3810, 2022]]) {
+        const draft = onOutput(shared, w, h)
+        const box = layout.geometry(draft.items.terminal, styleCatalog.terminal, w, h)
+        assert.equal(box.x + box.w, w)
+        assert.equal(box.y + box.h, h)
+        shared = layout.sharedProfile(draft, shared, styleCatalog)
+        assert.deepEqual(plain(shared.items), original.items)
+    }
+}
+hdmi.items.clock.x = 0.1
+hdmi.items.terminal.h = 540
+const edited = layout.sharedProfile(hdmi, shared, styleCatalog)
+assert.equal(edited.items.clock.x, 0.1)
+assert.equal(edited.items.clock.h, 160)
+assert.equal(edited.items.terminal.h, 605)
+assert.equal(edited.source, "eDP-1")
+assert.deepEqual(plain(edited.styles), original.styles)
+assert.equal(edited.backdrop, 0)
+assert.deepEqual(laptop, original)
+const empty = layout.sharedProfile({...hdmi, items: {}}, shared, styleCatalog)
+assert.deepEqual(plain(empty.items), {})

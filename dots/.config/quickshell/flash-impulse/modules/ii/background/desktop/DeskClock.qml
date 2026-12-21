@@ -4,36 +4,40 @@ import Quickshell
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
+import "layout.js" as Layout
 
 DeskSurface {
     id: root
     implicitWidth: 240
     implicitHeight: 112
+    property bool minuteOnly: false
+    property bool tickSeconds: true
+    property real contour: 0
 
     readonly property var locale: Qt.locale(Config.options.calendar.locale.trim().replace(/-/g, "_") || Translation.languageCode)
     readonly property bool customTime: settings.timeMode === 3
+    readonly property string basePattern: customTime ? (settings.timePattern || "hh:mm")
+        : ["", "HH:mm", "h:mm AP"][settings.timeMode] || Config.options.time.format || "hh:mm"
     readonly property string pattern: {
-        if (customTime) return settings.timePattern || "hh:mm"
-        const format = ["", "HH:mm", "h:mm AP"][settings.timeMode] || Config.options.time.format || "hh:mm"
-        if (!settings.seconds || /s/.test(format)) return format
-        return format.replace(/m+/, "$&:ss")
+        if (minuteOnly) return Layout.minutePattern(basePattern)
+        if (customTime || !settings.seconds || Layout.hasSeconds(basePattern)) return basePattern
+        return basePattern.replace(/m+/, "$&:ss")
     }
     // Request seconds only for a widget that is actually displaying them.
     Loader {
         id: secondClock
-        active: root.visible && /s/.test(root.pattern) && !Config.options.time.secondPrecision
+        active: root.visible && root.tickSeconds && !root.minuteOnly && Layout.hasSeconds(root.pattern)
+            && DateTime.clock.precision !== SystemClock.Seconds
         sourceComponent: SystemClock { precision: SystemClock.Seconds }
     }
     readonly property date now: secondClock.item?.date ?? DateTime.clock.date
     readonly property string digits: Qt.locale().toString(now, pattern)
     // Only construct markup for known numeric formats. Custom text stays plain.
     readonly property var parts: /^(\d{1,2}):(\d{2})(:\d{2})?(\s?[AaPp][Mm])?$/.exec(digits)
-    readonly property bool split: (settings.arrangement === 3 || !settings.arrangement && width >= height * 3)
-        && settings.dateMode !== 4 && width >= 300
+    readonly property bool split: Layout.clockSplit(settings, width, height)
     readonly property bool stacked: !!parts && (settings.arrangement === 1 || !settings.arrangement && tall)
     readonly property string suffix: parts ? (parts[3] || "") + (parts[4] || "") : ""
-    readonly property bool week: !split && settings.week !== 2 && height >= (settings.week === 1 ? 186 : 244)
-        && (settings.week === 1 || width < height * 1.55)
+    readonly property bool week: Layout.clockWeek(settings, width, height)
     readonly property date today: DateTime.clock.date
     readonly property int first: (today.getDay() - locale.firstDayOfWeek + 7) % 7
     readonly property string weekday: {
@@ -53,8 +57,14 @@ DeskSurface {
     readonly property int dateSize: Math.round(Math.min(30, Math.max(14, unit * 0.115)) * settings.dateSize / 100)
     readonly property int alignment: settings.align ? textAlign : Text.AlignHCenter
 
+    // This face moves between the desktop and the larger AOD dial.
+    // Keep the glyph outlines, not a native-size bitmap, through the transform.
+    readonly property int glyphRenderer: GraphicsInfo.api === GraphicsInfo.Software ? Text.NativeRendering : Text.CurveRendering
     component ClockDate: DeskText {
         widget: root
+        renderType: root.glyphRenderer
+        font.hintingPreference: Font.PreferNoHinting
+        outlineStrength: root.contour
         familyOverride: root.settings.dateFont || root.settings.font
         width: dateLine.width
         horizontalAlignment: root.split && !root.settings.align ? Text.AlignRight : root.alignment
@@ -68,6 +78,9 @@ DeskSurface {
         DeskText {
             id: time
             widget: root
+            renderType: root.glyphRenderer
+            font.hintingPreference: Font.PreferNoHinting
+            outlineStrength: root.contour
             width: root.split ? Math.round(parent.width * 0.59) : parent.width
             height: parent.height - weekStrip.height - (root.split ? 0 : dateLine.height) - subTime.height
             horizontalAlignment: root.split && !root.settings.align ? Text.AlignLeft : root.alignment
@@ -91,6 +104,9 @@ DeskSurface {
         DeskText {
             id: subTime
             widget: root
+            renderType: root.glyphRenderer
+            font.hintingPreference: Font.PreferNoHinting
+            outlineStrength: root.contour
             visible: root.stacked && !!root.suffix
             text: root.suffix.trim()
             width: time.width

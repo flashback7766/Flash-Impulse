@@ -67,11 +67,69 @@ ContentPage {
         }
 
         ContentSubsection {
-            title: Translation.tr("Style: general")
+            title: Translation.tr("Always-on display")
+            enabled: !Config.options.lock.useHyprlock
+            ConfigSwitch {
+                buttonIcon: "aod"
+                text: Translation.tr("Automatically dim to AOD while locked")
+                checked: Config.options.lock.aod.enable
+                onCheckedChanged: Config.options.lock.aod.enable = checked
+                StyledToolTip {
+                    text: Translation.tr("Super+Alt+L locks directly into AOD. Tap or start typing to wake the lock screen.")
+                }
+            }
+            ConfigSwitch {
+                buttonIcon: "battery_android_full"
+                text: Translation.tr("Also on battery")
+                enabled: Config.options.lock.aod.enable
+                checked: Config.options.lock.aod.onBattery
+                onCheckedChanged: Config.options.lock.aod.onBattery = checked
+                StyledToolTip {
+                    text: Translation.tr("AOD keeps the display active until your normal screen-off or sleep timer.")
+                }
+            }
+            ConfigSpinBox {
+                icon: "timer"
+                text: Translation.tr("AOD delay (seconds)")
+                enabled: Config.options.lock.aod.enable
+                from: 5
+                to: 600
+                stepSize: 5
+                value: Config.options.lock.aod.delay
+                onValueModified: Config.options.lock.aod.delay = value
+            }
+            // Manual AOD is still available when the idle timer is disabled.
+            ConfigSpinBox {
+                icon: "brightness_medium"
+                text: Translation.tr("AOD brightness limit")
+                suffix: "%"
+                from: 1
+                to: 100
+                stepSize: 1
+                value: Config.options.lock.aod.brightness
+                onValueModified: Config.options.lock.aod.brightness = value
+                StyledToolTip {
+                    text: Translation.tr("Dim brighter screens during AOD. Wake to restore the previous level. Set 100% to leave brightness unchanged.")
+                }
+            }
+        }
+
+        ContentSubsection {
+            title: Translation.tr("Wallpaper and clock")
+
+            ConfigSwitch {
+                buttonIcon: "landscape"
+                text: Translation.tr("Interactive Orbit wallpaper")
+                checked: Config.options.background.interactive
+                onCheckedChanged: Config.options.background.interactive = checked
+                StyledToolTip {
+                    text: Translation.tr("Animate the built-in wallpapers on the desktop, lock screen and AOD.")
+                }
+            }
 
             ConfigSwitch {
                 buttonIcon: "center_focus_weak"
-                text: Translation.tr('Center clock')
+                text: Translation.tr('Center clock when no desktop clock is placed')
                 checked: Config.options.lock.centerClock
                 onCheckedChanged: {
                     Config.options.lock.centerClock = checked;
@@ -97,7 +155,7 @@ ContentPage {
             }
         }
         ContentSubsection {
-            title: Translation.tr("Style: Blurred")
+            title: Translation.tr("Lock screen background")
 
             ConfigSwitch {
                 buttonIcon: "blur_on"
@@ -120,15 +178,16 @@ ContentPage {
                     Config.options.lock.blur.radius = value;
                 }
                 StyledToolTip {
-                    text: Translation.tr("Cost scales with the radius. Large values on an integrated GPU will make the lock screen fade in visibly late.")
+                    text: Translation.tr("Adjust wallpaper softness while locked.")
                 }
             }
 
             ConfigSpinBox {
+                visible: !WallpaperSource.orbit
                 icon: "loupe"
                 text: Translation.tr("Extra wallpaper zoom (%)")
                 value: Config.options.lock.blur.extraZoom * 100
-                from: 1
+                from: 100
                 to: 150
                 stepSize: 2
                 onValueChanged: {

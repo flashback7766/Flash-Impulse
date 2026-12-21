@@ -136,13 +136,58 @@ keeps the workspace overview, **Super+V** opens clipboard history and
 **Super+.** opens emoji. To use the compact search on Super, turn off
 the app drawer in **Settings → Overview & launcher**.
 
+## Lock screen and always-on display
+
+**Super+L** stays on the current workspace. With animations enabled, visible
+apps fade behind the wallpaper for 150 ms **before** the session locks.
+Idle, suspend and **Super+Alt+L** (direct to AOD) skip this delay. The lock
+surface draws its own scene without capturing application contents.
+
+All displays lock together. The password panel follows the pointer or the
+last touch. You can finish typing on another screen without starting over.
+Press **Esc** with an empty field to return to the always-on display (AOD).
+A tap, deliberate pointer movement or typing wakes the lock screen. The
+first password character counts. A successful fingerprint can unlock
+directly from AOD on machines with fingerprint login configured.
+
+Each monitor reuses its desktop clock position, size and typography. In AOD
+the clock moves toward the center, uses minute precision and shifts slightly
+over time. The bundled Orbit wallpapers respond to the pointer and touch,
+then settle into an eclipse. Custom images keep their own artwork.
+
+Under **Settings → Shell → Lock screen**, change the 10-second delay,
+disable automatic AOD or limit it to external power. By default AOD also
+runs on battery. **AOD brightness limit** caps supported backlights and
+detected DDC displays at 40%. Dimmer screens stay dim. Wake restores the
+previous level unless another brightness change took over. Set the limit
+to 100% to leave brightness alone.
+
+AOD keeps the panel lit and still uses power. Existing
+screen-off and suspend timers take precedence. These features use the
+built-in Quickshell lock. External Hyprlock retains its own appearance.
+
+For scripts, `qs -c flash-impulse ipc call lock mode` reports `unlocked`,
+`lockscreen` or `aod`. The existing `lock status` reports `locked` in both
+locked modes. `lock aod` locks or dims and `lock wake` shows the password field.
+
 ## Desktop widgets
 
 Right-click or long-press empty wallpaper on the monitor you want to edit.
 Choose a preset or toggle individual widgets. Drag a widget to move it, pull
 its lower-right corner to resize it, or use × to remove it. Collapse the
 gallery or move the toolbar to the opposite edge if it gets in the way.
-Each monitor has its own layout, grid snapping, opacity and blur defaults.
+Each monitor starts with its own layout, grid snapping, opacity and blur.
+
+Open the monitor selector in the gallery and choose **Sync all displays**
+to share this layout. **Done** applies edits on any screen to all connected
+and future displays. Widgets scale to each usable area and keep their edge
+anchors. Choose **All displays → Per display → Done** to restore the original
+layouts. **Copy layout from** imports a saved layout into the current draft
+without linking the displays. Terminal sessions stay separate.
+
+Scripts can use `qs -c flash-impulse ipc call desktopWidgets sync eDP-1`
+to start sharing from a connected display. Replace `sync eDP-1` with
+`layout` to check the mode or `separate` to restore independent layouts.
 
 Select a widget on the desktop or use its tune button in the gallery.
 **Surface** controls the background, text and accent colors, corners, padding,
@@ -153,7 +198,7 @@ of each widget, including clock formats, resource graphs and media controls.
 Use **Size** for precise position and dimensions. Widgets adapt to the space
 available and keep their settings when removed and added again.
 
-**Done** saves the layout for that output. **Cancel** discards the draft.
+**Done** saves the layout. **Cancel** discards the draft.
 Choose **Empty** and save to clear the board. The separate wallpaper clock and
 weather settings still take priority when enabled. The player hides without a
 media session unless **Show when idle** is on. The optional Fastfetch widget

@@ -27,6 +27,19 @@ Singleton {
         }
         function cancel(): void { root.desktopEditor = "" }
         function status(): string { return root.desktopEditor || "closed" }
+        function layout(): string {
+            return DesktopLayouts.synced ? "shared" : "independent"
+        }
+        function sync(output: string): string {
+            if (root.screenLocked || root.desktopEditor || !Persistent.ready) return "busy"
+            if (DesktopLayouts.synced) return "shared"
+            return DesktopLayouts.synchronize(output) ? "shared" : "unavailable"
+        }
+        function separate(): string {
+            if (root.screenLocked || root.desktopEditor || !Persistent.ready) return "busy"
+            DesktopLayouts.separate()
+            return "independent"
+        }
     }
     property bool overviewOpen: false
     property bool regionSelectorOpen: false
@@ -39,6 +52,43 @@ Singleton {
     // config reloaded, which released the session lock — so editing any QML file
     // while the screen was locked unlocked the machine.
     property alias screenLocked: lockState.screenLocked
+    property alias ambientDisplay: lockState.ambientDisplay
+    // Keep the last desktop frame intact until the compositor has covered
+    // every output. Preload after authentication, still behind that cover.
+    // Collect geometry and public indicators. The secure surface never reads
+    // a desktop texture, window title, terminal buffer or clipboard.
+    signal collectLockLayout(var parts)
+    property bool desktopSuspended: false
+    property real desktopReveal: 1
+    // The animation can finish while the shell is unloading singletons.
+    // Keep the bar's short smoothstep independent of their teardown order.
+    readonly property real barReveal: {
+        const t = Math.min(1, desktopReveal / 0.78)
+        return t * t * (3 - 2 * t)
+    }
+    onDesktopSuspendedChanged: {
+        if (desktopSuspended) {
+            restoreDesktop.stop()
+            desktopReveal = 0
+        }
+    }
+    NumberAnimation {
+        id: restoreDesktop
+        target: root
+        property: "desktopReveal"
+        to: 1
+        duration: Impulse.ms(490)
+        easing.type: Easing.Linear
+    }
+    onScreenLockedChanged: {
+        if (screenLocked) {
+            closeLauncher()
+        } else {
+            ambientDisplay = false
+            if (desktopReveal < 1 && Impulse.motion) restoreDesktop.restart()
+            else desktopReveal = 1
+        }
+    }
     property bool screenLockContainsCharacters: false
     property bool screenUnlockFailed: false
     property bool screenTranslatorOpen: false
@@ -81,6 +131,7 @@ Singleton {
         id: lockState
         reloadableId: "globalLockState"
         property bool screenLocked: false
+        property bool ambientDisplay: false
     }
 
     onSidebarRightOpenChanged: {

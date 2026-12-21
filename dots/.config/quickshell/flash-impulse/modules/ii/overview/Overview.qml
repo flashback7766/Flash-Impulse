@@ -39,6 +39,12 @@ Scope {
         else openLauncher()
     }
 
+    function toggleWorkspaces() {
+        if (blocked) return
+        GlobalStates.searchOpen = false
+        GlobalStates.overviewOpen = !GlobalStates.overviewOpen
+    }
+
     function openTools(query) {
         if (blocked) return
         GlobalStates.searchOpen = false
@@ -52,12 +58,28 @@ Scope {
     Loader {
         id: drawer
         property string output: ""
-        property real reveal: GlobalStates.searchOpen ? 1 : 0
-        Behavior on reveal {
-            NumberAnimation {
-                duration: Impulse.ms(GlobalStates.searchOpen ? 280 : 165)
-                easing.type: Easing.Linear
+        property bool presented: false
+        property real reveal: 0
+        onActiveChanged: if (!active) presented = false
+        // The first icon lookup can take longer than the entire opening
+        // animation. Input is live immediately, motion starts on presentation.
+        function move(open) {
+            fade.stop()
+            const destination = open ? 1 : 0
+            const distance = Math.abs(reveal - destination)
+            if (!Impulse.motion || !distance || overviewScope.interrupted) {
+                reveal = destination
+                return
             }
+            if (open && !presented) return
+            fade.to = destination
+            fade.duration = Math.round(Impulse.ms(open ? 280 : 165) * distance)
+            fade.start()
+        }
+        NumberAnimation { id: fade; target: drawer; property: "reveal" }
+        Connections {
+            target: GlobalStates
+            function onSearchOpenChanged() { drawer.move(GlobalStates.searchOpen) }
         }
         active: GlobalStates.searchOpen || (reveal > 0 && !overviewScope.interrupted)
         sourceComponent: PanelWindow {
@@ -70,6 +92,15 @@ Scope {
             color: "transparent"
             anchors { top: true; bottom: true; left: true; right: true }
             mask: Region { item: GlobalStates.searchOpen ? content : null }
+            Connections {
+                target: content.Window.window
+                enabled: GlobalStates.searchOpen && !drawer.presented
+                function onFrameSwapped() {
+                    if (!GlobalStates.searchOpen || drawer.presented) return
+                    drawer.presented = true
+                    drawer.move(true)
+                }
+            }
             AppDrawer {
                 id: content
                 anchors.fill: parent
@@ -186,9 +217,7 @@ Scope {
         function status(): string {
             return GlobalStates.searchOpen ? "drawer" : GlobalStates.overviewOpen ? "overview" : "closed"
         }
-        function workspacesToggle() {
-            GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
-        }
+        function workspacesToggle() { overviewScope.toggleWorkspaces() }
         function close() { GlobalStates.closeLauncher() }
         function open() { overviewScope.openLauncher() }
         function toggleReleaseInterrupt() {
@@ -213,9 +242,7 @@ Scope {
         name: "overviewWorkspacesToggle"
         description: "Toggles overview on press"
 
-        onPressed: {
-            GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
-        }
+        onPressed: overviewScope.toggleWorkspaces()
     }
     GlobalShortcut {
         name: "searchToggleRelease"

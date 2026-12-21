@@ -9,7 +9,7 @@ ColumnLayout {
     id: clockColumn
     spacing: 4
 
-    property bool isVertical: Config.options.background.widgets.clock.digital.vertical
+    property bool isVertical: Config.options.background.widgets.clock.digital.vertical && DateTime.time.includes(":")
     property color colText: Appearance.colors.colOnSecondaryContainer
     property var textHorizontalAlignment: Text.AlignHCenter
 

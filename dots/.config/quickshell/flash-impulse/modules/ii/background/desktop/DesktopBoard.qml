@@ -14,9 +14,21 @@ Item {
     required property bool fullscreen
     required property Item wallpaperItem
     readonly property bool editing: GlobalStates.desktopEditor === output && !GlobalStates.screenLocked
-    readonly property var saved: Persistent.states.desktopLayouts.find(item => item?.output === output)
+    readonly property var saved: DesktopLayouts.current(output)
+    property bool sharing: false
+    property var pendingShared: null
+    property var pendingPersonal: null
+    Component.onCompleted: DesktopLayouts.attach(board)
+    Component.onDestruction: {
+        DesktopLayouts.detach(board)
+        if (editing) GlobalStates.desktopEditor = ""
+    }
+    onOutputChanged: if (area && area.width > 0) {
+        DesktopLayouts.detach(board)
+        DesktopLayouts.attach(board)
+    }
     readonly property var catalog: ({
-        clock: { title: Translation.tr("Clock"), icon: "schedule", file: "DeskClock", minW: 240, minH: 112, w: 330, h: 154, x: 0.025, y: 0.035 },
+        clock: Layout.clockSpec(Translation.tr("Clock")),
         weather: { title: Translation.tr("Weather"), icon: "partly_cloudy_day", file: "DeskWeather", minW: 220, minH: 110, w: 262, h: 128, x: 0.98, y: 0.035 },
         player: { title: Translation.tr("Media player"), icon: "music_note", file: "DeskPlayer", minW: 270, minH: 130, w: 350, h: 144, x: 0.025, y: 0.96 },
         calendar: { title: Translation.tr("Calendar"), icon: "calendar_month", file: "DeskCalendar", minW: 260, minH: 230, w: 302, h: 264, x: 0.98, y: 0.96 },
@@ -50,7 +62,7 @@ Item {
     readonly property var activeStyles: editing ? styles : Styles.restoreStyles(saved?.styles, catalog)
     readonly property bool canBlur: !!wallpaperItem && !fullscreen && visible
         && GraphicsInfo.api !== GraphicsInfo.Software && !(GameMode.active && Config.options.gameMode.disableBlur)
-    readonly property var activeItems: editing ? draft : saved ? Layout.restore(saved.items, catalog) : preset(1)
+    readonly property var activeItems: editing ? draft : saved ? Layout.project(saved, catalog, usableWidth, usableHeight) : preset(1)
     readonly property bool legacyClock: Config.options.background.widgets.clock.enable && !Config.options.background.widgets.clock.showOnlyWhenLocked
     readonly property bool legacyWeather: Config.options.background.widgets.weather.enable
     function rectsOverlap(a, b) {
@@ -68,11 +80,30 @@ Item {
         return false
     }
     readonly property var clockBox: {
-        if (!visible || editing || fullscreen || GlobalStates.screenLocked || legacyClock || slots.count === 0) return null
+        if (!visible || editing || fullscreen || GlobalStates.desktopSuspended || legacyClock || slots.count === 0) return null
         const clockSlot = slots.itemAt(0)
         const box = clockSlot?.active ? clockSlot.item?.box : null
         if (!box || overlapsWidget(box, 0)) return null
         return { x: box.x, y: box.y, w: box.w, h: box.h, date: !!clockSlot.item?.hasDate }
+    }
+
+    Connections {
+        target: GlobalStates
+        function onCollectLockLayout(parts) {
+            if (!board.visible || board.fullscreen || board.editing) return
+            for (let i = 0; i < slots.count; ++i) {
+                const slot = slots.itemAt(i)
+                const box = slot?.item?.box
+                if (!box || slot.modelData === "clock" || !DesktopClocks.uncovered(board.output, box)) continue
+                const key = slot.modelData
+                const safe = ["resources", "battery", "calendar"].includes(key)
+                const style = slot.settings
+                parts.push({output: board.output, box, kind: safe ? key : "card",
+                    settings: safe ? style : null, radius: style.radius,
+                    fill: style.background || Impulse.base, alpha: board.opacityFor(key),
+                    blur: board.canBlur ? board.blurFor(key) : 0})
+            }
+        }
     }
 
     function opacityFor(key) {
@@ -121,47 +152,69 @@ Item {
             raised = key
         }
     }
+    function snapshot() {
+        return {output, items: activeItems, snap: editing ? snap : (saved?.snap ?? true),
+            backdrop: defaultOpacity, blur: defaultBlur, styles: activeStyles,
+            areaWidth: usableWidth, areaHeight: usableHeight}
+    }
+    function loadProfile(profile) {
+        selected = ""
+        raised = ""
+        draft = profile ? Layout.project(profile, catalog, usableWidth, usableHeight) : preset(1)
+        snap = profile?.snap ?? true
+        backdrop = Layout.percent(profile?.backdrop, 90)
+        blur = Layout.percent(profile?.blur, 60)
+        styles = Styles.restoreStyles(profile?.styles, catalog)
+    }
+    function switchSharing() {
+        if (!editing) return
+        if (sharing) {
+            pendingShared = snapshot()
+            loadProfile(pendingPersonal ?? DesktopLayouts.personal(output))
+        } else {
+            pendingPersonal = snapshot()
+            if (pendingShared) loadProfile(pendingShared)
+        }
+        sharing = !sharing
+    }
+    function copyFrom(name) {
+        const profile = DesktopLayouts.source(name)
+        if (editing && profile) loadProfile(profile)
+    }
     function finish(save) {
         if (!editing) return
-        if (save) {
-            const other = Persistent.states.desktopLayouts.filter(item => item?.output !== output)
-            Persistent.states.desktopLayouts = other.concat([{output, items: draft, snap, backdrop, blur, styles}])
-        }
+        if (save && usableWidth > 0 && usableHeight > 0)
+            DesktopLayouts.commit(snapshot(), sharing, catalog)
         GlobalStates.desktopEditor = ""
     }
     onEditingChanged: {
+        pendingPersonal = null
+        pendingShared = null
         if (editing) {
             toolsAbove = false
-            draft = saved ? Layout.restore(saved.items, catalog) : preset(1)
-            snap = saved?.snap ?? true
-            backdrop = Layout.percent(saved?.backdrop, 90)
-            blur = Layout.percent(saved?.blur, 60)
-            styles = Styles.restoreStyles(saved?.styles, catalog)
+            sharing = DesktopLayouts.synced
+            loadProfile(saved)
             forceActiveFocus()
         }
         selected = ""
         raised = ""
     }
+    signal wallpaperPressed(point at)
     Keys.onEscapePressed: finish(false)
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.RightButton | Qt.LeftButton
         onClicked: event => {
             if (event.button === Qt.RightButton) GlobalStates.desktopEditor = board.output
-            else board.forceActiveFocus()
+            else {
+                board.forceActiveFocus()
+                board.wallpaperPressed(Qt.point(event.x, event.y))
+            }
         }
         onPressAndHold: GlobalStates.desktopEditor = board.output
     }
-    Item {
+    DeskArea {
         id: area
-        readonly property bool vertical: Config.options.bar.vertical
-        readonly property int bar: vertical ? Appearance.sizes.verticalBarWidth : Appearance.sizes.barHeight
-        anchors.fill: parent
-        anchors.margins: Impulse.panelInset
-        anchors.topMargin: Impulse.panelInset + (!vertical && !Config.options.bar.bottom ? bar : 0)
-        anchors.bottomMargin: Impulse.panelInset + (!vertical && Config.options.bar.bottom ? bar : 0)
-        anchors.leftMargin: Impulse.panelInset + (vertical && !Config.options.bar.bottom ? bar : 0)
-        anchors.rightMargin: Impulse.panelInset + (vertical && Config.options.bar.bottom ? bar : 0)
         Loader {
             active: board.editing && board.snap
             anchors.fill: parent
@@ -185,7 +238,8 @@ Item {
                 readonly property var placement: board.activeItems[modelData]
                 readonly property var settings: Styles.resolve(modelData, board.activeStyles[modelData])
                 readonly property bool legacy: (modelData === "clock" && board.legacyClock) || (modelData === "weather" && board.legacyWeather)
-                active: !!placement && !legacy && (modelData !== "fastfetch" || !board.fullscreen) && board.visible && !GlobalStates.screenLocked
+                active: !!placement && !legacy && (modelData !== "fastfetch" || !board.fullscreen) && board.visible
+                    && (modelData === "clock" || !GlobalStates.desktopSuspended)
                 anchors.fill: parent
                 z: item?.moving ? 3 : board.raised === modelData ? 2 : 1
                 sourceComponent: Item {
@@ -195,6 +249,15 @@ Item {
                     readonly property bool hasDate: slot.modelData === "clock" && slot.settings.dateMode !== 2 && !!body.item?.dateLabel
                     DesktopFrame {
                         id: frame
+                        // The clock already occupies its exact final position on
+                        // the lock surface. Preserve its pixels across handoff.
+                        readonly property real delay: Math.min(0.22, 0.06 + 0.16 * (y + height / 2) / Math.max(1, area.height))
+                        readonly property real reveal: slot.modelData === "clock" || board.editing ? 1
+                            : Impulse.phase(GlobalStates.desktopReveal, delay, delay + 0.78)
+                        opacity: reveal
+                        enabled: reveal > 0.3
+                        layer.enabled: reveal > 0 && reveal < 1
+                        transform: Translate { y: 18 * Math.pow(1 - frame.reveal, 2) }
                         entry: Layout.geometry(slot.placement ?? slot.spec, slot.spec, area.width, area.height)
                         minW: slot.spec.minW
                         minH: slot.spec.minH
@@ -244,6 +307,10 @@ Item {
                                     editing: Qt.binding(() => board.editing),
                                     settings: Qt.binding(() => slot.settings)
                                 }
+                                if (slot.modelData === "resources")
+                                    properties.cardOpacity = Qt.binding(() => board.opacityFor("resources"))
+                                if (slot.modelData === "clock")
+                                    properties.tickSeconds = Qt.binding(() => !GlobalStates.desktopSuspended)
                                 if (slot.modelData === "terminal") {
                                     properties.output = board.output
                                     properties.committed = Qt.binding(() => !!board.saved?.items?.terminal)

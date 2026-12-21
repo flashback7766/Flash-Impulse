@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 // From https://github.com/caelestia-dots/shell with modifications.
 // License: GPLv3
 
+import qs
 import qs.modules.common
 import qs.modules.common.functions
 import Quickshell
@@ -201,7 +202,7 @@ Singleton {
             property string screenName: modelData.name
             property string screenshotPath: `${root.screenshotDir}/screenshot-${screenName}.png`
             Connections {
-                enabled: Config.options.light.antiFlashbang.enable && Appearance.m3colors.darkmode
+                enabled: !GlobalStates.screenLocked && Config.options.light.antiFlashbang.enable && Appearance.m3colors.darkmode
                 target: Hyprland
                 function onRawEvent(event) {
                     if (["activewindowv2", "windowtitlev2"].includes(event.name)) {
@@ -218,6 +219,7 @@ Singleton {
                 id: screenshotTimer
                 interval: 700 // This is what I have for a Hyprland ws anim
                 onTriggered: {
+                    if (GlobalStates.screenLocked) return
                     screenshotProc.running = false;
                     screenshotProc.running = true;
                 }
@@ -233,6 +235,7 @@ Singleton {
                 stdout: StdioCollector {
                     id: lightnessCollector
                     onStreamFinished: {
+                        if (GlobalStates.screenLocked) return
                         const lightness = lightnessCollector.text
                         const newMultiplier = root.brightnessMultiplierForLightness(parseFloat(lightness))
                         Brightness.getMonitorForScreen(screenScope.modelData).setBrightnessMultiplier(newMultiplier)

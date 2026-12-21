@@ -8,7 +8,6 @@ import qs.modules.common.widgets.widgetCanvas
 import qs.modules.common.functions as CF
 import QtQuick
 import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -31,7 +30,7 @@ Variants {
         // Hide when fullscreen
         property list<HyprlandWorkspace> workspacesForMonitor: Hyprland.workspaces.values.filter(workspace => workspace.monitor && workspace.monitor.name == monitor?.name)
         property var activeWorkspaceWithFullscreen: workspacesForMonitor.filter(workspace => ((workspace.toplevels.values.filter(window => window.wayland?.fullscreen)[0] != undefined) && workspace.active))[0]
-        visible: GlobalStates.screenLocked || (!(activeWorkspaceWithFullscreen != undefined)) || !Config?.options.background.hideWhenFullscreen
+        visible: !activeWorkspaceWithFullscreen || !Config.options.background.hideWhenFullscreen
 
         // Workspaces
         property HyprlandMonitor monitor: Hyprland.monitorFor(modelData)
@@ -41,17 +40,10 @@ Variants {
         property int workspaceChunkSize: Config?.options.bar.workspaces.shown ?? 10
         property int totalWorkspaces: Math.ceil(lastWorkspaceId / workspaceChunkSize) * workspaceChunkSize
         // Wallpaper
-        property bool wallpaperIsVideo: Config.options.background.wallpaperPath.endsWith(".mp4") || Config.options.background.wallpaperPath.endsWith(".webm") || Config.options.background.wallpaperPath.endsWith(".mkv") || Config.options.background.wallpaperPath.endsWith(".avi") || Config.options.background.wallpaperPath.endsWith(".mov")
-        property string wallpaperPath: wallpaperIsVideo ? Config.options.background.thumbnailPath : Config.options.background.wallpaperPath
-        property bool wallpaperSafetyTriggered: {
-            const enabled = Config.options.workSafety.enable.wallpaper;
-            // During sizing the previous image can still be on screen.
-            const keywords = Config.options.workSafety.triggerCondition.fileKeywords;
-            const sensitiveWallpaper = CF.StringUtils.stringListContainsSubstring(wallpaperPath.toLowerCase(), keywords)
-                || (activeWallpaperPath !== wallpaperPath && CF.StringUtils.stringListContainsSubstring(activeWallpaperPath.toLowerCase(), keywords));
-            const sensitiveNetwork = (CF.StringUtils.stringListContainsSubstring(Network.networkName.toLowerCase(), Config.options.workSafety.triggerCondition.networkNameKeywords));
-            return enabled && sensitiveWallpaper && sensitiveNetwork;
-        }
+        readonly property bool wallpaperIsVideo: WallpaperSource.video
+        readonly property string wallpaperPath: WallpaperSource.still
+        readonly property bool wallpaperSafetyTriggered: WallpaperSource.hidden
+            || (activeWallpaperPath !== WallpaperSource.still && WallpaperSource.sensitive(activeWallpaperPath))
         readonly property real parallaxRation: Config.options.background.parallax.workspaceZoom
         property string activeWallpaperPath: ""
         property size wallpaperNativeSize: Qt.size(modelData.width, modelData.height)
@@ -64,19 +56,6 @@ Variants {
         property real parallaxTotalPixelsX: Math.max(0, scaledWallpaperWidth - screen.width)
         property real parallaxTotalPixelsY: Math.max(0, scaledWallpaperHeight - screen.height)
         readonly property bool verticalParallax: (Config.options.background.parallax.autoVertical && wallpaperHeight > wallpaperWidth) || Config.options.background.parallax.vertical
-        // Colors
-        property bool shouldBlur: (GlobalStates.screenLocked && Config.options.lock.blur.enable)
-        property color dominantColor: Appearance.colors.colPrimary // Default, to be changed
-        property bool dominantColorIsDark: dominantColor.hslLightness < 0.5
-        property color colText: {
-            if (wallpaperSafetyTriggered)
-                return CF.ColorUtils.mix(Appearance.colors.colOnLayer0, Appearance.colors.colPrimary, 0.75);
-            return (GlobalStates.screenLocked && shouldBlur) ? Appearance.colors.colOnLayer0 : CF.ColorUtils.colorWithLightness(Appearance.colors.colPrimary, (dominantColorIsDark ? 0.8 : 0.12));
-        }
-        Behavior on colText {
-            animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
-        }
-
         readonly property bool editing: GlobalStates.desktopEditor === modelData.name && !GlobalStates.screenLocked
         WlrLayershell.keyboardFocus: !GlobalStates.screenLocked && (editing || board.acceptsKeyboard)
             ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
@@ -91,8 +70,7 @@ Variants {
         // Layer props
         screen: modelData
         exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.layer: (GlobalStates.screenLocked && !scaleAnim.running) ? WlrLayer.Overlay : WlrLayer.Bottom
-        // WlrLayershell.layer: WlrLayer.Bottom
+        WlrLayershell.layer: WlrLayer.Bottom
         WlrLayershell.namespace: "quickshell:background"
         anchors {
             top: true
@@ -121,8 +99,16 @@ Variants {
                 h: item.height
             }
         }
+        readonly property var classicPlacement: {
+            const item = legacyClockLoader.item
+            if (!item || item.width <= 0 || item.height <= 0 || GlobalStates.desktopSuspended
+                    || Config.options.background.widgets.clock.showOnlyWhenLocked) return null
+            return {x: widgetCanvas.x + legacyClockLoader.x + item.x,
+                    y: widgetCanvas.y + legacyClockLoader.y + item.y, w: item.width, h: item.height}
+        }
+        onClassicPlacementChanged: if (classicPlacement) DesktopClocks.classic(modelData.name, classicPlacement)
         readonly property var legacyClockBox: {
-            if (!bgRoot.visible || bgRoot.editing || GlobalStates.screenLocked || !!bgRoot.activeWorkspaceWithFullscreen)
+            if (!bgRoot.visible || bgRoot.editing || GlobalStates.desktopSuspended || !!bgRoot.activeWorkspaceWithFullscreen)
                 return null
             const cfg = Config.options.background.widgets.clock
             if (!cfg.enable || cfg.showOnlyWhenLocked) return null
@@ -130,12 +116,8 @@ Variants {
             if (!legacyClockLoader.shown || !legacyClockLoader.visible || legacyClockLoader.opacity <= 0
                     || !item || !item.visible || item.opacity <= 0 || item.width <= 0 || item.height <= 0)
                 return null
-            const box = {
-                x: widgetCanvas.x + legacyClockLoader.x + item.x,
-                y: widgetCanvas.y + legacyClockLoader.y + item.y,
-                w: item.width,
-                h: item.height
-            }
+            const box = classicPlacement
+            if (!box) return null
             if ((legacyWeatherBox && board.rectsOverlap(box, legacyWeatherBox)) || board.overlapsWidget(box, -1))
                 return null
             const hasDate = item.clockStyle === "digital" ? cfg.digital.showDate
@@ -143,7 +125,7 @@ Variants {
             return { x: box.x, y: box.y, w: box.w, h: box.h, date: hasDate }
         }
         readonly property var desktopClockBox: {
-            if (!bgRoot.visible || bgRoot.editing || GlobalStates.screenLocked || !!bgRoot.activeWorkspaceWithFullscreen)
+            if (!bgRoot.visible || bgRoot.editing || GlobalStates.desktopSuspended || !!bgRoot.activeWorkspaceWithFullscreen)
                 return null
             if (board.legacyClock) return legacyClockBox
             const box = board.clockBox
@@ -153,16 +135,17 @@ Variants {
         onDesktopClockBoxChanged: DesktopClocks.report(bgRoot.modelData?.name, desktopClockBox)
 
         Component.onCompleted: {
-            if (bgRoot.wallpaperPath !== "" && getWallpaperSizeProc.path !== bgRoot.wallpaperPath)
-                bgRoot.updateZoomScale();
+            if (bgRoot.wallpaperPath !== "") Qt.callLater(bgRoot.updateZoomScale)
             DesktopClocks.report(bgRoot.modelData?.name, bgRoot.desktopClockBox);
         }
-        Component.onDestruction: DesktopClocks.report(bgRoot.modelData?.name, null)
-
-        onWallpaperPathChanged: {
-            bgRoot.updateZoomScale();
-            // Clock position gets updated after zoom scale is updated
+        Component.onDestruction: {
+            DesktopClocks.report(bgRoot.modelData?.name, null)
+            DesktopClocks.classic(bgRoot.modelData?.name, null)
         }
+
+        // During output hotplug the first path binding can be evaluated by
+        // the safety policy. Complete that binding before changing image state.
+        onWallpaperPathChanged: Qt.callLater(bgRoot.updateZoomScale)
 
         // Wallpaper zoom scale
         function applyFallbackWallpaperSize() {
@@ -222,13 +205,42 @@ Variants {
         Item {
             anchors.fill: parent
 
+            // Share the passive pointer position with the wallpaper. Keep
+            // taps, scrolling and drags owned by the widgets above it.
+            HoverHandler {
+                id: hover
+                blocking: false
+                enabled: wallpaper.motion
+            }
+            PointHandler {
+                id: touch
+                target: null
+                acceptedDevices: PointerDevice.TouchScreen
+                enabled: wallpaper.motion
+            }
+
             // Wallpaper
-            StyledImage {
+            Item {
                 id: wallpaper
-                visible: opacity > 0 && !blurLoader.active
-                opacity: (status === Image.Ready && !bgRoot.wallpaperIsVideo) ? 1 : 0
-                cache: false
-                smooth: false
+                readonly property bool live: WallpaperSource.orbit && !bgRoot.wallpaperSafetyTriggered
+                    && GraphicsInfo.api !== GraphicsInfo.Software && !shaderFailed
+                readonly property bool motion: live && visible && !GlobalStates.screenLocked
+                    && !bgRoot.editing && !bgRoot.activeWorkspaceWithFullscreen && Impulse.continuous
+                readonly property point contact: touch.active ? touch.point.position : hover.point.position
+                property bool shaderFailed: false
+                visible: !bgRoot.wallpaperIsVideo && (live || still.status === Image.Ready)
+                Loader {
+                    id: orbit
+                    anchors.fill: parent
+                    active: wallpaper.live
+                    sourceComponent: Orbit {
+                        interactive: wallpaper.motion
+                        aim: touch.active || hover.hovered
+                            ? Qt.point(wallpaper.contact.x - wallpaper.x, wallpaper.contact.y - wallpaper.y)
+                            : Qt.point(width / 2, height / 2)
+                        onStatusChanged: if (status === ShaderEffect.Error) wallpaper.shaderFailed = true
+                    }
+                }
 
                 property int workspaceIndex: (bgRoot.monitor?.activeWorkspace?.id ?? 1) - 1
                 property real middleFraction: 0.5
@@ -275,8 +287,6 @@ Variants {
                     return - bgRoot.parallaxTotalPixelsY * usedFractionY;
                 }
 
-                source: bgRoot.wallpaperSafetyTriggered ? "" : bgRoot.activeWallpaperPath
-                fillMode: Image.PreserveAspectCrop
                 Behavior on x {
                     NumberAnimation {
                         duration: 600
@@ -291,38 +301,19 @@ Variants {
                 }
                 width: bgRoot.scaledWallpaperWidth
                 height: bgRoot.scaledWallpaperHeight
-                // Decoding above native resolution wastes a second, larger bitmap.
-                sourceSize: {
-                    const dpr = (QsWindow.window as QsWindow)?.devicePixelRatio ?? 1;
-                    const nat = bgRoot.wallpaperNativeSize;
-                    const scale = Math.max(bgRoot.modelData.width / nat.width, bgRoot.modelData.height / nat.height) * bgRoot.parallaxRation;
-                    return Qt.size(Math.min(nat.width, Math.ceil(nat.width * scale * dpr)),
-                                   Math.min(nat.height, Math.ceil(nat.height * scale * dpr)));
-                }
-            }
-
-            Loader {
-                id: blurLoader
-                active: Config.options.lock.blur.enable && (GlobalStates.screenLocked || scaleAnim.running)
-                anchors.fill: wallpaper
-                scale: GlobalStates.screenLocked ? Config.options.lock.blur.extraZoom : 1
-                Behavior on scale {
-                    NumberAnimation {
-                        id: scaleAnim
-                        duration: 400
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Appearance.animationCurves.expressiveDefaultSpatial
-                    }
-                }
-                sourceComponent: GaussianBlur {
-                    source: wallpaper
-                    radius: GlobalStates.screenLocked ? Config.options.lock.blur.radius : 0
-                    samples: radius * 2 + 1
-
-                    Rectangle {
-                        opacity: GlobalStates.screenLocked ? 1 : 0
-                        anchors.fill: parent
-                        color: CF.ColorUtils.transparentize(Appearance.colors.colLayer0, 0.7)
+                StyledImage {
+                    id: still
+                    anchors.fill: parent
+                    cache: false
+                    source: bgRoot.wallpaperSafetyTriggered || wallpaper.live ? "" : bgRoot.activeWallpaperPath
+                    fillMode: Image.PreserveAspectCrop
+                    // Decoding above native resolution wastes a second, larger bitmap.
+                    sourceSize: {
+                        const dpr = (QsWindow.window as QsWindow)?.devicePixelRatio ?? 1;
+                        const nat = bgRoot.wallpaperNativeSize;
+                        const scale = Math.max(bgRoot.modelData.width / nat.width, bgRoot.modelData.height / nat.height) * bgRoot.parallaxRation;
+                        return Qt.size(Math.min(nat.width, Math.ceil(nat.width * scale * dpr)),
+                                       Math.min(nat.height, Math.ceil(nat.height * scale * dpr)));
                     }
                 }
             }
@@ -330,17 +321,21 @@ Variants {
             DesktopBoard {
                 id: board
                 anchors.fill: parent
-                wallpaperItem: wallpaper.visible && wallpaper.status === Image.Ready
+                onWallpaperPressed: at => {
+                    if (wallpaper.motion && orbit.item) orbit.item.ripple(at.x - wallpaper.x, at.y - wallpaper.y)
+                }
+                wallpaperItem: wallpaper.visible
                     && !bgRoot.wallpaperSafetyTriggered && !bgRoot.wallpaperIsVideo ? wallpaper : null
                 output: bgRoot.modelData.name
                 fullscreen: !!bgRoot.activeWorkspaceWithFullscreen
-                visible: !GlobalStates.screenLocked && bgRoot.visible
+                visible: bgRoot.visible
+                enabled: !GlobalStates.screenLocked
             }
 
             WidgetCanvas {
                 id: widgetCanvas
                 acceptedButtons: Qt.NoButton
-                enabled: !bgRoot.editing
+                enabled: !bgRoot.editing && !GlobalStates.screenLocked
                 width: parent.width
                 height: parent.height
                 readonly property real parallaxFactor: {
@@ -351,9 +346,8 @@ Variants {
                 readonly property real baseWallpaperOffsetY: (bgRoot.screen.height - wallpaper.height) / 2
                 readonly property real wallpaperTotalOffsetX: wallpaper.x - baseWallpaperOffsetX
                 readonly property real wallpaperTotalOffsetY: wallpaper.y - baseWallpaperOffsetY
-                readonly property bool locked: GlobalStates.screenLocked
-                x: wallpaperTotalOffsetX * parallaxFactor * !locked
-                y: wallpaperTotalOffsetY * parallaxFactor * !locked
+                x: wallpaperTotalOffsetX * parallaxFactor
+                y: wallpaperTotalOffsetY * parallaxFactor
 
                 transitions: Transition {
                     PropertyAnimation {
@@ -371,6 +365,7 @@ Variants {
 
                 FadeLoader {
                     id: legacyWeatherLoader
+                    transform: Translate { y: 14 * Math.pow(1 - GlobalStates.desktopReveal, 3) }
                     shown: Config.options.background.widgets.weather.enable
                     sourceComponent: WeatherWidget {
                         screenWidth: bgRoot.screen.width
@@ -383,7 +378,7 @@ Variants {
 
                 FadeLoader {
                     id: legacyClockLoader
-                    shown: Config.options.background.widgets.clock.enable
+                    shown: Config.options.background.widgets.clock.enable && !Config.options.background.widgets.clock.showOnlyWhenLocked
                     sourceComponent: ClockWidget {
                         screenWidth: bgRoot.screen.width
                         screenHeight: bgRoot.screen.height

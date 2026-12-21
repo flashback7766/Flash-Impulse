@@ -9,6 +9,17 @@ import "clockVisibility.js" as Visibility
 
 Singleton {
     id: root
+    // An automatically placed classic clock may not have persisted x/y.
+    // Keep its last desktop anchor while the underlying wallpaper is hidden.
+    property var classicPositions: ({})
+    function classic(name, box) {
+        if (!name || (!box && !classicPositions[name])) return
+        const next = Object.assign({}, classicPositions)
+        if (box) next[name] = box
+        else delete next[name]
+        classicPositions = next
+    }
+
     property var screens: ({})
     function report(name, box) {
         if (!name || (!box && !screens[name])) return
@@ -18,7 +29,7 @@ Singleton {
         screens = next
     }
     readonly property bool tracking: Config.options.bar.hideDuplicateClock && Config.options.bar.modules.clock
-        && !Config.options.bar.vertical && !GlobalStates.screenLocked && Object.keys(screens).length > 0
+        && !Config.options.bar.vertical && !GlobalStates.desktopSuspended && Object.keys(screens).length > 0
     readonly property bool floating: tracking && HyprlandData.windowList.some(w =>
         (w.floating || w.pinned) && Visibility.onScreen(w, HyprlandData.monitors))
     readonly property var clients: {
@@ -30,11 +41,16 @@ Singleton {
         }
         return HyprlandData.windowList.map(w => (w.floating || w.pinned) ? (live[w.address] ?? w) : w)
     }
+    function windowShapes() {
+        return Visibility.windowShapes(HyprlandData.monitors, clients)
+    }
+    function uncovered(name, box) {
+        return !GlobalStates.overlayOpen && !GlobalStates.overviewOpen && !GlobalStates.searchOpen
+            && Visibility.unobstructed(box, name, HyprlandData.monitors, clients, HyprlandData.layers)
+    }
     function duplicate(name) {
         const rect = screens[name]
-        if (!tracking || !rect || GlobalStates.overlayOpen || GlobalStates.overviewOpen) return 0
-        return Visibility.unobstructed(rect, name, HyprlandData.monitors, clients, HyprlandData.layers)
-            ? (rect.date ? 3 : 1) : 0
+        return tracking && rect && uncovered(name, rect) ? (rect.date ? 3 : 1) : 0
     }
 
     // Moving floating clients does not always produce a socket event.
