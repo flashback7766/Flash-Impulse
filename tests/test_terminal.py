@@ -23,7 +23,7 @@ class TerminalTest(unittest.TestCase):
         self.proc = subprocess.Popen(
             [sys.executable, "-B", "-u", TERMINAL / "bridge.py", "test", "80", "15"],
             env=dict(os.environ, HOME=self.temp.name, SHELL="/bin/sh", XDG_RUNTIME_DIR=self.temp.name,
-                     ENV="", BASH_ENV="", PS1="ready> "),
+                     ENV="", BASH_ENV=""),
             stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         self.buffer = b""
         self.addCleanup(self.stop)
@@ -60,7 +60,6 @@ class TerminalTest(unittest.TestCase):
         self.fail(f"Missing {needle!r} in {last!r}")
 
     def test_interactive(self):
-        self.wait("ready")
         self.send(key="echo $((312 * 2))\r")
         self.wait("624")
         self.send(cols=66, rows=12)

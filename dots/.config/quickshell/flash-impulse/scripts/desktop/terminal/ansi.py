@@ -438,6 +438,8 @@ def _render_line(line: str, state: _SgrState, cursor_col: int) -> str:
             c_start: int = cell[1]  # type: ignore[assignment]
             c_width: int = cell[2]  # type: ignore[assignment]
             if c_width > 0 and c_start <= cursor_col < c_start + c_width:
+                if cell[0] == " ":
+                    cell[0] = "\u00a0"
                 cell[3] = _cursor_style(cell[3])  # type: ignore[arg-type]
                 placed = True
                 break
@@ -446,7 +448,8 @@ def _render_line(line: str, state: _SgrState, cursor_col: int) -> str:
             if pad > 0:
                 cells.append([" " * pad, col, pad, _DEFAULT_STYLE])
                 col += pad
-            cells.append([" ", col, 1, _cursor_style(_DEFAULT_STYLE)])
+            # QTextDocument drops backgrounds on trailing ordinary spaces.
+            cells.append(["\u00a0", col, 1, _cursor_style(_DEFAULT_STYLE)])
             col += 1
 
     if not cells:

@@ -305,20 +305,20 @@ class TestOrangeBlockCursor(unittest.TestCase):
         out = render(["hi", ""], 4, 0)
         parsed = _parse_html(out)
         self.assertEqual(parsed.rows[0][0], ("", "hi  "))
-        self.assertEqual(parsed.rows[0][1][1], " ")
+        self.assertEqual(parsed.rows[0][1][1], "\u00a0")
         self.assertIn(f"background-color:{CURSOR_BG}", parsed.rows[0][1][0])
         self.assertEqual(parsed.rows[1], [("", " ")])
 
         out2 = render(["hi", ""], 3, 1)
         parsed2 = _parse_html(out2)
         self.assertEqual(parsed2.rows[1][0], ("", "   "))
-        self.assertEqual(parsed2.rows[1][1][1], " ")
+        self.assertEqual(parsed2.rows[1][1][1], "\u00a0")
         self.assertIn(f"background-color:{CURSOR_BG}", parsed2.rows[1][1][0])
 
         out3 = render([""], 0, 0)
         parsed3 = _parse_html(out3)
         self.assertEqual(len(parsed3.rows[0]), 1)
-        self.assertEqual(parsed3.rows[0][0][1], " ")
+        self.assertEqual(parsed3.rows[0][0][1], "\u00a0")
         self.assertIn(f"background-color:{CURSOR_BG}", parsed3.rows[0][0][0])
 
 
@@ -335,7 +335,7 @@ class TestUnicodeWideAndCombining(unittest.TestCase):
         out_after = render(["A中B"], 4, 0)
         parsed_after = _parse_html(out_after)
         self.assertEqual(parsed_after.rows[0][0], ("", "A中B"))
-        self.assertEqual(parsed_after.rows[0][1][1], " ")
+        self.assertEqual(parsed_after.rows[0][1][1], "\u00a0")
         self.assertIn(CURSOR_BG, parsed_after.rows[0][1][0])
 
     def test_combining_marks_and_cursor_alignment(self) -> None:
