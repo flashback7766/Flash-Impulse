@@ -11,6 +11,7 @@ Item {
     id: board
     required property string output
     required property bool fullscreen
+    required property Item wallpaperItem
     readonly property bool editing: GlobalStates.desktopEditor === output && !GlobalStates.screenLocked
     readonly property var saved: Persistent.states.desktopLayouts.find(item => item?.output === output)
     readonly property var catalog: ({
@@ -21,7 +22,7 @@ Item {
         resources: { title: Translation.tr("Resources"), icon: "monitoring", file: "DeskResources", minW: 230, minH: 144, w: 282, h: 162, x: 0.98, y: 0.36 },
         battery: { title: Translation.tr("Battery"), icon: "battery_charging_full", file: "DeskBattery", minW: 210, minH: 105, w: 244, h: 116, x: 0.025, y: 0.35 },
         notes: { title: Translation.tr("Notes"), icon: "edit_note", file: "DeskNotes", minW: 210, minH: 130, w: 290, h: 182, x: 0.025, y: 0.62 },
-        terminal: { title: Translation.tr("Terminal"), icon: "terminal", file: "DeskTerminal", minW: 330, minH: 198, w: 680, h: 396, x: 0.5, y: 0.06 },
+        terminal: { title: Translation.tr("Terminal"), icon: "terminal", file: "DeskTerminal", minOpacity: 35, minW: 330, minH: 198, w: 680, h: 396, x: 0.5, y: 0.06 },
         fastfetch: { title: "Fastfetch", icon: "data_object", file: "DeskFastfetch", minW: 318, minH: 196, w: 382, h: 224, x: 0.50, y: 0.035 }
     })
     readonly property var presets: [
@@ -138,14 +139,25 @@ Item {
                             board.raised = slot.modelData
                         }
                         onRemoveRequested: board.toggle(slot.modelData)
+                        Loader {
+                            anchors.fill: parent
+                            active: slot.modelData === "terminal" && tint.color.a < 1
+                                && !!board.wallpaperItem && !board.fullscreen
+                                && GraphicsInfo.api !== GraphicsInfo.Software
+                                && !(GameMode.active && Config.options.gameMode.disableBlur)
+                            sourceComponent: TerminalBackdrop {
+                                wallpaper: board.wallpaperItem
+                                // Area and frame offsets also change during drag and reflow.
+                                origin: Qt.point(area.x + frame.x, area.y + frame.y)
+                            }
+                        }
                         Rectangle {
+                            id: tint
                             anchors.fill: parent
                             visible: slot.modelData !== "clock"
                             radius: Impulse.cardRadius
                             readonly property int opacityPercent: board.editing ? board.backdrop : (board.saved?.backdrop ?? 90)
-                            color: Qt.alpha(Impulse.base, Math.max(slot.modelData === "terminal" ? 10 : 0, opacityPercent) / 100)
-                            border.width: 1
-                            border.color: Impulse.line
+                            color: Qt.alpha(Impulse.base, Math.max(slot.spec.minOpacity ?? 0, opacityPercent) / 100)
                             Behavior on color { ColorAnimation { duration: Impulse.ms(145) } }
                         }
                         ImpulseText {

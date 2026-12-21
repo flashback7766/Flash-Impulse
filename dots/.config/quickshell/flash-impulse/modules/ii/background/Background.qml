@@ -285,6 +285,8 @@ Variants {
             DesktopBoard {
                 id: board
                 anchors.fill: parent
+                wallpaperItem: wallpaper.visible && wallpaper.status === Image.Ready
+                    && !bgRoot.wallpaperSafetyTriggered && !bgRoot.wallpaperIsVideo ? wallpaper : null
                 output: bgRoot.modelData.name
                 fullscreen: !!bgRoot.activeWorkspaceWithFullscreen
                 visible: !GlobalStates.screenLocked && bgRoot.visible

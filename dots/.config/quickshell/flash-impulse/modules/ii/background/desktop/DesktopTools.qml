@@ -13,8 +13,6 @@ Rectangle {
     implicitHeight: layout.implicitHeight + 2 * Impulse.gap
     color: Impulse.base
     radius: Impulse.panelRadius
-    border.color: Impulse.line
-    border.width: 1
     opacity: 0
     Component.onCompleted: opacity = 1
     Behavior on opacity { ImpulseMove { time: 165 } }
@@ -102,7 +100,8 @@ Rectangle {
                         readonly property var spec: tools.target.catalog[modelData]
                         Layout.fillWidth: true
                         symbol: spec.icon
-                        label: spec.title
+                        label: toggled && tools.target.backdrop < (spec.minOpacity ?? 0)
+                            ? spec.title + " · " + spec.minOpacity + "%" : spec.title
                         toggled: !!tools.target.draft[modelData]
                         enabled: !(modelData === "clock" && tools.target.legacyClock || modelData === "weather" && tools.target.legacyWeather)
                         onClicked: tools.target.toggle(modelData)

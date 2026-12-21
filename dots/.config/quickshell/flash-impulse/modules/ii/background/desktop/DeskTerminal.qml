@@ -103,18 +103,16 @@ Item {
         text: "<pre style='margin:0'>MMMMMMMM<br>MMMMMMMM</pre>"
         readonly property real rowHeight: Math.max(1, Math.ceil(contentHeight / 2))
     }
-    Rectangle {
-        anchors.fill: parent
-        radius: Impulse.cardRadius
-        color: "transparent"
-        border.color: view.activeFocus && !root.editing ? Impulse.accent : Impulse.line
-    }
     RowLayout {
         id: header
         anchors { top: parent.top; left: parent.left; right: parent.right; margins: Impulse.cardInset }
         height: 28
         spacing: Impulse.iconGap
-        MaterialSymbol { text: "terminal"; iconSize: 18; color: Impulse.accent }
+        MaterialSymbol {
+            text: "terminal"
+            iconSize: 18
+            color: view.activeFocus && !root.editing ? Impulse.accent : Impulse.muted
+        }
         ImpulseText {
             Layout.fillWidth: true
             color: Impulse.ink

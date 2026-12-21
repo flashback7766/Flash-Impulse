@@ -179,23 +179,6 @@ Item {
             onCanceled: root._cancelGesture()
         }
 
-        // Thin highlight border (no background fill)
-        Rectangle {
-            id: borderFrame
-            anchors.fill: parent
-            radius: Impulse.cardRadius
-            color: "transparent"
-            border.width: root._gesturing ? 1.5 : 1
-            border.color: root._gesturing
-                ? Impulse.accent
-                : (dragArea.containsMouse || resizeArea.containsMouse || removeBtn.hovered
-                    ? Qt.alpha(Impulse.accent, 0.78)
-                    : Qt.alpha(Impulse.accent, 0.42))
-            Behavior on border.color {
-                ColorAnimation { duration: Impulse.ms(120) }
-            }
-        }
-
         // Remove button (top-right, large touch target with minimal visual chip)
         ImpulseButton {
             id: removeBtn
@@ -224,10 +207,7 @@ Item {
                     color: removeBtn.down
                         ? Impulse.field
                         : (removeBtn.hovered ? Impulse.warmTint : Qt.alpha(Impulse.card, 0.92))
-                    border.width: 1
-                    border.color: removeBtn.hovered ? Impulse.accent : Impulse.line
                     Behavior on color { ColorAnimation { duration: Impulse.ms(110) } }
-                    Behavior on border.color { ColorAnimation { duration: Impulse.ms(110) } }
 
                     MaterialSymbol {
                         anchors.centerIn: parent
@@ -270,12 +250,7 @@ Item {
                 color: root._mode === 2
                     ? Impulse.warmTint
                     : (resizeArea.containsMouse ? Impulse.surface : Qt.alpha(Impulse.card, 0.92))
-                border.width: 1
-                border.color: (root._mode === 2 || resizeArea.containsMouse)
-                    ? Impulse.accent
-                    : Impulse.line
                 Behavior on color { ColorAnimation { duration: Impulse.ms(110) } }
-                Behavior on border.color { ColorAnimation { duration: Impulse.ms(110) } }
 
                 MaterialSymbol {
                     anchors.centerIn: parent
