@@ -52,7 +52,12 @@ class ShellChecks(unittest.TestCase):
             source = (layout / "Resources.qml").read_text()
             readings = re.findall(r'percentage: ResourceUsage\.(\w+)', source)
             self.assertEqual(readings, ["cpuUsage", "memoryUsedPercentage", "gpuUsage", "vramUsedPercentage"])
-        self.assertIn("ResourceUsage.swapUsed", (bar / "ResourcesPopup.qml").read_text())
+        popup = (bar / "ResourcesPopup.qml").read_text()
+        self.assertIn("sourceComponent: ResourceDetails", popup)
+        details = (bar / "ResourceDetails.qml").read_text()
+        self.assertIn("hasSwap: ResourceUsage.swapTotal > 0", details)
+        self.assertRegex(details, r"Capacity\s*\{\s*visible: root\.hasSwap[^}]*used: ResourceUsage\.swapUsed")
+        self.assertNotIn("ResourceUsage.swapUsed", meters)
 
     def test_power_actions_do_not_kill_apps(self):
         session = (SHELL / "modules/common/functions/Session.qml").read_text()
