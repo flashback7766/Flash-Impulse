@@ -323,8 +323,8 @@ ApplicationWindow {
             name: Translation.tr("Network"),
             icon: "cell_tower",
             category: Translation.tr("Services"),
-            description: Translation.tr("Wi-Fi and Bluetooth polling"),
-            keywords: "network wifi bluetooth interval scan сеть вайфай блютуз сканирование",
+            description: Translation.tr("User agent for HTTP requests from shell services"),
+            keywords: "network http user agent requests сеть запросы заголовок браузер агент",
             component: "modules/settings/pages/Network.qml"
         },
         {

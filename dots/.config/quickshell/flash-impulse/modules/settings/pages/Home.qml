@@ -110,7 +110,7 @@ ContentPage {
         Repeater {
             model: [
                 {text: Translation.tr("Keybinds"), icon: "keyboard", url: ""},
-                {text: Translation.tr("Documentation"), icon: "auto_stories", url: "https://github.com/flashback7766/Flash-Impulse#readme"},
+                {text: Translation.tr("Documentation"), icon: "auto_stories", url: Translation.handbookUrl},
                 {text: Translation.tr("Report an issue"), icon: "north_east", url: "https://github.com/flashback7766/Flash-Impulse/issues"}
             ]
             delegate: ImpulseButton {

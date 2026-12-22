@@ -102,7 +102,7 @@ ContentPage {
         Flow {
             Layout.fillWidth: true
             spacing: Impulse.tightGap
-            LinkButton { glyph: "auto_stories"; label: Translation.tr("Documentation"); url: root.repo + "#readme" }
+            LinkButton { glyph: "auto_stories"; label: Translation.tr("Documentation"); url: Translation.handbookUrl }
             LinkButton { glyph: "bug_report"; label: Translation.tr("Issues"); url: root.repo + "/issues" }
             LinkButton { glyph: "code"; label: Translation.tr("Source"); url: root.repo }
         }

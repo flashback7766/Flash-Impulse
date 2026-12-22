@@ -22,6 +22,10 @@ Singleton {
     property string translationsDir: Quickshell.shellPath("translations")
     property string generatedTranslationsDir: Directories.shellConfig + "/translations"
 
+    readonly property string handbookBase: "https://github.com/flashback7766/Flash-Impulse/blob/main/docs/"
+        + (/^ru(?:[_-]|$)/i.test(languageCode) ? "ru/" : "")
+    readonly property string handbookUrl: handbookBase + "README.md"
+
     property string languageCode: {
         var configLang = Config?.options.language.ui ?? "auto";
 

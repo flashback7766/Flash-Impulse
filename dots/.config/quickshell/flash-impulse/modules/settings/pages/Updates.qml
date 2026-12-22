@@ -43,7 +43,7 @@ ContentPage {
         id: otaSection
         icon: "cloud_download"
         title: Translation.tr("Dotfiles (Flash-Impulse) OTA")
-        description: Translation.tr("Safely updates your system configurations from Git while keeping your local tweaks intact.")
+        description: Translation.tr("Updates files from Git without a backup. Keeps hypr/custom and hypr/monitors.lua. Other matching files can be replaced.")
 
         RippleButtonWithIcon {
             mainText: Translation.tr("Run OTA Update")

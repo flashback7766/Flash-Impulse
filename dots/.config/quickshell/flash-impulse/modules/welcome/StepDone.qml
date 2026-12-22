@@ -55,7 +55,7 @@ ContentPage {
             RippleButtonWithIcon {
                 materialIcon: "auto_stories"
                 mainText: Translation.tr("Documentation")
-                onClicked: Qt.openUrlExternally("https://github.com/flashback7766/Flash-Impulse#readme")
+                onClicked: Qt.openUrlExternally(Translation.handbookUrl)
             }
             RippleButtonWithIcon {
                 materialIcon: "adjust"
