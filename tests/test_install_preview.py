@@ -1,0 +1,62 @@
+"""Exercise the two documented previews with a disposable Arch home."""
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class InstallPreviewTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.home = Path(temp.name)
+        self.repo = self.home / "repo"
+        shutil.copytree(ROOT / "sdata", self.repo / "sdata")
+        for script in ("install.sh", "setup"):
+            shutil.copy2(ROOT / script, self.repo / script)
+        (self.repo / "os-release").write_text("ID=arch\n")
+        (self.repo / "dots/.config/hypr").mkdir(parents=True)
+        (self.repo / "dots/.local/share").mkdir(parents=True)
+        self.config = self.home / ".config/hypr/hyprland.conf"
+        self.config.parent.mkdir(parents=True)
+        self.config.write_text("keep this config\n")
+        self.old = self.config.with_suffix(".conf.old")
+        self.old.write_text("previous backup\n")
+        bin_dir = self.home / "bin"
+        bin_dir.mkdir()
+        # Do not inherit the caller's session, services, keyring or distro.
+        self.env = {"HOME": str(self.home), "PATH": f"{bin_dir}:/usr/bin:/bin", "TERM": "dumb"}
+        for command in ("hyprctl", "sudo", "secret-tool", "git", "pacman", "systemctl", "yay", "rsync"):
+            mock = bin_dir / command
+            mock.write_text('#!/bin/sh\necho "$0 $*" >> "$HOME/calls"\nexit 1\n')
+            mock.chmod(0o700)
+
+    def invoke(self, *args):
+        return subprocess.run(args, cwd=self.repo, env=self.env, stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, timeout=15)
+
+    @unittest.skipIf(os.geteuid() == 0, "Installer rejects root")
+    def test_preview_preserves_hyprland(self):
+        for args in (("./install.sh", "install"), ("./setup", "update")):
+            with self.subTest(args=args):
+                result = self.invoke(*args, "--dry-run")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("[dry-run] mv ", result.stdout)
+                self.assertEqual(self.config.read_text(), "keep this config\n")
+                self.assertEqual(self.old.read_text(), "previous backup\n")
+                self.assertFalse((self.home / ".config/flash-impulse").exists())
+                for call in (self.home / "calls").read_text().splitlines():
+                    self.assertTrue(call.split("/bin/")[-1].startswith(
+                        ("pacman -Qs ", "systemctl --version", "git status ")), call)
+
+    def test_reject_unsupported_previews(self):
+        for args in (("rollback",), ("secrets", "clear", "gemini")):
+            with self.subTest(args=args):
+                result = self.invoke("./install.sh", *args, "--dry-run")
+                self.assertEqual(result.returncode, 2)
+                self.assertFalse((self.home / "calls").exists())

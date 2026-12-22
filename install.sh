@@ -640,7 +640,7 @@ ${TUI_BOLD}COMMANDS${TUI_RST}
 
 ${TUI_BOLD}OPTIONS${TUI_RST}
   -y, --yes            Answer yes to everything; skips the wizard
-      --dry-run        Walk the whole flow without changing anything
+      --dry-run        Preview install steps without applying them (install only)
       --json           Machine-readable output (doctor, backups, secrets list)
   -q, --quiet          Only warnings and errors
       --color <when>   always | never | auto (default: auto)
@@ -759,6 +759,9 @@ main() {
   [[ "${FI_WANT_HELP:-false}" == true ]] && { help_for "${args[0]:-}"; return 0; }
 
   local cmd="${args[0]:-install}"
+  if [[ "$FI_DRY_RUN" == true && ( "$cmd" == rollback || "$cmd" == secrets ) ]]; then
+    die "--dry-run is only supported for install." "$EX_USAGE"
+  fi
   case "$cmd" in
     help)     help_for "${args[1]:-}" ;;
     version)  printf '%s %s\n' "$FI_NAME" "$FI_VERSION" ;;

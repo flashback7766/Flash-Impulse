@@ -29,7 +29,7 @@ while true ; do
   case "$1" in
     -h|--help) showhelp; exit ;;
     -p|--packages) CHECK_PACKAGES=true; shift ;;
-    -n|--dry-run) DRY_RUN=true; shift ;;
+    -n|--dry-run) DRY_RUN=true; ask=false; shift ;;
     -f|--force) ask=false; shift ;;
     --skip-pull) UPDATE_SKIP_PULL=true; shift ;;
     --skip-backup) SKIP_BACKUP=true; shift ;;

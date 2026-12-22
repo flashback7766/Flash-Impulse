@@ -238,7 +238,11 @@ fi
 v gen_firstrun
 v dedup_and_sort_listfile "${INSTALLED_LISTFILE}" "${INSTALLED_LISTFILE}"
 
-# Prevent hyprland from not fully loaded
+# Both the installer and the update command use this deployment step.
+if [[ "$DRY_RUN" == true ]]; then
+  echo "[dry-run] hyprctl reload"
+  return 0
+fi
 sleep 1
 try hyprctl reload
 
