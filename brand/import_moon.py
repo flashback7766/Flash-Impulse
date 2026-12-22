@@ -101,8 +101,19 @@ def previews(surface, folder, index):
     import numpy as np
     from PIL import Image
 
-    tile = surface.crop((640, 1168, 3456, 2928))
-    tile.thumbnail((640, 400), Image.Resampling.LANCZOS)
+    # Roll of each chart after the model's final Y-X-Z rotation, and
+    # distance to its near surface. Match the default 16:10 desktop lens.
+    roll, depth = ((-161.5, 6.08), (5.5, 5.20), (17.9, 5.37),
+                   (-91.6, 5.60), (-56.2, 6.93))[index - 1]
+    span = SITES[index - 1]
+    focal = 1.07 * max(5.715026, 1.18 * np.hypot(1.6, 1) * np.sqrt(depth**2 - 1) / span)
+    step = surface.width * (depth - 1) / (400 * span * focal)
+    c, s = np.cos(np.radians(roll)) * step, np.sin(np.radians(roll)) * step
+    mid = surface.width / 2
+    # Downsample the crop after rotation to retain fine crater edges.
+    matrix = (c/2, s/2, mid - 320*c - 200*s, -s/2, c/2, mid + 320*s - 200*c)
+    tile = surface.transform((1280, 800), Image.Transform.AFFINE, matrix, Image.Resampling.BILINEAR)
+    tile = tile.resize((640, 400), Image.Resampling.LANCZOS)
     rgb = np.asarray(tile, dtype=np.float32) / 255
     y, x = np.mgrid[-0.5:0.5:400j, -0.8:0.8:640j]
     shade = np.clip((x - 0.62 * y + 0.85) / 1.57, 0, 1)[..., None]
@@ -110,8 +121,91 @@ def previews(surface, folder, index):
     day = (np.sqrt(rgb) * 0.93 + [0.17, 0.175, 0.18]) * ([1.01, 1, 0.97] + shade * [-0.07, -0.02, 0.06])
     night = rgb * [0.64, 0.70, 0.78] * (0.78 + 0.47 * shade) + [0.008, 0.015, 0.028]
     for name, image in (("light", day), ("dark", night)):
-        data = np.clip(image * 255, 0, 255).astype("uint8")
+        vignette = 1 - (0.6 if name == "dark" else 0.09) * ((x/1.6)**2 + y**2)
+        data = np.clip(image * vignette[..., None] * 255, 0, 255).astype("uint8")
         Image.fromarray(data).save(folder / f"preview-{index}-{name}.jpg", quality=91)
+
+
+def satellite(archive, folder):
+    """Bake the optional spacecraft's three rotation arcs into a small RGBA atlas.
+
+    Each tile is depth-tested from the original 3D mesh. The shader handles
+    the projection, trajectory, occlusion and sub-frame interpolation at runtime.
+    No extra 3D engine or persistent video decoder is required by the shell.
+    """
+    import numpy as np
+    from PIL import Image
+
+    data = archive.read("assets/models/satellite_converted.filamesh")
+    layout = struct.unpack_from("<16I", data, 40)
+    count, size, short_indices, indices, _ = layout[11:]
+    if (data[:8] != b"FILAMESH" or (count, short_indices, indices) != (1096, 1, 2142)
+            or layout[0] != 2 or layout[7] != 20 * count or size != count * 24):
+        raise ValueError("Unexpected satellite mesh")
+    vertices = np.frombuffer(data, "<f2", count * 4, 104).reshape(-1, 4)[:, :3].astype(float)
+    vertices[:, 0] *= -1
+    uv = np.frombuffer(data, "<i2", count * 2, 104 + layout[7]).reshape(-1, 2) / 32767.0
+    uv[:, 1] = 1 - uv[:, 1]
+    faces = np.frombuffer(data, "<u2", indices, 104 + size).reshape(-1, 3)
+    pixels = np.asarray(texture(archive, "satellite_basecolor", (1024, 1024)))
+    tile = 128
+    samples = tile * 2
+    atlas = Image.new("RGBA", (12 * tile, 8 * tile))
+
+    # Unit quaternions at the three waypoints and the resting orientation.
+    rotations = np.array([
+        [-.3464557, -.8431506, -.1117276, -.3957050],
+        [-.3405987, -.8889816, -.1102629, -.2855632],
+        [-.3782676, -.8477017, -.1188452, .3524078],
+        [-.4507103, -.8115077, -.0876786, .3614249],
+    ])
+    keys = [0, 8, 80, 95]
+    for i in range(96):
+        leg = 0 if i < keys[1] else 1 if i < keys[2] else 2
+        a, b = rotations[leg:leg + 2]
+        f = (i - keys[leg]) / (keys[leg + 1] - keys[leg])
+        angle = np.arccos(a @ b)
+        q = (np.sin((1 - f) * angle) * a + np.sin(f * angle) * b) / np.sin(angle)
+        v = vertices + 2 * np.cross(q[:3], np.cross(q[:3], vertices) + q[3] * vertices)
+        v[:, 1] *= -1
+        v = (v / .12 + .5) * samples - .5
+        frame = np.zeros((samples, samples, 4), dtype=np.uint8)
+        depth = np.full((samples, samples), np.inf)
+        triangles = v[faces]
+        lower = np.maximum(0, np.ceil(triangles.min(axis=1))).astype(int)
+        upper = np.minimum(samples, np.floor(triangles.max(axis=1)) + 1).astype(int)
+        normals = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
+        normals /= np.maximum(1e-9, np.linalg.norm(normals, axis=1, keepdims=True))
+        light = .52 + .76 * np.abs(normals @ [.72, .43, .54])
+        for j, (p, b, c) in enumerate(triangles):
+            x0, y0 = lower[j, :2]
+            x1, y1 = upper[j, :2]
+            if x1 <= x0 or y1 <= y0:
+                continue
+            dx, dy, dz = b - p
+            ex, ey, ez = c - p
+            det = dx * ey - dy * ex
+            if abs(det) < 1e-7:
+                continue
+            x = np.arange(x0, x1) - p[0]
+            y = np.arange(y0, y1)[:, None] - p[1]
+            u = (x * ey - y * ex) / det
+            w = (y * dx - x * dy) / det
+            z = p[2] + u * dz + w * ez
+            region = depth[y0:y1, x0:x1]
+            mask = (u >= 0) & (w >= 0) & (u + w <= 1) & (z < region)
+            if not mask.any():
+                continue
+            region[mask] = z[mask]
+            st, end, tip = uv[faces[j]]
+            coords = st + u[mask, None] * (end - st) + w[mask, None] * (tip - st)
+            tx, ty = np.clip(coords * 1024, 0, 1023).astype(int).T
+            rgb = pixels[ty, tx].copy()
+            rgb[:, :3] = np.minimum(255, rgb[:, :3] * light[j])
+            frame[y0:y1, x0:x1][mask] = rgb
+        small = Image.fromarray(frame).resize((tile, tile), Image.Resampling.LANCZOS)
+        atlas.paste(small, ((i % 12) * tile, (i // 12) * tile))
+    atlas.save(folder / "satellite.png")
 
 
 def prepare(archive, folder):
@@ -139,7 +233,9 @@ def prepare(archive, folder):
         previews(surface, folder, index)
         sites.append(site)
         del surface
-    return {"version": LAYOUT, "sites": sites}
+    print("Rendering spacecraft", flush=True)
+    satellite(archive, folder)
+    return {"version": LAYOUT, "sites": sites, "satellite": True}
 
 
 def install(package, directory):

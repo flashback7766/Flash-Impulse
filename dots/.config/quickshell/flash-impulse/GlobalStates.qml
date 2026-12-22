@@ -61,7 +61,7 @@ Singleton {
     property bool desktopSuspended: false
     property real desktopReveal: 1
     // One continuous camera across the desktop, lock and release surfaces.
-    property point moonCamera: Qt.point(0, 0)
+    property var moonCamera: null
     // The animation can finish while the shell is unloading singletons.
     // Keep the bar's short smoothstep independent of their teardown order.
     readonly property real barReveal: {

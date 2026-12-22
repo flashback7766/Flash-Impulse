@@ -3,6 +3,7 @@ import QtQuick
 import qs
 import qs.modules.common
 import qs.services
+import "MoonMotion.js" as Moon
 
 // A static scene until an input or session transition changes a uniform.
 // Cache the result so a music widget doesn't repaint the shader on every frame.
@@ -62,19 +63,54 @@ ShaderEffect {
     readonly property real siteMix: maps.blend
     readonly property bool lunar: WallpaperSource.moon && maps.ready && !!maps.site
     readonly property bool loadingMoon: WallpaperSource.moon && !lunar && !maps.failed
-    property point viewpoint: GlobalStates.moonCamera
+    property var viewpoint: GlobalStates.moonCamera
     property real softness: 0
+    property vector4d clockArea: Qt.vector4d(0, 0, 0, 0)
+    property real clockShade: 0
     readonly property real moonZoom: Math.max(1, Math.min(2, Config.options.background.parallax.workspaceZoom))
-    readonly property real altitude: lunar ? viewpoint.x : 0
-    readonly property real distant: lunar ? viewpoint.y : 0
+    readonly property var homeView: Moon.desktop(maps.surface.number)
+    readonly property var scene: lunar && viewpoint?.x > 0 ? viewpoint : homeView
+    readonly property real altitude: scene.x
+    readonly property real distant: scene.y
+    readonly property vector4d attitude: scene.spin
+    readonly property vector4d illumination: scene.sun
+    readonly property vector3d planet: Qt.vector3d(scene.center.x, -scene.center.y, scene.eye + scene.center.z)
+    readonly property real focal: .5 / Math.tan(scene.fov * Math.PI / 360)
+    readonly property real homeDepth: homeView.eye + homeView.center.z
+
+    // A crossfade keeps both projections. Reusing the incoming site's
+    // coordinates would visibly spin the old chart on the first frame.
+    readonly property var oldSite: WallpaperSource.sites[previous.number - 1]
+    readonly property var oldView: Moon.desktop(previous.number)
+    readonly property vector4d oldAttitude: oldView.spin
+    readonly property vector4d oldPlanet: Qt.vector4d(oldView.center.x, -oldView.center.y,
+        oldView.eye + oldView.center.z, oldSite?.span ?? 1)
+    readonly property vector3d oldEast: axis(oldSite, 0)
+    readonly property vector3d oldCenter: axis(oldSite, 2)
+
+    Image {
+        id: spacecraft
+        visible: false
+        asynchronous: true
+        mipmap: true
+        source: root.lunar && root.scene.craft && WallpaperSource.hasSatellite
+            ? "file://" + WallpaperSource.moonDir + "/satellite.png" : ""
+    }
+    property var satellite: spacecraft.status === Image.Ready ? spacecraft : maps.globe
+    readonly property vector4d orbiting: {
+        const c = scene.craft
+        return c && spacecraft.status === Image.Ready
+            ? Qt.vector4d(c.pos.x, -c.pos.y, c.pos.z, c.scale) : Qt.vector4d(0, 0, 0, 0)
+    }
+    readonly property real tile: scene.craft?.tile ?? 0
     readonly property real siteSpan: maps.site?.span ?? 1
-    function axis(index: int): vector3d {
-        const v = maps.site?.basis[index]
+    function axis(site: var, index: int): vector3d {
+        const v = site?.basis[index]
         return v ? Qt.vector3d(v[0], v[1], v[2]) : Qt.vector3d(0, 0, 0)
     }
-    readonly property vector3d siteEast: axis(0)
-    readonly property vector3d siteSouth: axis(1)
-    readonly property vector3d siteCenter: axis(2)
+    readonly property vector3d siteEast: axis(maps.site, 0)
+    readonly property vector3d siteSouth: axis(maps.site, 1)
+    readonly property vector3d siteCenter: axis(maps.site, 2)
 
     fragmentShader: Qt.resolvedUrl(lunar ? "moon.frag.qsb" : "orbit.frag.qsb")
 }

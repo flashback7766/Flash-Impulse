@@ -26,17 +26,19 @@ Singleton {
         watchChanges: true
         onFileChanged: reload()
     }
-    readonly property var sites: {
+    readonly property var lunarData: {
         try {
             const data = JSON.parse(manifest.text() || "{}")
             if (data.version === 1 && Array.isArray(data.sites) && data.sites.length === 5
                 && data.sites.every(s => Number.isFinite(s?.span) && s.span >= 0.5 && s.span <= 1.5
                     && Array.isArray(s.basis) && s.basis.length === 3
                     && s.basis.every(v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite))))
-                return data.sites
+                return data
         } catch (_) {}
-        return []
+        return null
     }
+    readonly property var sites: lunarData?.sites ?? []
+    readonly property bool hasSatellite: lunarData?.satellite === true
     readonly property int moonSite: Config.options.background.moonSite
     readonly property bool moon: live && moonSite > 0 && moonSite <= sites.length
     // A static consumer (thumbnail, color sampler or software renderer)

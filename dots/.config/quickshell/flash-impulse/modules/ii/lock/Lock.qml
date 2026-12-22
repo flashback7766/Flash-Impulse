@@ -59,6 +59,7 @@ LockScreen {
     property var desktopTilts: ({})
     property real desktopLevel: 0
     property var revealOutputs: []
+    property var clientOutputs: []
     readonly property real reveal: Impulse.phase(GlobalStates.desktopReveal, 0, 0.74)
     onRevealChanged: if (reveal === 1 && revealOutputs.length) revealOutputs = []
 
@@ -171,9 +172,10 @@ LockScreen {
             // Let those last public indicators finish fading on the lock.
             // Pre-map the last frame behind the lock after successful auth.
             // A layer created after protocol release is one frame too late.
-            if (WallpaperSource.animateLock && GlobalStates.desktopReveal === 0)
-                revealOutputs = WallpaperSource.moon ? Quickshell.screens.map(s => s.name)
-                    : [...new Set(DesktopClocks.windowShapes().map(w => w.output))]
+            if (WallpaperSource.animateLock && GlobalStates.desktopReveal === 0) {
+                clientOutputs = [...new Set(DesktopClocks.windowShapes().map(w => w.output))]
+                revealOutputs = WallpaperSource.moon ? Quickshell.screens.map(s => s.name) : clientOutputs
+            }
         } else if (GlobalStates.screenLocked) {
             const remaining = 1 - release
             pose = Qt.point(lockedPhase * remaining, ambientPhase * remaining)
@@ -191,7 +193,12 @@ LockScreen {
         LazyLoader {
             id: coverLoader
             required property ShellScreen modelData
-            active: !!modelData && (root.preparing || (root.reveal < 1 && root.revealOutputs.includes(modelData.name)))
+            // The first desktop buffer after unlock may still show the old
+            // landing. Cover it, then stop double-compositing a moving moon.
+            // Windows retain the full reveal on their own output.
+            readonly property real reveal: root.clientOutputs.includes(modelData?.name)
+                ? root.reveal : Impulse.phase(GlobalStates.desktopReveal, .085, .23)
+            active: !!modelData && (root.preparing || (reveal < 1 && root.revealOutputs.includes(modelData.name)))
             component: PanelWindow {
                 id: cover
                 screen: coverLoader.modelData
@@ -210,7 +217,7 @@ LockScreen {
                     ambient: 0
                     frozen: true
                     layer.enabled: true
-                    opacity: root.preparing ? (root.fadingOutputs.includes(output) ? root.veil : 0) : 1 - root.reveal
+                    opacity: root.preparing ? (root.fadingOutputs.includes(output) ? root.veil : 0) : 1 - coverLoader.reveal
                 }
             }
         }
@@ -234,6 +241,9 @@ LockScreen {
 
     MoonCamera {
         id: camera
+        site: WallpaperSource.moonSite
+        enableDrift: !GameMode.saving
+        enableFlyby: WallpaperSource.hasSatellite && !GameMode.saving
         activeScene: WallpaperSource.moon
         durationScale: WallpaperSource.lockMs(1000) / 1000
     }
@@ -242,8 +252,8 @@ LockScreen {
         target: GlobalStates
         property: "moonCamera"
         // Do not redraw a hidden wallpaper while the secure surface moves.
-        value: !GlobalStates.screenLocked ? camera.position
-            : root.leaving && camera.cut ? camera.handoff : Qt.point(0, 0)
+        value: !GlobalStates.screenLocked ? camera.frame
+            : root.leaving && camera.cut ? camera.handoff : null
     }
     Connections {
         target: camera
@@ -318,7 +328,7 @@ LockScreen {
             output: surface.output
             departure: root.departure.filter(part => part.output === surface.output)
             desktopLevel: root.desktopLevel
-            viewpoint: camera.position
+            viewpoint: camera.frame
             desktopTilt: root.desktopTilts[surface.output] ?? Qt.vector2d(0, 0)
             locked: root.lockedPhase * (1 - root.release)
             ambient: root.ambientPhase * (1 - root.release)

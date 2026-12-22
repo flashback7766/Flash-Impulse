@@ -79,11 +79,12 @@ DeskArea {
     readonly property real faceScale: continuousFace ? fit : Math.min(1.2, fit)
     // A light desktop needs the opposite ink as the sky darkens. Preserve
     // the shape of each digit as its fill passes through the sky's luminance.
+    property real skyPhase: ambient
     readonly property bool invertInk: ink.hslLightness < 0.5
-    readonly property real recolor: continuousFace ? Impulse.phase(ambient, invertInk ? 0.30 : 0.12, invertInk ? 0.47 : 0.92) : 0
+    readonly property real recolor: continuousFace ? Impulse.phase(skyPhase, invertInk ? 0.30 : 0.12, invertInk ? 0.47 : 0.92) : 0
     readonly property real contour: invertInk ? 4 * recolor * (1 - recolor) : 0
     // A replacement dial and its outgoing face always add up to one.
-    readonly property real replacement: continuousFace ? 0 : Impulse.phase(ambient, 0.29, 0.55)
+    readonly property real replacement: continuousFace ? 0 : Impulse.phase(skyPhase, 0.29, 0.55)
     readonly property bool onDesktop: useClassic ? !classic.showOnlyWhenLocked : !!placement
     opacity: onDesktop ? 1 : Math.min(1, locked + phase)
     function blend(from: color, to: color): color {

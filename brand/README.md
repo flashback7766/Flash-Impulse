@@ -50,9 +50,22 @@ qs -c flash-impulse ipc call desktop restart
 
 The importer reads the ASTC textures and [Filament mesh layout](https://github.com/google/filament/blob/main/libs/filameshio/include/filameshio/filamesh.h)
 as data. It never launches the Android app. The globe, five 4096 × 4096
-terrain maps and theme previews occupy about 56 MiB under
+terrain maps, spacecraft atlas and theme previews occupy about 56 MiB under
 `${XDG_DATA_HOME:-~/.local/share}/flash-impulse/moon/`. Only the selected
 terrain map is needed at rest. Qt scales it to the display.
+
+If you imported Moon before the flight animations were added, the camera
+works with your existing maps. Repeat the import to update the previews and
+enable occasional satellite flybys on the lock screen. The importer renders
+the 3D model into a small atlas so the shell needs no extra 3D runtime.
+Power saving skips flybys.
+
+The camera uses the package's rotation order, five landing positions,
+15 lock angles and separate lens and distance tracks. The desktop renderer
+adapts the framing to the monitor, keeps the clock readable in both palettes
+and estimates lunar phase locally on each entry to AOD. It samples a single
+timeline for all screens, including when a wake interrupts another transition.
+The scene stops updating when the movement settles.
 
 Choose a built-in wallpaper under **Settings → Appearance → Wallpaper**.
 With **Interactive wallpaper** enabled, the gallery lets you switch scenes.

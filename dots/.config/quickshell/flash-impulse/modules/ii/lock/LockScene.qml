@@ -15,7 +15,7 @@ Item {
     required property real ambient
     property bool interactive: false
     property bool frozen: false
-    property point viewpoint: GlobalStates.moonCamera
+    property var viewpoint: GlobalStates.moonCamera
     property point aim: Qt.point(width / 2, height / 2)
     function ripple(at) {
         if (interactive && orbit.item) orbit.item.ripple(at.x - landscape.x, at.y - landscape.y)
@@ -64,6 +64,11 @@ Item {
                 framing: root.framing
                 viewpoint: root.viewpoint
                 softness: root.blur
+                // Ease the exposure just under the dial when a bright
+                // crater passes behind it. Follow a custom clock position.
+                clockArea: Qt.vector4d(clock.x + clock.cx, clock.y + clock.cy,
+                    clock.box.w, clock.box.h)
+                clockShade: lunar && !clock.invertInk ? root.activeLock * (1 - clock.tint) : 0
                 interactive: root.interactive
                 pointer: Qt.vector2d(depthX + (root.desktopTilt.x - depthX) * root.handoff,
                     depthY + (root.desktopTilt.y - depthY) * root.handoff)
@@ -140,6 +145,8 @@ Item {
         output: root.output
         locked: root.activeLock
         ambient: root.ambient
+        skyPhase: root.live && WallpaperSource.moon && !root.dark
+            ? Impulse.phase(root.viewpoint?.y ?? 0, .13, .84) : root.ambient
         dark: root.dark
         statusVisible: root.interactive && !Config.options.lock.minimal
     }
