@@ -375,6 +375,7 @@ main() {
     color_flag=""
     color=""
     noswitch_flag=""
+    local color_requested=""
 
     set_accent_color() {
         local color="$1"
@@ -421,6 +422,7 @@ main() {
                 shift 2
                 ;;
             --color)
+                color_requested=1
                 if [[ "$2" =~ ^#?[A-Fa-f0-9]{6}$ ]]; then
                     set_accent_color "$2"
                     shift 2
@@ -521,10 +523,12 @@ main() {
         type_flag="auto"
     fi
 
-    # Only prompt for wallpaper if not using --color and not using --noswitch and no imgpath set
-    if [[ -z "$imgpath" && -z "$color_flag" && -z "$noswitch_flag" ]]; then
+    # A stored accent is not an explicit --color operation. Choosing a
+    # wallpaper must still open the picker and cancel must leave it intact.
+    if [[ -z "$imgpath" && -z "$color_requested" && -z "$noswitch_flag" ]]; then
         cd "$(xdg-user-dir PICTURES)/Wallpapers/showcase" 2>/dev/null || cd "$(xdg-user-dir PICTURES)/Wallpapers" 2>/dev/null || cd "$(xdg-user-dir PICTURES)" || return 1
-        imgpath="$(kdialog --getopenfilename . --title 'Choose wallpaper')"
+        imgpath="$(kdialog --getopenfilename . --title 'Choose wallpaper')" || return 0
+        [[ -n "$imgpath" ]] || return 0
     fi
 
     if [[ -n "$imgpath" && -z "$noswitch_flag" ]]; then

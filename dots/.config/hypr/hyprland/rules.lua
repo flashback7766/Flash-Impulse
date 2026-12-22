@@ -13,6 +13,9 @@ hl.window_rule({match = {title = "^(Select a File)(.*)$" },                  cen
 hl.window_rule({match = {title = "^(Select a File)(.*)$" },                  float = true})
 hl.window_rule({match = {title = "^(Choose wallpaper)(.*)$" },               center = true})
 hl.window_rule({match = {title = "^(Choose wallpaper)(.*)$" },               float = true})
+-- switchwall launches KDialog without a transient parent. Settings and
+-- Welcome are pinned, so only this picker needs the same stacking level.
+hl.window_rule({match = {class = "^org[.]kde[.]kdialog$", title = "^(Choose wallpaper)(.*)$" }, pin = true})
 hl.window_rule({match = {title = "^(Choose wallpaper)(.*)$" },               size = {"(monitor_w*0.60)", "(monitor_h*0.65)"} })
 hl.window_rule({match = {title = "^(Open Folder)(.*)$" },                    center = true})
 hl.window_rule({match = {title = "^(Open Folder)(.*)$" },                    float = true})
