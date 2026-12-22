@@ -16,7 +16,14 @@ class InstallPreviewTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.home = Path(temp.name)
         self.repo = self.home / "repo"
-        shutil.copytree(ROOT / "sdata", self.repo / "sdata")
+        # Local package builds can contain gigabytes of untracked source
+        # trees. Only stage the scripts and manifests needed by the preview.
+        for group in ("lib", "subcmd-install", "subcmd-update", "dist-arch", "dist-fedora"):
+            target = self.repo / "sdata" / group
+            target.mkdir(parents=True)
+            for path in (ROOT / "sdata" / group).iterdir():
+                if path.suffix == ".sh" or path.name in ("outdate-detect-mode", "feddeps.toml"):
+                    shutil.copy2(path, target / path.name)
         for script in ("install.sh", "setup"):
             shutil.copy2(ROOT / script, self.repo / script)
         (self.repo / "os-release").write_text("ID=arch\n")
