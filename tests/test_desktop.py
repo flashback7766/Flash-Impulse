@@ -79,6 +79,17 @@ class DisplayTests(TestCase):
 
 
 class GuardTests(TestCase):
+    def test_power_stays_with_logind(self):
+        # An E14 emits a single synthetic KEY_POWER pair after a hold.
+        # Treating that pair as a tap suppresses the normal shutdown.
+        hypr = ROOT / "hypr/hyprland"
+        bindings = (hypr / "keybinds.lua").read_text()
+        self.assertNotIn('hl.bind("XF86PowerOff"', bindings)
+        self.assertNotIn('hl.bind("code:124"', bindings)
+        self.assertNotIn("power-key.sh", (hypr / "execs.lua").read_text())
+        self.assertIn('hl.bind("SUPER + ALT + L", hl.dsp.exec_cmd(ambientLock)', bindings)
+        self.assertIn("lock aod || loginctl lock-session", bindings)
+
     def test_bindings(self):
         files = [ROOT / "hypr" / subdir / "keybinds.lua" for subdir in ("hyprland", "custom")]
         text = "".join(p.read_text() for p in files).replace(" ", "")

@@ -1,16 +1,6 @@
--- A live update must claim Power as well. Initial config evaluation runs
--- before the compositor has published its PID, so defer only that first run.
-local function claimPowerKey()
-    hl.exec_cmd("$HOME/.config/hypr/hyprland/scripts/power-key.sh")
-end
-local instance = os.getenv("HYPRLAND_INSTANCE_SIGNATURE")
-if instance and is_file_exists(os.getenv("XDG_RUNTIME_DIR") .. "/hypr/" .. instance .. "/hyprland.lock") then
-    claimPowerKey()
-else
-    hl.on("hyprland.start", claimPowerKey)
-end
-
+-- put former exec-once commands inside the func and former exec commands outside
 hl.on("hyprland.start", function ()
+
     -- Bar, wallpaper
     hl.exec_cmd("$HOME/.config/hypr/hyprland/scripts/start_geoclue_agent.sh")
     hl.exec_cmd("$HOME/.config/hypr/hyprland/scripts/flash-shell.py")
