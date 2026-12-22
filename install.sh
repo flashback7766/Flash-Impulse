@@ -309,7 +309,7 @@ fi_secrets_list() {
     printf '}\n'
     return 0
   fi
-  ui_title "Stored API keys"
+  ui_title "Installer CLI keys (separate from the AI sidebar)"
   for p in "${FI_PROVIDERS[@]}"; do
     if fi_secret_has "$p"; then
       printf '  %b✓%b %-10s stored\n' "$TUI_OK" "$TUI_RST" "$p"
@@ -370,7 +370,7 @@ fi_doctor() {
     fi
   done
 
-  ui_title "API keys"
+  ui_title "Installer CLI keys (optional, separate from the AI sidebar)"
   for p in "${FI_PROVIDERS[@]}"; do
     if fi_secret_has "$p"; then
       printf '  %b✓%b %-14s stored\n' "$TUI_OK" "$TUI_RST" "$p"
@@ -485,7 +485,7 @@ fi_wizard() {
   else
     TUI_PAGE_LINE+=("${TUI_DIM}Existing custom configs are kept as they are.${TUI_RST}")
   fi
-  TUI_PAGE_LINE+=("${TUI_DIM}A timestamped backup is taken before anything changes.${TUI_RST}")
+  TUI_PAGE_LINE+=("${TUI_DIM}Only selected paths are backed up. See docs/installation.md.${TUI_RST}")
   [[ "$FI_DRY_RUN" == true ]] \
     && TUI_PAGE_LINE+=("${TUI_WARN}Dry run — nothing will actually be written.${TUI_RST}")
 
@@ -584,7 +584,7 @@ fi_install() {
   fi
 
   mkdir -p "$FI_STATE_DIR"
-  ui_step "Backing up existing configs"
+  ui_step "Backing up selected config directories"
   fi_backup_create
   fi_do_migration
 
@@ -611,9 +611,10 @@ fi_install() {
   ui_say ""
   ui_ok "${TUI_BOLD}Done.${TUI_RST}"
   ui_title "Next"
-  ui_say "  • Store an AI key      ./install.sh secrets set gemini"
+  ui_say "  • Desktop handbook     docs/README.md or docs/ru/README.md"
+  ui_say "  • AI sidebar           Super+A, then Ctrl+M → Providers"
   ui_say "  • Claude Code backend  install the \"claude\" CLI, then ./install.sh doctor"
-  ui_say "  • Something broke      ./install.sh rollback"
+  ui_say "  • Recovery             docs/desktop-recovery.md and ./install.sh backups"
   ui_say ""
 }
 
@@ -626,20 +627,20 @@ help_main() {
 ${TUI_BOLD}USAGE${TUI_RST}
   ./install.sh [<command>] [<options>]
 
-  With no command it installs; on a terminal that means the full-screen
-  wizard, elsewhere a plain non-interactive run.
+  With no command, installation opens a wizard on a terminal.
+  Without a terminal, all components are selected.
 
 ${TUI_BOLD}COMMANDS${TUI_RST}
   install              Install the desktop (default)
-  doctor               Check distro, tools, keys and install state
+  doctor               Check distro, tools, CLI keys and install state
   backups              List the backups taken before each install
   rollback [<id>]      Restore configs from a backup, newest if no id
-  secrets <sub>        Manage API keys in the system keyring
+  secrets <sub>        Manage CLI keys separately from the AI sidebar
   version              Print the version
   help [<command>]     Help for a command
 
 ${TUI_BOLD}OPTIONS${TUI_RST}
-  -y, --yes            Answer yes to everything; skips the wizard
+  -y, --yes            Skip the wizard and engine confirmations
       --dry-run        Preview install steps without applying them (install only)
       --json           Machine-readable output (doctor, backups, secrets list)
   -q, --quiet          Only warnings and errors
@@ -660,17 +661,15 @@ help_install() {
 
   ./install.sh install [-y] [--dry-run]
 
-  On a terminal, opens a wizard: pick components with the arrow keys and
-  space, choose what happens to an existing install, then review before
-  anything is written. Execution itself always happens on the normal
-  terminal, because package managers need to show their output and may ask
-  for a sudo password.
+  Use the arrow keys and Space in the wizard to select components.
+  Package managers and sudo may still prompt during installation.
 
-  A timestamped backup of every config directory the install can touch is
-  taken first; ./install.sh rollback puts it back.
+  Back up your files first. Deployment can replace entire directories,
+  including ~/.config/quickshell. Only selected paths get a timestamped
+  backup. See docs/installation.md for coverage and rollback limits.
 
-  -y, --yes     No wizard: install everything, keep existing custom configs.
-      --dry-run Walk the engine without writing anything.
+  -y, --yes     Skip the wizard, install everything and keep hypr/custom.
+      --dry-run Preview the selected steps without applying them.
 "
 }
 
@@ -684,9 +683,9 @@ help_secrets() {
 
   Providers: ${FI_PROVIDERS[*]}
 
-  Keys are stored through libsecret, so they live in the login keyring
-  rather than in a dotfile. \"get\" prints the raw key on stdout so it can
-  be piped; everything else is for humans.
+  These libsecret entries belong to the installer CLI. Configure the AI
+  sidebar through Super+A, then Ctrl+M → Providers. See AI_SIDEBAR.md.
+  The get command prints the raw key. Keep it out of logs and reports.
 "
 }
 
@@ -696,7 +695,8 @@ help_rollback() {
   ./install.sh rollback [<id>]
 
   With no id, the newest backup is used. Ids come from ./install.sh backups.
-  Only the paths recorded in that backup's MANIFEST are touched.
+  Whole directories listed in the backup MANIFEST are replaced.
+  Save newer changes first. Packages, groups and services stay as they are.
 "
 }
 

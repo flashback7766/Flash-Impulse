@@ -3,14 +3,15 @@
 showhelp(){
 printf "Syntax: %s update [OPTIONS]...
 
-Thin update: pull the latest commit and re-deploy config files. Because file
-deployment is idempotent, this is all a normal update needs — no bespoke sync
-engine. Package updates are opt-in with --packages.
+Fast-forward the checkout and re-deploy files. This can replace whole
+directories including ~/.config/quickshell. Back up your files first.
+Updates use conflict backups, separate from ./install.sh snapshots.
+See docs/installation.md for coverage and rollback limits.
 
 Options:
   -h, --help        Show this help message
   -p, --packages    Also (re)install/update dependencies (runs install step 1)
-  -n, --dry-run     Walk the flow without changing anything
+  -n, --dry-run     Preview the current checkout without pulling or deploying
   -f, --force       Non-interactive (don't confirm each command)
       --skip-pull   Don't 'git pull'; just re-deploy what's already checked out
       --skip-backup Don't back up clashing files before deploying

@@ -36,8 +36,8 @@ Subcommands:
 For each <subcommand>, use -h for details:
   $0 <subcommand> -h
 
-${STY_FAINT}Tip: ./install.sh is the recommended front-end (component selection, backup/rollback,
-API-key keyring, doctor). This CLI drives the same engine directly.${STY_RST}
+${STY_FAINT}Use ./install.sh for component selection, snapshots and rollback.
+This CLI runs the engine directly. See docs/installation.md for backup coverage.${STY_RST}
 "
 }
 case $1 in

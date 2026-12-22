@@ -3,12 +3,13 @@
 showhelp(){
 printf "Syntax: $0 install [OPTIONS]...
 
-Idempotent installation for dotfiles.
+Deploy the selected components. Back up your files first.
+See docs/installation.md for paths that can be replaced.
 
 Options for install:
   -h, --help                Print this help message and exit
   -f, --force               (Dangerous) Force mode without any confirm
-  -F, --fisrtrun            Act like it is the first run
+  -F, --firstrun            Act like it is the first run
   -c, --clean               Clean the build cache first
       --skip-allgreeting    Skip the whole process greeting
       --skip-alldeps        Skip the whole process installing dependency
@@ -23,8 +24,8 @@ Options for install:
       --skip-hyprland-entry Skip installing the entry config for Hyprland
       --skip-fish           Skip installing the config for Fish
       --skip-fontconfig     Skip installing the config for fontconfig
-      --skip-miscconf       Skip copying the dirs and files to \".configs\" except for
-                            Quickshell, Fish and Hyprland
+      --skip-miscconf       Skip copying the dirs and files to \".config\" except for
+                            Quickshell, Fish, fontconfig and Hyprland
       --core                Alias of --skip-{plasmaintg,fish,miscconf,fontconfig}
       --fontset <set>       Use a set of pre-defined font and config (currently only fontconfig).
                             Possible values of <set>: $(ls -A ${REPO_ROOT}/dots-extra/fontsets)
