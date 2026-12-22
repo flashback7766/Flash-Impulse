@@ -1,4 +1,4 @@
-"""Exercise the two documented previews with a disposable Arch home."""
+"""Exercise the documented previews with disposable homes and mocked tools."""
 import os
 from pathlib import Path
 import shutil
@@ -53,6 +53,19 @@ class InstallPreviewTests(unittest.TestCase):
                 for call in (self.home / "calls").read_text().splitlines():
                     self.assertTrue(call.split("/bin/")[-1].startswith(
                         ("pacman -Qs ", "systemctl --version", "git status ")), call)
+
+    @unittest.skipIf(os.geteuid() == 0, "Installer rejects root")
+    def test_fedora_preview_has_no_dnf_transaction(self):
+        (self.repo / "os-release").write_text("ID=fedora\n")
+        for tool, output in (("dnf", "Transaction ID : 1"), ("yq", "[]"), ("jq", "")):
+            mock = self.home / "bin" / tool
+            mock.write_text(f'#!/bin/sh\necho "$0 $*" >> "$HOME/calls"\necho "{output}"\n')
+            mock.chmod(0o700)
+        result = self.invoke("./install.sh", "install", "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("dnf install createrepo_c", result.stdout)
+        self.assertFalse((self.repo / "sdata/dist-fedora/user_data.yaml").exists())
+        self.assertNotIn("/bin/dnf ", (self.home / "calls").read_text())
 
     def test_reject_unsupported_previews(self):
         for args in (("rollback",), ("secrets", "clear", "gemini")):

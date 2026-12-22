@@ -14,6 +14,11 @@ deps_data_file="${REPO_ROOT}/sdata/dist-fedora/feddeps.toml"
 
 # Recording DNF Transaction ID
 function r() {
+  # All callers pass v. A preview has no DNF transaction to record.
+  if [[ $DRY_RUN == true ]]; then
+    "$@"
+    return
+  fi
   original_id=$(dnf history info | grep -Po '^Transaction ID\s+:\s+\K\d+')
   "$@" || {
     echo -e "${STY_RED}[$0]: Stack Exception...${STY_RST}"
@@ -63,6 +68,12 @@ v sudo dnf install yq -y
 # Install development tools
 r v sudo dnf install createrepo_c -y
 
+# A preview has only printed the yq installation above.
+if [[ $DRY_RUN == true ]] && ! command -v yq >/dev/null; then
+  printf '[dry-run] See %s for COPR repositories and package groups (yq unavailable).\n' "$deps_data_file"
+  return 0
+fi
+
 # Install COPR repositories
 copr_repos_json=$(yq -o=j '.copr.repos // []' "$deps_data_file")
 eval "$(jq -r '@sh "copr_repos_array+=(\(.[]))"' <<<"$copr_repos_json")" # Fedora distro contains jq
@@ -88,7 +99,11 @@ while IFS= read -r deps_list_key; do
       install_opts="$install_opts --repofrompath=illogical-impulse,file://$HOME/.cache/illogical-impulse-repo --nogpgcheck"
   fi
 
-  r v sudo dnf install -y $install_opts $package_list </dev/tty
+  if [[ $DRY_RUN == true ]]; then
+    v sudo dnf install -y $install_opts $package_list
+  else
+    r v sudo dnf install -y $install_opts $package_list </dev/tty
+  fi
 
   echo "----------------------------------------"
 done < <(echo "$deps_data" | yq '.groups | keys[]? | select(length > 0)')
