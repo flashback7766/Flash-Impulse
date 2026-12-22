@@ -44,7 +44,7 @@ jobs:
       # upstream and lints dirty, so including it would make CI red for
       # reasons no change here can fix.
       - name: Lint installer
-        run: shellcheck tests/notifications.sh tests/surfaces.sh dots/.config/quickshell/flash-impulse/scripts/desktop/set-fps-limit.sh install.sh sdata/lib/tui.sh dots/.config/hypr/hyprland/scripts/toggle_dropdown_terminal.sh
+        run: shellcheck tests/notifications.sh tests/surfaces.sh dots/.config/quickshell/flash-impulse/scripts/desktop/set-fps-limit.sh install.sh sdata/lib/tui.sh dots/.config/hypr/hyprland/scripts/toggle_dropdown_terminal.sh dots/.config/hypr/hyprland/scripts/power-key.sh
 
   qml-parse:
     name: QML parse gate

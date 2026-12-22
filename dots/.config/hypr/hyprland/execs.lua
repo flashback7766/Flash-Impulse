@@ -1,6 +1,9 @@
 -- put former exec-once commands inside the func and former exec commands outside
 hl.on("hyprland.start", function ()
 
+    -- Claim Power before starting the UI, independently of shell restarts.
+    hl.exec_cmd("$HOME/.config/hypr/hyprland/scripts/power-key.sh")
+
     -- Bar, wallpaper
     hl.exec_cmd("$HOME/.config/hypr/hyprland/scripts/start_geoclue_agent.sh")
     hl.exec_cmd("$HOME/.config/hypr/hyprland/scripts/flash-shell.py")

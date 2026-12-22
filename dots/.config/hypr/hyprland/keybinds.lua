@@ -357,8 +357,13 @@ hl.bind("SUPER + ALT + Equal",
 -- The system lock is independent of a running or responsive shell.
 local manualLock = [[if [ "$(timeout 0.25s ]] .. qsIpcCall .. [[ lock prepare)" = fading ]; then sleep 0.15; fi; loginctl lock-session]]
 hl.bind("SUPER + L", hl.dsp.exec_cmd(manualLock), { description = "Session: Lock" })
-hl.bind("SUPER + ALT + L", hl.dsp.exec_cmd(qsIpcCall .. " lock aod || loginctl lock-session"),
-    { description = "Session: Lock into AOD" })
+local ambientLock = "timeout 1s " .. qsIpcCall .. " lock aod || loginctl lock-session"
+hl.bind("SUPER + ALT + L", hl.dsp.exec_cmd(ambientLock), { description = "Session: Lock into AOD" })
+-- Press only. Releasing the hardware button must leave the AOD asleep.
+hl.bind("XF86PowerOff", hl.dsp.exec_cmd(ambientLock), {
+    locked = true, ignore_mods = true, dont_inhibit = true, submap_universal = true,
+    allow_input_capture = true, description = "Session: Power button locks into AOD"
+})
 hl.bind("SUPER + SHIFT + L", hl.dsp.exec_cmd("systemctl suspend || loginctl suspend"),
     { locked = true, description = "Session: Sleep" }) -- Sleep
 -- hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd("systemctl suspend || loginctl suspend"), {locked = true} ) -- # [hidden] Suspend when laptop lid is closed, uncomment if for whatever reason it's not the default behavior

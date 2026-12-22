@@ -142,8 +142,14 @@ the app drawer in **Settings → Overview & launcher**.
 
 **Super+L** stays on the current workspace. With animations enabled, visible
 apps fade behind the wallpaper for 150 ms **before** the session locks.
-Idle, suspend and **Super+Alt+L** (direct to AOD) skip this delay. The lock
-surface draws its own scene without capturing application contents.
+Idle and suspend skip this delay. The lock surface draws its own scene
+without capturing application contents.
+
+Tap **Power** once or press **Super+Alt+L** to lock directly into AOD,
+skipping both the fade and the idle timer. During the Hyprland session,
+Flash-Impulse takes over the power key from systemd-logind. Lid and sleep
+settings stay unchanged. If the key cannot be claimed, use **Super+Alt+L**
+instead. The system's default power action may still apply.
 
 **Password only** centers a single input on the clear wallpaper. The field
 moves out of the way of a custom clock. Press **Enter** or click the arrow
