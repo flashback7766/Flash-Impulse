@@ -266,7 +266,14 @@ expect_state test screens HEADLESS-1,HEADLESS-2
 # motion off. Turning off interactive wallpaper restores the normal rule.
 probe test gameOrbit true
 expect_state test motion orbit
-probe lock aod
+# Exercise the desktop clock's actual lock path with both outputs attached.
+probe desktopWidgets edit
+expect_state desktopWidgets status HEADLESS-1
+probe test tapClock
+expect_state lock mode unlocked
+probe desktopWidgets cancel
+probe test tapClock
+expect_state lock mode aod
 expect_state test phase ambient
 probe lock wake
 expect_state test phase awake

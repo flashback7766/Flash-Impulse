@@ -192,6 +192,11 @@ locked modes. `lock aod` locks or dims and `lock wake` shows the password field.
 
 ## Desktop widgets
 
+Click or tap the desktop clock to lock all displays directly into AOD.
+Right-click or hold the widget to open the editor. While editing, a tap
+selects the widget. The bar clock keeps its own actions. Use **Super+Alt+L**
+when a window covers the desktop clock.
+
 Right-click or long-press empty wallpaper on the monitor you want to edit.
 Choose a preset or toggle individual widgets. Drag a widget to move it, pull
 its lower-right corner to resize it, or use × to remove it. Collapse the

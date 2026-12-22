@@ -8,6 +8,7 @@ import Quickshell.Io
 import qs
 import qs.services
 import qs.modules.common
+import qs.modules.ii.background.desktop
 import qs.modules.ii.overview
 import qs.modules.ii.lock
 
@@ -46,6 +47,7 @@ ShellRoot {
             }
         }
     }
+    DesktopClockAction { id: clockAction; output: "HEADLESS-1" }
     Overview { id: launcher }
     Timer {
         id: reopen
@@ -90,6 +92,7 @@ ShellRoot {
 
     IpcHandler {
         target: "test"
+        function tapClock(): void { clockAction.activate() }
         function reverse(): void {
             launcher.toggleLauncher()
             reopen.start()

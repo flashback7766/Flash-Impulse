@@ -318,6 +318,14 @@ Item {
                                 setSource(Qt.resolvedUrl(slot.spec.file + ".qml"), properties)
                             }
                         }
+                        Loader {
+                            anchors.fill: parent
+                            active: slot.modelData === "clock" && !!body.item && !board.editing
+                            sourceComponent: DesktopClockAction {
+                                output: board.output
+                                radius: tint.radius
+                            }
+                        }
                     }
                 }
             }

@@ -131,6 +131,7 @@ Scope {
 
         Connections {
             target: GlobalStates
+            function onAmbientLockRequested() { root.lock(true) }
             function onScreenLockedChanged() {
                 if (GlobalStates.screenLocked) GlobalStates.screenUnlockFailed = false
                 else root.cancelExit()

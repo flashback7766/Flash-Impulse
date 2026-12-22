@@ -53,6 +53,7 @@ Singleton {
     // while the screen was locked unlocked the machine.
     property alias screenLocked: lockState.screenLocked
     property alias ambientDisplay: lockState.ambientDisplay
+    signal ambientLockRequested()
     // Keep the last desktop frame intact until the compositor has covered
     // every output. Preload after authentication, still behind that cover.
     // Collect geometry and public indicators. The secure surface never reads

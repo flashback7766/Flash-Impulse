@@ -415,12 +415,17 @@ Variants {
                     id: legacyClockLoader
                     shown: Config.options.background.widgets.clock.enable && !Config.options.background.widgets.clock.showOnlyWhenLocked
                     sourceComponent: ClockWidget {
+                        id: classicClock
                         screenWidth: bgRoot.screen.width
                         screenHeight: bgRoot.screen.height
                         scaledScreenWidth: bgRoot.screen.width
                         scaledScreenHeight: bgRoot.screen.height
                         wallpaperScale: 1
                         wallpaperSafetyTriggered: bgRoot.wallpaperSafetyTriggered
+                        DesktopClockAction {
+                            output: bgRoot.modelData.name
+                            movable: classicClock.draggable
+                        }
                     }
                 }
             }
