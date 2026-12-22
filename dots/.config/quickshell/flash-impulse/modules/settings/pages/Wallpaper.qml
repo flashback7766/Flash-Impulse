@@ -14,13 +14,39 @@ import qs.modules.common.widgets
 ContentPage {
     forceWidth: true
 
-    Backdrop { implicitHeight: 222 }
+    Backdrop {
+        implicitHeight: 222
+
+        ImpulseButton {
+            id: moonGuide
+            readonly property bool installed: WallpaperSource.sites.length > 0
+            readonly property string label: installed ? Translation.tr("Moon guide") : Translation.tr("How to add Moon")
+            readonly property string url: Translation.handbookBase + "moon.md" + (installed ? "" : "#setup")
+            anchors { top: parent.top; right: parent.right; margins: Impulse.cardInset }
+            implicitWidth: guideContents.implicitWidth + 2 * Impulse.controlInset
+            implicitHeight: Impulse.controlHeight
+            buttonColor: down ? "#ff0c1016" : hovered ? "#e60c1016" : "#b30c1016"
+            Accessible.role: Accessible.Link
+            Accessible.name: label
+            onClicked: Qt.openUrlExternally(url)
+
+            RowLayout {
+                id: guideContents
+                anchors.centerIn: parent
+                spacing: Impulse.gap
+                MaterialSymbol { text: "dark_mode"; iconSize: 17; color: "#ffffff" }
+                ImpulseText { text: moonGuide.label; font.pixelSize: 13; weight: 640; color: "#ffffff" }
+                MaterialSymbol { text: "open_in_new"; iconSize: 15; color: "#deffffff" }
+            }
+            StyledToolTip { text: moonGuide.url }
+        }
+    }
 
     ContentSection {
         icon: "wallpaper"
         title: Translation.tr("Wallpaper")
 
-        LiveWallpaperChooser { visible: WallpaperSource.sites.length > 0 }
+        LiveWallpaperChooser {}
 
         ConfigSwitch {
             buttonIcon: "brightness_6"
