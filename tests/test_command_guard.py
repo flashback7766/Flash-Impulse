@@ -1,6 +1,6 @@
 """Offline policy regressions. Command examples are data and never executed."""
 
-from contextlib import redirect_stdout
+from contextlib import chdir, redirect_stdout
 import io
 import json
 import os
@@ -40,6 +40,9 @@ class ReviewTests(unittest.TestCase):
 
     def test_holdout(self):
         data = json.loads(Path(__file__).with_name("command_cases.json").read_text())
+        # Use the fixture home for relative arguments. A checkout under
+        # .cache otherwise triggers the private-path policy on the test data.
+        self.enterContext(chdir(self.home))
         for expected, cases in data.items():
             for cmd in cases:
                 with self.subTest(command=cmd):
