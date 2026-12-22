@@ -54,6 +54,8 @@ MouseArea {
     // A password-free confirmation must never change the PAM target.
     property int armed: unlock
     readonly property int pending: requirePasswordToPower ? context.targetAction : armed
+    // Never hide a pending restart or shutdown behind an unlock prompt.
+    readonly property bool minimal: Config.options.lock.minimal && pending === unlock
     readonly property string actionName: pending === unlock ? Translation.tr("Unlock")
         : pending === LockContext.ActionEnum.Poweroff ? Translation.tr("Shutdown") : Translation.tr("Reboot")
 
@@ -157,9 +159,10 @@ MouseArea {
         id: dock
         anchors.horizontalCenter: parent.horizontalCenter
         readonly property real margin: Math.round(Math.min(92, parent.height * 0.075))
-        readonly property real dockY: parent.height - height - margin
-        // Move the controls around a bottom-anchored clock. Leave the clock
-        // in the exact same place, even with a vertical or bottom bar.
+        readonly property real dockY: root.minimal ? Math.round((parent.height - height) / 2)
+            : parent.height - height - margin
+        // Let the password field move out of the way of a custom clock.
+        // The clock should never jump between the desktop and lock screen.
         readonly property real gap: Impulse.panelInset
         readonly property real above: root.clockBox.y - height - gap
         readonly property real below: root.clockBox.y + root.clockBox.height + gap
@@ -171,20 +174,40 @@ MouseArea {
             if (above >= gap) return above
             return Math.max(8, above + height > parent.height - below ? gap : parent.height - height - gap)
         }
-        width: Math.min(430, parent.width - 28)
-        height: contents.implicitHeight + 24
-        color: Impulse.base
-        border.color: Impulse.line
-        radius: Impulse.panelRadius
+        width: Math.min(root.minimal ? 256 : 430, parent.width - 28)
+        height: contents.implicitHeight + (root.minimal ? 0 : 2 * Impulse.cardInset)
+        color: !root.minimal ? Impulse.base : Impulse.dark ? "#c01e2129" : "#d9f8f8fa"
+        border.color: !root.minimal ? Impulse.line : root.failed ? Appearance.colors.colError
+            : Impulse.dark ? "#42ffffff" : "#38000000"
+        Behavior on border.color { ColorAnimation { duration: Impulse.ms(135) } }
+        radius: root.minimal ? height / 2 : Impulse.panelRadius
         opacity: root.showDock ? root.arrival * (1 - Impulse.phase(root.dim, 0, 0.78)) : 0
         scale: 0.965 + 0.035 * opacity
-        transform: Translate { y: 22 * (1 - dock.opacity) }
+        transform: Translate {
+            id: offset
+            y: (root.minimal ? 9 : 22) * (1 - dock.opacity)
+        }
+
+        SequentialAnimation {
+            id: shake
+            NumberAnimation { target: offset; property: "x"; to: -6; duration: 55; easing.type: Easing.InOutSine }
+            NumberAnimation { target: offset; property: "x"; to: 5; duration: 82; easing.type: Easing.InOutSine }
+            NumberAnimation { target: offset; property: "x"; to: -2; duration: 75; easing.type: Easing.InOutSine }
+            NumberAnimation { target: offset; property: "x"; to: 0; duration: 65; easing.type: Easing.OutSine }
+        }
+        Connections {
+            target: root
+            function onFailedChanged() {
+                if (root.failed && root.showDock && root.minimal && !root.ambient && Impulse.motion) shake.restart()
+            }
+        }
 
         ColumnLayout {
             id: contents
-            anchors { top: parent.top; left: parent.left; right: parent.right; margins: Impulse.cardInset }
+            anchors { top: parent.top; left: parent.left; right: parent.right; margins: root.minimal ? 0 : Impulse.cardInset }
             spacing: Impulse.gap
             RowLayout {
+                visible: !root.minimal
                 Layout.fillWidth: true
                 Layout.leftMargin: 6
                 Layout.rightMargin: 6
@@ -211,31 +234,55 @@ MouseArea {
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Impulse.gap
+                spacing: root.minimal ? 0 : Impulse.gap
+                // Reserve equal space on both sides. Showing the submit arrow
+                // must not move the prompt or re-centre a typed password.
+                Item {
+                    visible: root.minimal
+                    Layout.preferredWidth: Impulse.touchHeight
+                }
                 ToolbarTextField {
                     id: passwordBox
-                    readonly property bool shapes: Config.options.lock.materialShapeChars
+                    readonly property bool shapes: !root.minimal && Config.options.lock.materialShapeChars
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
-                    Layout.preferredHeight: 46
+                    Layout.preferredHeight: root.minimal ? Impulse.touchHeight : 46
+                    padding: root.minimal ? 0 : Impulse.controlInset
+                    leftPadding: root.minimal ? 0 : Impulse.controlInset
                     readOnly: root.busy
+                    Accessible.name: Translation.tr("Enter password")
                     echoMode: TextInput.Password
                     passwordMaskDelay: 0
+                    passwordCharacter: root.minimal ? "\u2022" : "\u25cf"
                     inputMethodHints: Qt.ImhSensitiveData | Qt.ImhHiddenText | Qt.ImhNoPredictiveText
-                    placeholderText: root.failed ? Translation.tr("Incorrect password") : Translation.tr("Enter password")
-                    placeholderTextColor: root.failed ? Impulse.accent : Impulse.muted
+                    readonly property string prompt: root.failed ? Translation.tr("Incorrect password") : Translation.tr("Enter password")
+                    placeholderText: root.minimal ? "" : prompt
+                    placeholderTextColor: root.failed ? Impulse.accent
+                        : root.minimal ? Qt.alpha(Impulse.ink, 0.91) : Impulse.muted
                     color: shapes ? "transparent" : Impulse.ink
                     selectionColor: Impulse.warm
                     selectedTextColor: shapes ? "transparent" : Impulse.warmInk
                     font.pixelSize: 15
                     font.letterSpacing: length ? (shapes ? 7 : 2) : 0
-                    horizontalAlignment: TextInput.AlignLeft
+                    horizontalAlignment: root.minimal ? TextInput.AlignHCenter : TextInput.AlignLeft
+                    verticalAlignment: TextInput.AlignVCenter
                     clip: true
                     background: Rectangle {
+                        visible: !root.minimal
                         color: Impulse.surface
                         radius: Impulse.controlRadius
                         border.color: root.failed ? Appearance.colors.colError : passwordBox.activeFocus ? Impulse.accent : Impulse.line
                         Behavior on border.color { ColorAnimation { duration: Impulse.ms(150) } }
+                    }
+                    // Qt hides a centered placeholder while the field has focus.
+                    // This field must keep focus even before the first key.
+                    ImpulseText {
+                        anchors.fill: parent
+                        visible: root.minimal && !passwordBox.length && !passwordBox.preeditText
+                        text: passwordBox.prompt
+                        color: passwordBox.placeholderTextColor
+                        horizontalAlignment: Text.AlignHCenter
+                        font.pixelSize: 15
                     }
                     cursorDelegate: Rectangle {
                         width: 2
@@ -273,15 +320,20 @@ MouseArea {
                     }
                 }
                 LockDockButton {
-                    enabled: !root.busy
+                    opacity: !root.minimal || root.busy || passwordBox.length ? 1 : 0
+                    enabled: !root.busy && (!root.minimal || passwordBox.length > 0)
+                    Behavior on opacity { ImpulseMove { time: 140 } }
+                    buttonRadius: root.minimal ? height / 2 : Impulse.controlRadius
                     label: root.requirePasswordToPower ? root.actionName : Translation.tr("Unlock")
-                    symbol: root.busy ? "hourglass_top" : root.context.targetAction === root.unlock ? "arrow_forward" : "check"
-                    toggled: true
+                    symbol: root.busy ? "hourglass_top" : root.minimal ? "arrow_circle_right"
+                        : root.context.targetAction === root.unlock ? "arrow_forward" : "check"
+                    toggled: !root.minimal
                     onClicked: root.context.tryUnlock()
                 }
             }
 
             RowLayout {
+                visible: !root.minimal
                 Layout.fillWidth: true
                 spacing: Impulse.tightGap
                 MaterialSymbol {

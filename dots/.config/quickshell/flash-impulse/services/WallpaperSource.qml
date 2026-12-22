@@ -39,6 +39,9 @@ Singleton {
     }
     readonly property int moonSite: Config.options.background.moonSite
     readonly property bool moon: live && moonSite > 0 && moonSite <= sites.length
+    // A static consumer (thumbnail, color sampler or software renderer)
+    // sees the selected artwork, even when the theme path still names Orbit.
+    readonly property string poster: moon ? moonPreview(moonSite) : safePath
     function moonPreview(number: int): string {
         return "file://" + moonDir + "/preview-" + number + (darkOrbit ? "-dark.jpg" : "-light.jpg")
     }

@@ -265,7 +265,7 @@ Variants {
                     fillMode: Image.PreserveAspectCrop
                     opacity: orbit.item?.loadingMoon ? 1 : 0
                     visible: opacity > 0
-                    source: visible && wallpaper.lunar ? WallpaperSource.moonPreview(WallpaperSource.moonSite) : ""
+                    source: visible && wallpaper.lunar ? WallpaperSource.poster : ""
                     Behavior on opacity {
                         enabled: !!orbit.item?.lunar
                         NumberAnimation { duration: Impulse.ms(220); easing.type: Easing.InOutSine }
@@ -339,7 +339,8 @@ Variants {
                     id: still
                     anchors.fill: parent
                     cache: false
-                    source: bgRoot.wallpaperSafetyTriggered || wallpaper.live ? "" : bgRoot.activeWallpaperPath
+                    source: bgRoot.wallpaperSafetyTriggered || wallpaper.live ? ""
+                        : WallpaperSource.moon ? WallpaperSource.poster : bgRoot.activeWallpaperPath
                     fillMode: Image.PreserveAspectCrop
                     // Decoding above native resolution wastes a second, larger bitmap.
                     sourceSize: {

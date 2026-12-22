@@ -6,7 +6,7 @@ import qs.modules.common.widgets
 Item {
     id: root
     required property var items
-    required property real reveal
+    required property bool settled
     required property bool filtering
     required property bool inFolder
     signal activate(int index)
@@ -24,31 +24,50 @@ Item {
     readonly property int labelSize: iconSize < 80 ? 13 : iconSize < 100 ? 14 : 16
     readonly property int originX: Math.round((width - columns * cellWidth) / 2)
     readonly property int originY: Math.round((height - rows * cellHeight) / 2)
-    property real position: page - swipe / Math.max(1, width)
+    property real position: 0
     property int page: 0
     property int selected: -1
-    property real swipe: 0
+    property real swipeStart: 0
     property bool tracking: false
     property real wheelDistance: 0
     property bool wheelStepped: false
-    Behavior on position {
-        enabled: !root.tracking
-        ImpulseMove { time: 295 }
-    }
+    ImpulseMove { id: slide; target: root; property: "position"; time: 295 }
 
-    onPagesChanged: if (page >= pages) go(pages - 1)
-    onCapacityChanged: if (selected >= 0) go(Math.floor(selected / capacity), selected)
+    onPagesChanged: if (page >= pages) go(pages - 1, -1, false)
+    onCapacityChanged: if (selected >= 0) go(Math.floor(selected / capacity), selected, false)
     onItemsChanged: {
+        wheelStop.stop()
+        wheelDistance = 0
+        wheelStepped = false
         pointer.cancel()
-        if (selected >= items.length) selected = items.length - 1
+        // A new filter or folder replaces the model. The preceding pages
+        // no longer exist, so never slide through them to reach page zero.
+        go(page, Math.min(selected, items.length - 1), false)
     }
 
-    function go(next, index = -1) {
+    function dragBy(pixels) {
+        if (!tracking) {
+            slide.stop()
+            swipeStart = position
+            tracking = true
+        }
+        const edge = (pixels > 0 && page === 0) || (pixels < 0 && page === pages - 1)
+        position = swipeStart - pixels * (edge ? 0.13 : 1) / Math.max(1, width)
+    }
+
+    function go(next, index = -1, animate = true) {
         tracking = false
         page = Math.max(0, Math.min(pages - 1, next))
-        swipe = 0
         selected = index
         pointer.hoverIndex = -1
+        if (animate && slide.running && slide.to === page) return
+        slide.stop()
+        if (!animate || !Impulse.motion || position === page) {
+            position = page
+            return
+        }
+        slide.to = page
+        slide.start()
     }
 
     function navigate(key) {
@@ -95,8 +114,7 @@ Item {
             go(page - Math.sign(wheelDistance))
             wheelStepped = true
         } else {
-            tracking = true
-            swipe = wheelDistance
+            dragBy(wheelDistance)
         }
     }
     Timer {
@@ -105,23 +123,34 @@ Item {
         onTriggered: {
             root.wheelDistance = 0
             root.wheelStepped = false
-            if (!pointer.pressed) {
-                root.tracking = false
-                root.swipe = 0
-            }
+            if (!pointer.pressed && root.tracking) root.go(root.page, root.selected)
         }
     }
 
-    // Keep the current and adjacent pages, independent of the catalogue size.
+    // Don't allocate or discard adjacent pages in the middle of a reversal.
+    property bool preloaded: false
+    Timer {
+        interval: 80
+        running: root.settled && !root.preloaded && root.pages > 1
+        onTriggered: root.preloaded = true
+    }
+    // Wait for the Wayland configure and the search bar insets to settle.
+    // At 0 × 0 the grid would briefly construct one page per application.
+    property bool sized: false
+    function prepare() {
+        if (width > 0 && height > 1) sized = true
+    }
+    onWidthChanged: if (!sized) Qt.callLater(prepare)
+    onHeightChanged: if (!sized) Qt.callLater(prepare)
     Repeater {
-        model: root.pages
+        model: root.sized ? root.pages : 0
         delegate: Loader {
             id: sheet
             required property int index
             readonly property int start: index * root.capacity
             // Build the selected page first. Preload neighbors in spare
             // frames once the entrance is complete, unless already paging.
-            active: index === root.page || visible || (root.reveal >= 1 && Math.abs(index - root.position) <= 1.01)
+            active: index === root.page || visible || (root.preloaded && Math.abs(index - root.position) <= 1.01)
             asynchronous: index !== root.page && !visible
             visible: Math.abs(index - root.position) < 1
             x: (index - root.position) * root.width
@@ -139,14 +168,11 @@ Item {
                         readonly property bool current: root.selected === at
                         readonly property bool down: pointer.pressIndex === at && !pointer.moved
                         readonly property bool group: pointer.target === at && pointer.mode === "group"
-                        readonly property real delay: (index % root.columns + Math.floor(index / root.columns)) * 0.017
-                        readonly property real enter: Impulse.phase(root.reveal, delay, delay + 0.76)
                         x: root.originX + (index % root.columns) * root.cellWidth
                         y: root.originY + Math.floor(index / root.columns) * root.cellHeight
                         width: root.cellWidth
                         height: root.cellHeight
-                        opacity: enter * (pointer.dragging && pointer.pressIndex === at ? 0.22 : 1)
-                        scale: 0.88 + 0.12 * enter
+                        opacity: pointer.dragging && pointer.pressIndex === at ? 0.22 : 1
                         Accessible.role: Accessible.Button
                         Accessible.name: app?.name ?? ""
                         Accessible.onPressAction: root.activate(at)
@@ -225,10 +251,14 @@ Item {
         property int edge: 0
 
         function hit(x, y, loose) {
+            // Use the page currently under the pointer, including mid-swipe.
+            const sheet = Math.floor(root.position + x / Math.max(1, width))
+            if (sheet < 0 || sheet >= root.pages) return -1
+            x -= (sheet - root.position) * width
             const col = Math.floor((x - root.originX) / root.cellWidth)
             const row = Math.floor((y - root.originY) / root.cellHeight)
             if (col < 0 || col >= root.columns || row < 0 || row >= root.rows) return -1
-            const i = root.page * root.capacity + row * root.columns + col
+            const i = sheet * root.capacity + row * root.columns + col
             if (i >= root.items.length) return -1
             if (loose) return i
             const dx = Math.abs(x - root.originX - (col + 0.5) * root.cellWidth)
@@ -247,8 +277,7 @@ Item {
             moved = false
             held = false
             dragging = false
-            root.tracking = false
-            root.swipe = 0
+            if (root.tracking) root.go(root.page, root.selected)
         }
         function updateDrop() {
             edge = mouseX < 40 ? -1 : mouseX > width - 40 ? 1 : 0
@@ -283,7 +312,7 @@ Item {
         onPressAndHold: if (!moved) held = true
         onPositionChanged: event => {
             if (!pressed) {
-                hoverIndex = hit(event.x, event.y, false)
+                if (root.settled) hoverIndex = hit(event.x, event.y, false)
                 return
             }
             if (!(pressedButtons & Qt.LeftButton)) return
@@ -297,9 +326,7 @@ Item {
             if (dragging) {
                 updateDrop()
             } else {
-                root.tracking = true
-                const limit = (dx > 0 && root.page === 0) || (dx < 0 && root.page === root.pages - 1)
-                root.swipe = limit ? dx * 0.13 : dx
+                root.dragBy(dx)
             }
         }
         onReleased: event => {

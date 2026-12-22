@@ -101,7 +101,15 @@ function expect_level() {
     exit 1
 }
 mkdir -p "$XDG_CONFIG_HOME/flash-impulse" "$XDG_DATA_HOME/applications"
-printf '%s\n' '{"lock":{"launchOnStartup":false,"security":{"unlockKeyring":false},"aod":{"delay":5}}}' > "$XDG_CONFIG_HOME/flash-impulse/config.json"
+printf '%s\n' '{"lock":{"launchOnStartup":false,"security":{"unlockKeyring":false},"aod":{"delay":5}},"launcher":{"pinnedApps":["fixture-decoy"]}}' > "$XDG_CONFIG_HOME/flash-impulse/config.json"
+# If a reversal clears the search, Enter activates this harmless first
+# tile instead of the keyword match below.
+cat > "$XDG_DATA_HOME/applications/fixture-decoy.desktop" <<APP
+[Desktop Entry]
+Type=Application
+Name=Empty query
+Exec=/usr/bin/touch $tmp/wrong-app
+APP
 cat > "$XDG_DATA_HOME/applications/fixture.desktop" <<APP
 [Desktop Entry]
 Type=Application
@@ -136,9 +144,14 @@ function expect_state() {
 expect_state search status closed
 probe search open
 expect_state search status drawer
-wtype -s 300 -d 12 'fixtkeyword' -s 150 -k Return
+wtype -s 300 -d 12 'fixtkeyword' -s 150
+# Reopen before the closing animation finishes. Do not drop the query.
+probe test reverse
+expect_state search status drawer
+wtype -s 150 -k Return
 expect_state search status closed
 for ((i=0; i<50; i++)); do [[ -f "$tmp/launched" ]] && break; sleep .03; done
+test ! -f "$tmp/wrong-app"
 test -f "$tmp/launched"
 probe search open
 wtype -s 300 -d 15 '=2+2'

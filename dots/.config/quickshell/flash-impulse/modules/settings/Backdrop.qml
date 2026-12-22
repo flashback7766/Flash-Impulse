@@ -18,11 +18,9 @@ ClippingRectangle {
     readonly property string stock: FileUtils.trimFileProtocol(Quickshell.shellPath(
         Impulse.dark ? "assets/images/default_wallpaper_dark.png" : "assets/images/default_wallpaper.png"))
     readonly property bool isStock: FileUtils.trimFileProtocol(path) === stock
-    readonly property bool video: /\.(mp4|webm|mkv|avi|mov)$/i.test(path)
     Image {
         anchors.fill: parent
-        source: WallpaperSource.moon ? WallpaperSource.moonPreview(WallpaperSource.moonSite)
-            : (preview.video ? Config.options.background.thumbnailPath : preview.path) || preview.stock
+        source: WallpaperSource.poster || preview.stock
         fillMode: Image.PreserveAspectCrop
         sourceSize.width: WallpaperSource.moon ? 640 : 1120
         asynchronous: true

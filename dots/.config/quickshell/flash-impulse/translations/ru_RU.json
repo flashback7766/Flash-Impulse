@@ -15,6 +15,8 @@
   "AOD delay (seconds)": "До включения AOD (сек.)",
   "AOD brightness limit": "Максимальная яркость AOD",
   "Dim brighter screens during AOD. Wake to restore the previous level. Set 100% to leave brightness unchanged.": "Если экран ярче этого значения, AOD приглушит подсветку. При пробуждении вернётся прежняя яркость. Выберите 100%, чтобы оставить подсветку без изменений.",
+  "Password only": "Только пароль",
+  "Center the password field, hide extra controls and keep the wallpaper sharp.": "Поле пароля по центру, без лишних кнопок и размытия обоев.",
   "Wallpaper and clock": "Обои и часы",
   "Interactive wallpaper": "Интерактивные обои",
   "Moon %1": "Луна %1",

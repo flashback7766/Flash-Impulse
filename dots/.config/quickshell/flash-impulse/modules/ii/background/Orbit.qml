@@ -51,9 +51,10 @@ ShaderEffect {
     layer.enabled: true
     layer.smooth: true
 
+    property real outputExtent: Math.max(width, height)
     MoonMaps {
         id: maps
-        resolution: Math.max(root.width, root.height) * Screen.devicePixelRatio > 2560 ? 4096 : 2560
+        resolution: root.outputExtent * Screen.devicePixelRatio > 2560 ? 4096 : 2560
     }
     property var globe: maps.globe
     property var terrain: maps.surface

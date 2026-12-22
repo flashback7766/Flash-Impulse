@@ -182,6 +182,7 @@ ShellRoot {
                 mock.currentText = "x".repeat(300)
                 dock.power(LockContext.ActionEnum.Poweroff)
                 root.check(mock.targetAction === LockContext.ActionEnum.Poweroff && !root.requests, "password guard")
+                root.check(!dock.minimal, "pending action hidden by password-only mode")
                 osd.triggerOsd("volume", "test")
                 break
             case 1: {
@@ -221,6 +222,20 @@ ShellRoot {
             case 2: {
                 const restoredDock = bar.find(dock, Rectangle, r => r.dockY !== undefined)
                 root.check(restoredDock.opacity === 1, "password panel failed to return")
+                const password = bar.find(dock, TextInput, t => t.echoMode === TextInput.Password)
+                root.check(dock.minimal && password && !password.shapes && !password.passwordMaskDelay,
+                    "password-only mode and immediate masking")
+                const center = password.mapToItem(dock, password.width / 2, password.height / 2)
+                root.check(Math.abs(center.x - dock.width / 2) <= 1 && Math.abs(center.y - dock.height / 2) <= 1,
+                    "password field off center")
+                dock.clockBox = Qt.rect(center.x - 130, center.y - 90, 260, 180)
+                root.check(restoredDock.y >= center.y + 90 + Impulse.panelInset,
+                    "password field obscures centered clock")
+                dock.clockBox = Qt.binding(() => lockClock.bounds)
+                Config.options.lock.minimal = false
+                root.check(!dock.minimal && password.shapes && password.length === 300,
+                    "changing styles lost the masked input")
+                Config.options.lock.minimal = true
                 const resting = bar.find(lockClock, Item, item => item.minuteOnly && item.visible)
                 root.check(resting && resting.pattern === "HH:mm", "seconds visible in AOD")
                 const digits = bar.find(resting, Text, t => t.font.pixelSize > 36)

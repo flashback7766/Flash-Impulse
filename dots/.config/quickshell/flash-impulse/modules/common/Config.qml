@@ -489,6 +489,7 @@ Singleton {
             property JsonObject lock: JsonObject {
                 property bool useHyprlock: false
                 property bool launchOnStartup: false
+                property bool minimal: true
                 property JsonObject aod: JsonObject {
                     property bool enable: true
                     property bool onBattery: true

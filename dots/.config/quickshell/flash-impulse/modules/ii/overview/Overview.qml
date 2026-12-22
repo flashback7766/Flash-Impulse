@@ -9,6 +9,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
+import "drawer.js" as Drawer
 
 Scope {
     id: overviewScope
@@ -19,7 +20,12 @@ Scope {
         || GlobalStates.desktopEditor !== "" || GlobalStates.overlayOpen
     readonly property bool interrupted: blocked || GlobalStates.overviewOpen
         || GlobalStates.sidebarLeftOpen || GlobalStates.sidebarRightOpen
-    onInterruptedChanged: if (interrupted) GlobalStates.searchOpen = false
+    onInterruptedChanged: if (interrupted) {
+        GlobalStates.searchOpen = false
+        // A lock or another overlay can also interrupt an exit in progress.
+        // Cancel it now so its last frame cannot reappear after unlocking.
+        drawer.move(false)
+    }
 
     function openLauncher() {
         if (blocked || GlobalStates.searchOpen) return
@@ -54,6 +60,45 @@ Scope {
         searchWidget.focusSearchInput()
     }
 
+    // Theme icon lookups must stay on the GUI thread. Warm only the first
+    // page, one tile per tick after startup. Never retain a hidden app grid.
+    Loader {
+        id: warmup
+        active: false
+        visible: false
+        property bool pending: true
+        readonly property bool idle: !overviewScope.interrupted && Impulse.continuous
+            && !GlobalStates.searchOpen && Config.options.launcher.appDrawer
+        onIdleChanged: if (!idle) active = false
+        Timer {
+            interval: 1800
+            running: warmup.pending && warmup.idle
+            onTriggered: {
+                warmup.pending = false
+                warmup.active = true
+            }
+        }
+        sourceComponent: DrawerIcon {
+            id: sample
+            readonly property var prefs: Config.options.launcher
+            readonly property var tiles: Drawer.arrange(Drawer.catalog(AppSearch.list,
+                prefs.pinnedApps), prefs.pinnedApps, prefs.layout).tiles
+            property int index: 0
+            width: 116
+            height: width
+            app: tiles[index]
+            Timer {
+                interval: 24
+                running: true
+                repeat: true
+                onTriggered: {
+                    if (sample.index + 1 >= Math.min(35, sample.tiles.length)) warmup.active = false
+                    else sample.index++
+                }
+            }
+        }
+    }
+
     // Release input immediately. Only keep the visual tree alive for the exit.
     Loader {
         id: drawer
@@ -73,15 +118,26 @@ Scope {
             }
             if (open && !presented) return
             fade.to = destination
-            fade.duration = Math.round(Impulse.ms(open ? 280 : 165) * distance)
+            fade.duration = Math.round(Impulse.ms(open ? 350 : 235) * Math.sqrt(distance))
             fade.start()
         }
-        NumberAnimation { id: fade; target: drawer; property: "reveal" }
+        // A reversal starts at the frame currently on screen. The wallpaper,
+        // icons and search field all follow this one eased value.
+        NumberAnimation {
+            id: fade
+            target: drawer
+            property: "reveal"
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: [0.26, 0.08, 0.27, 1, 1, 1]
+        }
         Connections {
             target: GlobalStates
-            function onSearchOpenChanged() { drawer.move(GlobalStates.searchOpen) }
+            function onSearchOpenChanged() {
+                if (GlobalStates.searchOpen) warmup.pending = false
+                drawer.move(GlobalStates.searchOpen)
+            }
         }
-        active: GlobalStates.searchOpen || (reveal > 0 && !overviewScope.interrupted)
+        active: GlobalStates.searchOpen || reveal > 0
         sourceComponent: PanelWindow {
             screen: Quickshell.screens.find(s => s.name === drawer.output) ?? Quickshell.screens[0]
             visible: drawer.active
@@ -104,7 +160,10 @@ Scope {
             AppDrawer {
                 id: content
                 anchors.fill: parent
-                reveal: drawer.reveal
+                // At exactly zero Qt culls the grid and defers texture uploads
+                // until the animation is already running. Prime it at one
+                // alpha step on the first frame, then release fully on close.
+                progress: Math.max(1 / 255, drawer.reveal)
             }
         }
     }

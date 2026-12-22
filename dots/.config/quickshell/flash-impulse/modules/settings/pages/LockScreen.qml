@@ -39,10 +39,22 @@ ContentPage {
             }
         }
 
+        ConfigSwitch {
+            buttonIcon: "password"
+            text: Translation.tr("Password only")
+            enabled: !Config.options.lock.useHyprlock
+            checked: Config.options.lock.minimal
+            onClicked: Config.options.lock.minimal = checked
+            StyledToolTip {
+                text: Translation.tr("Center the password field, hide extra controls and keep the wallpaper sharp.")
+            }
+        }
+
         ContentSubsection {
             title: Translation.tr("Security")
 
             ConfigSwitch {
+                visible: !Config.options.lock.minimal
                 buttonIcon: "settings_power"
                 text: Translation.tr('Require password to power off/restart')
                 checked: Config.options.lock.security.requirePasswordToPower
@@ -130,6 +142,7 @@ ContentPage {
             }
 
             ConfigSwitch {
+                visible: !Config.options.lock.minimal
                 buttonIcon: "info"
                 text: Translation.tr('Show "Locked" text')
                 checked: Config.options.lock.showLockedText
@@ -139,6 +152,7 @@ ContentPage {
             }
 
             ConfigSwitch {
+                visible: !Config.options.lock.minimal
                 buttonIcon: "shapes"
                 text: Translation.tr('Use varying shapes for password characters')
                 checked: Config.options.lock.materialShapeChars
@@ -148,6 +162,7 @@ ContentPage {
             }
         }
         ContentSubsection {
+            visible: !Config.options.lock.minimal
             title: Translation.tr("Lock screen background")
 
             ConfigSwitch {

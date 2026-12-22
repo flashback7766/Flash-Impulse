@@ -30,11 +30,11 @@ Item {
     readonly property bool dimOnly: !WallpaperSource.safePath
     readonly property bool dark: dimOnly || (live ? WallpaperSource.darkOrbit : Impulse.dark)
     readonly property real activeLock: Impulse.phase(locked - ambient, 0, 1)
-    readonly property real blur: Config.options.lock.blur.enable && gpu && !(GameMode.active && Config.options.gameMode.disableBlur)
+    readonly property real blur: !Config.options.lock.minimal && Config.options.lock.blur.enable && gpu && !(GameMode.active && Config.options.gameMode.disableBlur)
         ? Math.max(0, Math.min(1, Config.options.lock.blur.radius / 300)) * activeLock : 0
     // The lunar camera zooms in the shader, never by allocating an oversized layer.
     readonly property real zoom: live && WallpaperSource.moon ? 1 : Math.max(1, Config.options.background.parallax.workspaceZoom)
-    readonly property real extra: Math.max(1, Config.options.lock.blur.extraZoom)
+    readonly property real extra: Config.options.lock.minimal ? 1 : Math.max(1, Config.options.lock.blur.extraZoom)
     // Keep the vertical composition on ultra-wide displays. The desktop
     // still uses cover, so both ends of the hand-off agree exactly.
     readonly property real framing: Math.min(1, height * 1.6 / Math.max(1, width))
@@ -75,7 +75,7 @@ Item {
         }
         Image {
             anchors.fill: parent
-            source: root.live ? "" : WallpaperSource.safePath
+            source: root.live ? "" : WallpaperSource.poster
             sourceSize: Qt.size(width, height)
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
@@ -116,7 +116,7 @@ Item {
         anchors.fill: parent
         visible: !root.live
         color: root.dark ? "#14161a" : "#f4f1eb"
-        opacity: (root.dimOnly ? 0 : 0.39) * root.activeLock
+        opacity: (root.dimOnly ? 0 : Config.options.lock.minimal ? 0.12 : 0.39) * root.activeLock
     }
     Rectangle {
         anchors.fill: parent
@@ -141,6 +141,6 @@ Item {
         locked: root.activeLock
         ambient: root.ambient
         dark: root.dark
-        statusVisible: root.interactive
+        statusVisible: root.interactive && !Config.options.lock.minimal
     }
 }

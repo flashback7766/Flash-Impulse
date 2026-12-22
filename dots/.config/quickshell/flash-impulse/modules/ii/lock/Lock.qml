@@ -333,7 +333,7 @@ LockScreen {
             onPointerHere: if (surface.output && !root.leaving) root.pointerOutput = surface.output
             enabled: !root.leaving
             opacity: 1 - Impulse.phase(root.formExit, 0, 0.44)
-            transform: Translate { y: 22 * (1 - form.opacity) }
+            transform: Translate { y: (form.minimal ? 9 : 22) * (1 - form.opacity) }
             context: root.context
             ambient: GlobalStates.ambientDisplay
             dim: 1 - Math.max(0, root.lockedPhase - root.ambientPhase)

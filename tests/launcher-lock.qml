@@ -46,7 +46,12 @@ ShellRoot {
             }
         }
     }
-    Overview {}
+    Overview { id: launcher }
+    Timer {
+        id: reopen
+        interval: 75
+        onTriggered: launcher.openLauncher()
+    }
     Lock {
         id: guard
         onPoseChanged: {
@@ -85,6 +90,10 @@ ShellRoot {
 
     IpcHandler {
         target: "test"
+        function reverse(): void {
+            launcher.toggleLauncher()
+            reopen.start()
+        }
         function calculation(): string { return LauncherSearch.query }
         function screens(): string { return Quickshell.screens.map(s => s.name).sort().join(",") }
         function form(): string { return guard.formOutput }

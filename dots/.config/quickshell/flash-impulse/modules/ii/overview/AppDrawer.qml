@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Effects
 import Quickshell
 import qs
 import qs.services
@@ -11,17 +10,18 @@ import "drawer.js" as Drawer
 
 Item {
     id: root
-    required property real reveal
+    required property real progress
     property bool toolsOpen: false
+    property bool launched: false
     function showTools() {
         toolsOpen = true
     }
-    readonly property real progress: 1 - Math.pow(1 - reveal, 3)
     readonly property var prefs: Config.options.launcher
     readonly property var apps: Drawer.catalog(AppSearch.list, prefs.pinnedApps)
     readonly property var board: Drawer.arrange(apps, prefs.pinnedApps, prefs.layout)
     readonly property var folder: folderIndex >= 0 ? board.tiles[folderIndex] : null
     readonly property bool inFolder: !!folder?.members
+    onFolderChanged: if (folder?.members) folderPanel.shownFolder = folder
     readonly property string query: {
         const prefix = Config.options.search.prefix.app
         return (prefix && input.text.startsWith(prefix) ? input.text.slice(prefix.length) : input.text).trim()
@@ -36,7 +36,7 @@ Item {
     function browse(index) {
         if (index >= 0) returnPage = grid.page
         folderIndex = index
-        grid.go(index >= 0 ? 0 : returnPage)
+        grid.go(index >= 0 ? 0 : returnPage, -1, false)
         input.forceActiveFocus()
         if (Impulse.motion) settle.restart()
     }
@@ -55,6 +55,7 @@ Item {
 
     function launch(entry) {
         if (!entry || !GlobalStates.searchOpen) return
+        launched = true
         GlobalStates.searchOpen = false
         AppSearch.launch(entry)
     }
@@ -79,7 +80,7 @@ Item {
             pins.push(item.id)
         } else pins.splice(index, 1)
         prefs.pinnedApps = pins
-        grid.go(0, query && results.length ? 0 : -1)
+        grid.go(0, query && results.length ? 0 : -1, false)
     }
 
     function filter() {
@@ -91,8 +92,7 @@ Item {
             return
         }
         if (inFolder) folderIndex = -1
-        grid.go(0, query && results.length ? 0 : -1)
-        if (Impulse.motion) settle.restart()
+        grid.go(0, query && results.length ? 0 : -1, false)
     }
 
     function key(event) {
@@ -116,56 +116,32 @@ Item {
     Connections {
         target: GlobalStates
         function onSearchOpenChanged() {
-            if (!GlobalStates.searchOpen) return
-            menu.close()
-            rename.close()
-            root.folderIndex = -1
-            root.toolsOpen = false
-            input.clear()
-            grid.go(0)
-            input.forceActiveFocus()
+            // Loader destruction resets the page and query on a full close.
+            // On a quick reversal keep the same content under the pointer.
+            if (GlobalStates.searchOpen) {
+                // A launch consumes its query. A fresh invocation during
+                // that exit must not append to an old app name or command.
+                if (root.launched || root.toolsOpen) {
+                    root.launched = false
+                    root.toolsOpen = false
+                    root.folderIndex = -1
+                    input.clear()
+                    grid.go(0, -1, false)
+                }
+                input.forceActiveFocus()
+            } else {
+                menu.close()
+                rename.close()
+            }
         }
     }
 
-    // Blur one small texture, independent of monitor resolution. No live
-    // desktop capture, so windows and private content cannot show through.
-    Rectangle {
+    DrawerBackdrop {
+        id: backdrop
         anchors.fill: parent
-        color: "#1b202a"
         opacity: root.progress
-        Image {
-            id: paper
-            readonly property bool effect: GraphicsInfo.api !== GraphicsInfo.Software && !(GameMode.active && Config.options.gameMode.disableBlur)
-            width: Math.max(1, Math.round(parent.width * 0.25))
-            height: Math.max(1, Math.round(parent.height * 0.25))
-            source: WallpaperSource.safePath
-            sourceSize: effect ? Qt.size(width, height) : Qt.size(32, 20)
-            asynchronous: true
-            visible: !effect
-            scale: effect ? 1 : 4.1
-            anchors.centerIn: parent
-            fillMode: Image.PreserveAspectCrop
-            layer.enabled: effect
-        }
-        MultiEffect {
-            anchors.fill: parent
-            source: paper
-            visible: paper.effect && paper.status === Image.Ready
-            scale: 1.08
-            autoPaddingEnabled: false
-            blurEnabled: true
-            blurMax: 48
-            blur: 1
-            saturation: 0.27
-        }
-        Rectangle {
-            anchors.fill: parent
-            gradient: Gradient {
-                GradientStop { position: 0; color: "#790b1220" }
-                GradientStop { position: 0.56; color: "#660d1424" }
-                GradientStop { position: 1; color: "#910c111e" }
-            }
-        }
+        aim: touch.active ? touch.point.position : hover.hovered ? hover.point.position
+            : Qt.point(width / 2, height / 2)
     }
 
     MouseArea {
@@ -178,7 +154,8 @@ Item {
         id: search
         visible: !root.toolsOpen
         anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.round(root.topSpace * 0.55 - height / 2 - 14 * (1 - root.progress))
+        y: Math.round(root.topSpace * 0.55 - height / 2)
+        transform: Translate { y: 10 * (1 - root.progress) }
         width: Math.min(parent.width - 32, input.text.length ? 396 : 292)
         height: Impulse.touchHeight
         radius: 14
@@ -249,16 +226,20 @@ Item {
     Rectangle {
         id: folderPanel
         anchors.centerIn: parent
-        readonly property int count: root.folder?.members?.length ?? 0
+        // Keep the outgoing panel's dimensions and title until its fade ends.
+        property var shownFolder: null
+        enabled: root.inFolder
+        readonly property int count: shownFolder?.members?.length ?? 0
         width: Math.min(root.width - 28, 42 + Math.min(4, Math.max(2, count)) * 184)
         height: Math.min(root.height - 60, 120 + Math.min(3, Math.ceil(count / Math.max(1, Math.min(4, Math.floor(width / 145))))) * 174)
         radius: 30
         color: "#871a1c22"
         border.color: "#30ffffff"
-        opacity: root.inFolder ? root.progress : 0
+        property real expansion: root.inFolder ? 1 : 0
+        Behavior on expansion { ImpulseMove { time: 160 } }
+        opacity: expansion * root.progress
         scale: 0.94 + 0.06 * opacity
-        visible: root.inFolder && !root.toolsOpen
-        Behavior on opacity { ImpulseMove { time: 160 } }
+        visible: opacity > 0 && !root.toolsOpen
 
         ImpulseText {
             anchors { top: parent.top; topMargin: 16; horizontalCenter: parent.horizontalCenter }
@@ -266,7 +247,7 @@ Item {
             height: 40
             color: "white"
             horizontalAlignment: Text.AlignHCenter
-            text: root.folder?.name ?? ""
+            text: folderPanel.shownFolder?.name ?? ""
             font.pixelSize: 23
             weight: 650
             MouseArea {
@@ -294,13 +275,17 @@ Item {
         height: Math.max(1, root.inFolder ? folderPanel.height - 120 : parent.height - root.topSpace - root.bottomSpace)
         y: root.inFolder ? folderPanel.y + 64 : root.topSpace
         items: root.results
-        reveal: root.reveal
+        settled: root.progress === 1
         filtering: !!root.query
         inFolder: root.inFolder
         clip: root.inFolder
-        scale: 1.065 - 0.065 * root.progress
+        opacity: root.inFolder ? folderPanel.opacity : root.progress
+        scale: root.inFolder ? folderPanel.scale : 0.9375 + 0.0625 * root.progress
         transform: Translate { id: shift }
-        ImpulseMove { id: settle; target: shift; property: "y"; from: 7; to: 0; time: 180 }
+        // Lift once when switching modes. Typing more characters must not
+        // continually reset the entire grid to the start of the animation.
+        onFilteringChanged: if (settled && Impulse.motion && !settle.running) settle.start()
+        ImpulseMove { id: settle; target: shift; property: "y"; from: 5; to: 0; time: 180 }
 
         onActivate: index => root.activate(index)
         onContext: (index, px, py) => menu.show(items[index], x + px, y + py)
@@ -316,6 +301,7 @@ Item {
 
     Column {
         visible: !root.toolsOpen && !root.results.length
+        opacity: root.progress
         anchors.centerIn: parent
         spacing: Impulse.gap
         MaterialSymbol {
@@ -348,6 +334,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         y: grid.y + grid.height + ((root.inFolder ? 56 : root.bottomSpace) - height) * 0.42
         opacity: root.progress
+        transform: Translate { y: -8 * (1 - root.progress) }
         visible: !root.toolsOpen && grid.pages > 1
         readonly property int count: Math.max(1, Math.min(grid.pages, Math.floor(root.width / 32) - 2, 13))
         readonly property int start: Math.min(grid.pages - count, Math.max(0, grid.page - Math.floor(count / 2)))
@@ -397,6 +384,15 @@ Item {
             item.focusFirstItem()
             item.focusSearchInput()
         }
+    }
+
+    // Observe above the grid. The mouse regions on the tiles and the
+    // search field otherwise block hover events from reaching the paper.
+    Item {
+        anchors.fill: parent
+        enabled: backdrop.tracking
+        HoverHandler { id: hover; blocking: false }
+        PointHandler { id: touch; target: null; acceptedDevices: PointerDevice.TouchScreen }
     }
 
     DrawerMenu {

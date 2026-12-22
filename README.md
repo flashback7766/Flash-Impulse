@@ -125,6 +125,8 @@ Tap **Super** to open the app grid on the active display. Start typing to
 search by name, desktop ID or keyword, including apps inside folders.
 Use the arrows and **Enter** to launch. Swipe, scroll, click a page dot or
 use **Page Up / Page Down** to change pages. **Esc** steps back or closes.
+The backdrop uses your selected wallpaper, including the live Moon scene.
+Tap **Super** again during closing to resume the current page and search.
 
 Drop an app onto another to make a folder, or near its edge to reorder.
 Click a folder title to rename it. Right-click or long-press for pinning,
@@ -143,7 +145,13 @@ apps fade behind the wallpaper for 150 ms **before** the session locks.
 Idle, suspend and **Super+Alt+L** (direct to AOD) skip this delay. The lock
 surface draws its own scene without capturing application contents.
 
-All displays lock together. The password panel follows the pointer or the
+**Password only** centers a single input on the clear wallpaper. The field
+moves out of the way of a custom clock. Press **Enter** or click the arrow
+that appears as you type. To bring back the account row, power controls and
+wallpaper blur settings, turn off **Password only** in
+**Settings → Shell → Lock screen**.
+
+All displays lock together. The password field follows the pointer or the
 last touch. You can finish typing on another screen without starting over.
 Press **Esc** with an empty field to return to the always-on display (AOD).
 A tap, deliberate pointer movement or typing wakes the lock screen. The

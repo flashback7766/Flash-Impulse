@@ -26,10 +26,10 @@ Item {
         Image {
             id: image
             anchors.fill: parent
-            source: icon.path
+            source: width > 0 ? icon.path : ""
             // As in StyledImage, QIcon theme lookups belong on the GUI thread.
             asynchronous: !icon.path.startsWith("image://icon/")
-            sourceSize: Qt.size(width, height)
+            sourceSize: Qt.size(width, width)
             fillMode: Image.PreserveAspectFit
             smooth: true
         }
