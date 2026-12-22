@@ -30,23 +30,15 @@ The lock screen uses the desktop clock's position and typography on each display
 
 ## Orbit
 
-In **Appearance → Wallpaper**, pick a built-in wallpaper and enable **Interactive wallpaper**. Orbit moves between a dark eclipse, the lock scene and the desktop. When fingerprint authentication succeeds in AOD, Orbit transitions directly to the desktop. These transitions also run in Game Mode. The wallpaper settles between transitions. Custom images and videos take priority over the interactive scene.
+Select a built-in image under **Appearance → Wallpaper**. Enable **Interactive Orbit wallpaper**. If Moon has been imported, the switch reads **Interactive wallpaper** and you can pick **Orbit** in the gallery. A custom image or video takes priority.
+
+Orbit moves between a dark eclipse, the lock scene and the desktop. When fingerprint authentication succeeds in AOD, the scene returns directly to the desktop. These transitions also run in Game Mode. The wallpaper settles between transitions.
 
 ## Moon
 
-Moon uses local textures from your own copy of **Moon 2.6.563-08071126-ogl-fix1**, build `206000563`. The repository contains the renderer and importer. The APK and extracted artwork stay outside the repository. See the [import details and verification](../brand/README.md#moon).
+With the [Moon Super Wallpaper port](moon.md), waking the screen brings one of 15 lunar views into focus. Unlocking takes you to one of five landing sites. After authentication, Quickshell continues the camera motion on the desktop as you start working.
 
-Install `uv`, replace the example path, then run while unlocked. Save your work in open shell panels before restarting.
-
-```bash
-cd ~/Flash-Impulse
-uv run --no-build brand/import_moon.py "/path/to/Moon.apk"
-qs -c flash-impulse ipc call desktop restart
-```
-
-Select one of five landing sites in **Appearance → Wallpaper** with interactive wallpaper enabled. You can also switch in **Lock screen**. If the gallery only offers Orbit, check the import result under `~/.local/share/flash-impulse/moon/`. A `busy` restart response means you should finish any display confirmation or authentication dialog and retry while unlocked.
-
-AOD estimates the lunar phase locally. Waking selects one of 15 viewing angles shared across displays. Unlocking turns toward the selected crater and descends. Unlocking straight from AOD skips the initial pullback. The desktop can be used during the approach.
+[See the flight and setup steps](moon.md) · [All six transitions](moon.md#take-a-flight) · [Camera and rendering](moon.md#inside-the-port)
 
 ## Check the state
 

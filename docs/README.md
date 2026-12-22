@@ -11,7 +11,8 @@ Start with **Super+I** for settings or **Super+/** for shortcuts. Here **Super**
 | Find a setting by category or open a page directly | [Settings index](settings.md) |
 | Set up the bar, right panel, app drawer and theme | [Everyday desktop](desktop.md) |
 | Move a widget, sync screens or reconnect to a terminal | [Widgets and terminal](widgets.md) |
-| Set AOD brightness, change the lock style or import Moon | [Lock screen and wallpapers](lock-screen.md) |
+| Adjust AOD brightness, the lock style or Orbit | [Lock screen and wallpapers](lock-screen.md) |
+| See the Moon flight, import Xiaomi’s artwork or pick a landing site | [Moon for Hyprland](moon.md) |
 | Tune sound, read the meters, record a region or translate a screen | [Audio, resources and capture](system.md) |
 | Add a provider, rotate a key or understand an approval | [AI sidebar](../AI_SIDEBAR.md) |
 | Trigger an action from a script | [IPC reference](ipc.md) |

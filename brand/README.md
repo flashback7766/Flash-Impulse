@@ -41,14 +41,20 @@ resolved by `Quickshell.iconPath("flash-impulse")`.
 
 ## Moon
 
-Moon is an optional native scene for Quickshell. The repository includes the
-renderer and [importer](import_moon.py). The Android package and its images
-stay on your machine. Use your own copy of **Moon 2.6.563-08071126-ogl-fix1**
+[Watch the flight and choose a landing site](../docs/moon.md) · [Порт и настройка на русском](../docs/ru/moon.md)
+
+| AOD | Lock screen | Desktop |
+| --- | --- | --- |
+| ![Lunar phase in AOD](../docs/screenshots/moon-aod.jpg) | ![Lunar limb and satellite](../docs/screenshots/moon-lock.jpg) | ![Terrain at the fourth landing site](../docs/screenshots/moon-desktop.jpg) |
+
+Flash-Impulse adapts Xiaomi’s Moon Super Wallpaper for Quickshell. The repository includes the
+native renderer and [importer](import_moon.py). The APK and runtime maps stay on your machine.
+The images above show the integrated shell. Use your own copy of **Moon 2.6.563-08071126-ogl-fix1**
 (`com.miui.miwallpaper.moon`, build `206000563`). Only the layout of this build
 is supported. The importer checks its SHA-256 before decoding any texture.
 For a manual comparison, `sha256sum "/path/to/Moon.apk"` should yield
 `12c942cf16dd914b1486548cdc5d2a9cb5767933b78f0cb9524581485f446fad`.
-Keep the APK, extracted textures and generated previews out of Git.
+Keep the APK, extracted textures and importer-generated thumbnails out of Git.
 
 Run from the repository root with [uv](https://docs.astral.sh/uv/) installed.
 Replace the path with your local package. The first run downloads Python
@@ -56,7 +62,6 @@ dependencies into an isolated environment.
 
 ```bash
 uv run --no-build brand/import_moon.py "/path/to/Moon.apk"
-qs -c flash-impulse ipc call desktop restart
 ```
 
 The importer reads the ASTC textures and [Filament mesh layout](https://github.com/google/filament/blob/main/libs/filameshio/include/filameshio/filamesh.h)
@@ -71,18 +76,29 @@ enable occasional satellite flybys on the lock screen. The importer renders
 the 3D model into a small atlas so the shell needs no extra 3D runtime.
 Power saving skips flybys.
 
-The camera uses the package's rotation order, five landing positions,
-15 lock angles and separate lens and distance tracks. The desktop renderer
-adapts the framing to the monitor, keeps the clock readable in both palettes
-and estimates lunar phase locally on each entry to AOD. It samples a single
-timeline for all screens, including when a wake interrupts another transition.
-The scene stops updating when the movement settles.
-
 Choose a built-in wallpaper under **Settings → Appearance → Wallpaper**.
 With **Interactive wallpaper** enabled, the gallery lets you switch scenes.
 `background.moonSite` in `config.json` selects Orbit (0) or Moon (1–5, default 4
 after import). Orbit remains available without the package. Switching to a
 custom image or video takes precedence over the interactive scene.
+
+### From the package to the frame
+
+1. **Import.** The original 8192 × 4096 base color and normal maps become one 4096 × 2048 image. Its three channels store luminance and two tangent-space normal components. For each site, the importer fits a local basis and an inverse UV map to the Filament mesh. It publishes `moon.json` after replacing the image files.
+2. **Select.** [WallpaperSource](../dots/.config/quickshell/flash-impulse/services/WallpaperSource.qml) checks the manifest version, five bases and spans. [The gallery](../dots/.config/quickshell/flash-impulse/modules/settings/LiveWallpaperChooser.qml) changes the site without changing the underlying theme path. The [desktop](../dots/.config/quickshell/flash-impulse/modules/ii/background/Background.qml) uses the theme-specific still during the first decode. [The app drawer](../dots/.config/quickshell/flash-impulse/modules/ii/overview/DrawerBackdrop.qml) uses the same selection behind its blur.
+3. **Project.** [Orbit.qml](../dots/.config/quickshell/flash-impulse/modules/ii/background/Orbit.qml) hosts both shaders. [MoonMaps](../dots/.config/quickshell/flash-impulse/modules/ii/background/MoonMaps.qml) requests the globe at 3072 × 1536. It requests a square chart at 2560 pixels, or 4096 if the output extent times the device pixel ratio exceeds 2560. Each chart keeps its own projection during the 320 ms site change.
+4. **Move.** [MoonMotion.js](../dots/.config/quickshell/flash-impulse/modules/ii/background/MoonMotion.js) composes rotations in Filament’s Y-X-Z order. It interpolates the globe and light independently along quaternion arcs. The lock shot uses one of three lighting groups with five angles each. The camera’s distance and field of view follow separate tracks. A regular unlock pulls back for 500 ms and descends for 1000 ms. Direct unlock from AOD skips the pullback.
+5. **Hand off.** [MoonCamera](../dots/.config/quickshell/flash-impulse/modules/ii/lock/MoonCamera.qml) samples one flight for all displays. After authentication, the [lock surface](../dots/.config/quickshell/flash-impulse/modules/ii/lock/Lock.qml) presents the first 450 ms of a regular unlock or 610 ms of a direct AOD unlock, at normal speed. The desktop receives the pose at that boundary and continues the remaining motion. A reversal starts from the current pose, including satellite position and lens.
+6. **Settle.** AOD estimates phase from the mean synodic month on entry. Lock shots can turn another three degrees over three seconds. At rest the camera stops. Power saving scales durations to 65% and suppresses the final drift and spacecraft.
+
+The [camera tests](../tests/tst_moon.qml) cover both handoffs, projection, phase, interruption and the spacecraft path. [Importer tests](../tests/test_moon_import.py) run without a downloaded APK. For an end-to-end import check, point `XDG_DATA_HOME` at a temporary directory and compare the generated file set with the table below.
+
+| Generated files | Purpose |
+| --- | --- |
+| `globe.jpg`, `site-1.jpg` through `site-5.jpg` | Globe and local terrain charts |
+| `preview-{1…5}-{dark,light}.jpg` | Ten 640 × 400 stills for the gallery, colors and fallbacks |
+| `satellite.png` | 12 × 8 tiles of 128 × 128 pixels |
+| `moon.json` | Layout version, per-site basis and span, spacecraft availability |
 
 ## Rebuild the shaders
 

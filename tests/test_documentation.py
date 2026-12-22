@@ -83,8 +83,9 @@ class DocumentationTests(unittest.TestCase):
             self.assertIn(f"](ru/{page.name})", page.read_text())
             self.assertIn(f"](../{page.name})", russian.read_text())
         for directory in (DOCS, DOCS / "ru"):
-            # The screen translator opens this exact fragment in either language.
+            # Both fragments are also addressed directly from QML.
             self.assertIn("screen-translator", anchors(directory / "system.md"))
+            self.assertIn("setup", anchors(directory / "moon.md"))
 
     def test_settings_page_ids_and_labels(self):
         registry = re.findall(

@@ -5,7 +5,7 @@
 
 **A Hyprland desktop built with Quickshell**
 
-[Install](#install) · [Handbook](docs/README.md) · [Shortcuts](docs/shortcuts.md) · [Recovery](docs/desktop-recovery.md) · [Русский](README.ru.md)
+[Install](#install) · [Moon](#moon) · [Handbook](docs/README.md) · [Shortcuts](docs/shortcuts.md) · [Recovery](docs/desktop-recovery.md) · [Русский](README.ru.md)
 
 [![CI](https://github.com/flashback7766/Flash-Impulse/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/flashback7766/Flash-Impulse/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-GPL--3.0-383b40)](LICENSE)
@@ -17,7 +17,7 @@
   <img src="docs/screenshots/desktop-dark.jpg" width="100%" alt="Orbit desktop with a clock, live CPU, RAM and GPU graphs, and a battery gauge">
 </picture>
 
-Right-click the wallpaper to arrange your desktop. Give a terminal its own place beside the clock, share the layout across monitors, or keep each screen different. Click the desktop clock to lock straight into the always-on display. The built-in **Orbit** wallpaper moves between all three views.
+Right-click the wallpaper to arrange your desktop. Give a terminal its own place beside the clock, share the layout across monitors, or keep each screen different. Click the desktop clock to lock straight into the always-on display. The included **Orbit** wallpaper moves between all three views. Import [Xiaomi’s Moon Super Wallpaper](#moon) to fly from orbit to a crater.
 
 ## Install
 
@@ -52,13 +52,27 @@ Already installed? See [Update](docs/installation.md#update), [Roll back](docs/i
 | --- | --- |
 | ![Grid of applications over the Orbit wallpaper](docs/screenshots/app-drawer.jpg) | ![Light, dark and automatic themes with desktop layout and game controls](docs/screenshots/settings-dark.png) |
 
+## Moon
+
+Flash-Impulse ports **Xiaomi’s Moon Super Wallpaper** to Hyprland. Wake to one of 15 lunar views. Unlock to watch the camera pull back, turn and descend to one of five landing sites. Open the app drawer and the same terrain stays behind your icons.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/screenshots/moon-lock.jpg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/moon-flight-light.webp">
+  <img src="docs/screenshots/moon-flight-dark.webp" width="100%" alt="Quickshell recording of a lunar flyby from lock screen to desktop, then out to AOD and back">
+</picture>
+
+Quickshell renders the flight locally and shares the camera across displays. The port reads artwork from your own Moon APK during setup. Orbit works out of the box.
+
+[Set up Moon](docs/moon.md#setup) · [See the stills](docs/moon.md) · [Inside the port](docs/moon.md#inside-the-port)
+
 ## From desktop to lock screen
 
 | [Lock screen](docs/lock-screen.md) | [Always-on display](docs/lock-screen.md#always-on-display) |
 | --- | --- |
 | ![Orbit with a single password field](docs/screenshots/lock-screen.jpg) | ![Dim clock above the Orbit eclipse](docs/screenshots/always-on.jpg) |
 
-All monitors lock together. One password field follows the pointer or touch. AOD starts after **10 seconds** by default and limits supported displays to **40%** brightness. The physical power button retains its system action. [Moon](brand/README.md#moon) is an optional scene imported from your own package.
+All monitors lock together. One password field follows the pointer or touch. AOD starts after **10 seconds** by default and limits supported displays to **40%** brightness. The physical power button retains its system action.
 
 ## Make it yours
 

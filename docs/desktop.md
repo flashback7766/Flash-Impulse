@@ -44,7 +44,7 @@ To restore compact search on **Super**, disable **Open the app drawer with Super
 
 ## Wallpaper and theme
 
-Use **Ctrl+Super+T** or **Appearance → Wallpaper**. Choose a file or set up [Orbit or Moon](lock-screen.md#moon). In **Theme & color**, choose a wallpaper-derived palette or supply an accent such as `#ff994d`. **Auto** calculates sunset and sunrise locally using your time zone or coordinates. A schedule sets fixed times and provides a fallback when coordinates are unavailable.
+Use **Ctrl+Super+T** or **Appearance → Wallpaper**. Choose a file or try the interactive [Orbit](lock-screen.md#orbit) and [Moon](moon.md) scenes. In **Theme & color**, choose a wallpaper-derived palette or supply an accent such as `#ff994d`. **Auto** calculates sunset and sunrise locally using your time zone or coordinates. A schedule sets fixed times and provides a fallback when coordinates are unavailable.
 
 The settings app can open a specific page. Find more page IDs in the [settings index](settings.md).
 

@@ -11,7 +11,7 @@ Flash-Impulse is an independent fork of [dots-hyprland](https://github.com/end-4
 | Session | Lua Hyprland config, personal overrides, focus follows pointer, gestures and a supervised Quickshell session | [Shortcuts](docs/shortcuts.md) · [Recovery](docs/desktop-recovery.md) |
 | Shell | Independent bar and right-panel layouts, window actions, app folders, overview, notifications and settings search | [Desktop](docs/desktop.md) |
 | Widgets | Per-output editor, layout sharing, adaptive widgets and a persistent tmux terminal | [Widgets](docs/widgets.md) |
-| Lock and wallpapers | Pointer-aware password field, AOD, brightness restore, Orbit and optional local Moon import | [Lock screen](docs/lock-screen.md) · [Artwork](brand/README.md) |
+| Lock and wallpapers | Pointer-aware password field, AOD, brightness restore, Orbit and the native Moon port | [Lock screen](docs/lock-screen.md) · [Moon](docs/moon.md) · [Artwork](brand/README.md) |
 | Devices | Display profiles, recording, PipeWire equalizer, resource meters and automatic or manual Game Mode | [Audio and hardware](docs/system.md) |
 | Assistant | Local and hosted providers, model catalog, Claude Code, parallel reads and local action review | [Assistant](AI_SIDEBAR.md) · [Architecture](docs/ai-architecture.md) |
 | Installation | Component selection, scoped snapshots, rollback, previews and a separate update command | [Installation](docs/installation.md) · [Engine](sdata/README.md) |
