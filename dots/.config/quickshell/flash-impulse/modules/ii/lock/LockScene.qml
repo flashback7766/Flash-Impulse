@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import qs
 import QtQuick.Effects
 import qs.services
 import qs.modules.common
@@ -14,6 +15,7 @@ Item {
     required property real ambient
     property bool interactive: false
     property bool frozen: false
+    property point viewpoint: GlobalStates.moonCamera
     property point aim: Qt.point(width / 2, height / 2)
     function ripple(at) {
         if (interactive && orbit.item) orbit.item.ripple(at.x - landscape.x, at.y - landscape.y)
@@ -24,13 +26,14 @@ Item {
     readonly property real handoff: Impulse.phase(desktopLevel, 0, 1)
     readonly property rect clockBox: clock.bounds
     readonly property bool gpu: GraphicsInfo.api !== GraphicsInfo.Software
-    readonly property bool live: gpu && WallpaperSource.orbit && !failed
+    readonly property bool live: gpu && WallpaperSource.live && !failed
     readonly property bool dimOnly: !WallpaperSource.safePath
     readonly property bool dark: dimOnly || (live ? WallpaperSource.darkOrbit : Impulse.dark)
     readonly property real activeLock: Impulse.phase(locked - ambient, 0, 1)
     readonly property real blur: Config.options.lock.blur.enable && gpu && !(GameMode.active && Config.options.gameMode.disableBlur)
         ? Math.max(0, Math.min(1, Config.options.lock.blur.radius / 300)) * activeLock : 0
-    readonly property real zoom: Math.max(1, Config.options.background.parallax.workspaceZoom)
+    // The lunar camera zooms in the shader, never by allocating an oversized layer.
+    readonly property real zoom: live && WallpaperSource.moon ? 1 : Math.max(1, Config.options.background.parallax.workspaceZoom)
     readonly property real extra: Math.max(1, Config.options.lock.blur.extraZoom)
     // Keep the vertical composition on ultra-wide displays. The desktop
     // still uses cover, so both ends of the hand-off agree exactly.
@@ -59,6 +62,8 @@ Item {
                 lockProgress: root.locked
                 ambient: root.ambient
                 framing: root.framing
+                viewpoint: root.viewpoint
+                softness: root.blur
                 interactive: root.interactive
                 pointer: Qt.vector2d(depthX + (root.desktopTilt.x - depthX) * root.handoff,
                     depthY + (root.desktopTilt.y - depthY) * root.handoff)
@@ -83,7 +88,7 @@ Item {
     Loader {
         id: blurLayer
         anchors.fill: parent
-        active: root.blur > 0.001
+        active: !WallpaperSource.moon && root.blur > 0.001
         opacity: Math.min(1, root.blur * (root.live ? 1.5 : 6))
         sourceComponent: Item {
             ShaderEffectSource {

@@ -158,6 +158,12 @@ the foreground back over the sun. Direct unlock from AOD skips the
 password panel. These transitions also play in Game Mode. The wallpaper
 stays still during gameplay and in AOD. Custom images keep their own artwork.
 
+For a lunar flyover, [import your own Moon package](brand/README.md#moon).
+In **Settings → Appearance → Wallpaper**, enable **Interactive wallpaper**
+and choose Orbit or one of five lunar landing sites. The same choices appear
+in **Lock screen**. Moon renders a globe in AOD and approaches the selected
+crater as the session unlocks. You can use the desktop while the camera lands.
+
 Under **Settings → Shell → Lock screen**, change the 10-second delay,
 disable automatic AOD or limit it to external power. By default AOD also
 runs on battery. **AOD brightness limit** caps supported backlights and

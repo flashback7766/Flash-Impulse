@@ -16,6 +16,8 @@
   "AOD brightness limit": "Максимальная яркость AOD",
   "Dim brighter screens during AOD. Wake to restore the previous level. Set 100% to leave brightness unchanged.": "Если экран ярче этого значения, AOD приглушит подсветку. При пробуждении вернётся прежняя яркость. Выберите 100%, чтобы оставить подсветку без изменений.",
   "Wallpaper and clock": "Обои и часы",
+  "Interactive wallpaper": "Интерактивные обои",
+  "Moon %1": "Луна %1",
   "Interactive Orbit wallpaper": "Интерактивные обои Orbit",
   "Animate the built-in wallpapers on the desktop, lock screen and AOD.": "Анимация встроенных обоев на рабочем столе, экране блокировки и AOD.",
   "Center clock when no desktop clock is placed": "Часы по центру, если на рабочем столе нет виджета",

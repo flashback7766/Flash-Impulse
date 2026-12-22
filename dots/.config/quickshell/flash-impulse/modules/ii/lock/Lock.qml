@@ -44,7 +44,7 @@ LockScreen {
     // their own deadline. Give the sweep more frames than the small wind-up.
     readonly property real release: {
         const t = exitProgress
-        if (!WallpaperSource.orbit) return t
+        if (!WallpaperSource.live) return t
         const u = 1 - t
         // The pose at an interrupted wake can already be moving quickly.
         if (betweenPoses) return t * (1 - u * u * u * u * u)
@@ -166,12 +166,14 @@ LockScreen {
     onLeavingChanged: {
         if (leaving) {
             flight.stop()
+            camera.fly(0, 0, exitDuration)
             // A quick fingerprint can arrive during the short departure.
             // Let those last public indicators finish fading on the lock.
             // Pre-map the last frame behind the lock after successful auth.
             // A layer created after protocol release is one frame too late.
             if (WallpaperSource.animateLock && GlobalStates.desktopReveal === 0)
-                revealOutputs = [...new Set(DesktopClocks.windowShapes().map(w => w.output))]
+                revealOutputs = WallpaperSource.moon ? Quickshell.screens.map(s => s.name)
+                    : [...new Set(DesktopClocks.windowShapes().map(w => w.output))]
         } else if (GlobalStates.screenLocked) {
             const remaining = 1 - release
             pose = Qt.point(lockedPhase * remaining, ambientPhase * remaining)
@@ -225,13 +227,35 @@ LockScreen {
         // Orbit eases its geometry at both ends. Accelerate the first lean
         // slightly, or ease away from the current frame after a reversal.
         easing.type: Easing.BezierSpline
-        easing.bezierCurve: !WallpaperSource.orbit ? [0, 0, 1, 1, 1, 1]
+        easing.bezierCurve: !WallpaperSource.live ? [0, 0, 1, 1, 1, 1]
             : reversing ? [0.14, 0, 0.38, 0.46, 1, 1]
             : [0.19, 0.29, 0.55, 0.63, 1, 1]
     }
 
+    MoonCamera {
+        id: camera
+        activeScene: WallpaperSource.moon
+        durationScale: WallpaperSource.lockMs(1000) / 1000
+    }
+    onExitProgressChanged: if (leaving && camera.cut) camera.progress = camera.cut * exitProgress
+    Binding {
+        target: GlobalStates
+        property: "moonCamera"
+        // Do not redraw a hidden wallpaper while the secure surface moves.
+        value: !GlobalStates.screenLocked ? camera.position
+            : root.leaving && camera.cut ? camera.handoff : Qt.point(0, 0)
+    }
+    Connections {
+        target: camera
+        function onActiveSceneChanged() {
+            if (camera.activeScene) root.transition()
+        }
+    }
+
     function transition() {
         if (awaitingFrame || (leaving && GlobalStates.screenLocked)) return
+        if (!GlobalStates.screenLocked && camera.cut) camera.startFlight()
+        else camera.fly(GlobalStates.screenLocked ? 1 : 0, GlobalStates.screenLocked && GlobalStates.ambientDisplay ? 1 : 0)
         flight.stop()
         if (!GlobalStates.screenLocked) {
             pose = Qt.point(0, 0)
@@ -242,9 +266,11 @@ LockScreen {
         const distance = Math.max(1 - lockedPhase, Math.abs(target - ambientPhase))
         // Give the horizon and the last reflection time to settle on wake.
         // The form accepts input from the very first frame.
-        const wake = WallpaperSource.orbit ? 780 : 630
-        const span = WallpaperSource.orbit && betweenPoses ? Math.sqrt(distance) : distance
-        const duration = Math.round(WallpaperSource.lockMs(resting ? 890 : ambientPhase > 0 ? wake : 710) * span)
+        const wake = WallpaperSource.live ? 780 : 630
+        const span = WallpaperSource.live && betweenPoses ? Math.sqrt(distance) : distance
+        const motion = WallpaperSource.moon ? (resting ? 1290 : 1100)
+            : (resting ? 890 : ambientPhase > 0 ? wake : 710)
+        const duration = Math.round(WallpaperSource.lockMs(motion) * span)
         if (!duration) {
             pose = Qt.point(1, target)
             return
@@ -270,7 +296,7 @@ LockScreen {
             }
             // Snapshot just the displays present at lock. Wait for both
             // panels without restarting the flight on a later hotplug.
-            root.pendingOutputs = GlobalStates.screenLocked && WallpaperSource.animateLock && WallpaperSource.orbit
+            root.pendingOutputs = GlobalStates.screenLocked && WallpaperSource.animateLock && WallpaperSource.live
                 ? Quickshell.screens.map(s => s?.name).filter(Boolean) : []
             root.transition()
             root.prepareDeparture()
@@ -292,6 +318,7 @@ LockScreen {
             output: surface.output
             departure: root.departure.filter(part => part.output === surface.output)
             desktopLevel: root.desktopLevel
+            viewpoint: camera.position
             desktopTilt: root.desktopTilts[surface.output] ?? Qt.vector2d(0, 0)
             locked: root.lockedPhase * (1 - root.release)
             ambient: root.ambientPhase * (1 - root.release)

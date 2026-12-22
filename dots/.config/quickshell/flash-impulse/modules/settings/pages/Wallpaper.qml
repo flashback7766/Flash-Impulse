@@ -20,6 +20,8 @@ ContentPage {
         icon: "wallpaper"
         title: Translation.tr("Wallpaper")
 
+        LiveWallpaperChooser { visible: WallpaperSource.sites.length > 0 }
+
         ConfigSwitch {
             buttonIcon: "brightness_6"
             text: Translation.tr('Match wallpaper to light/dark theme')

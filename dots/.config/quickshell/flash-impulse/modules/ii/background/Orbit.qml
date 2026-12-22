@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import qs
 import qs.modules.common
 import qs.services
 
@@ -49,5 +50,30 @@ ShaderEffect {
     }
     layer.enabled: true
     layer.smooth: true
-    fragmentShader: Qt.resolvedUrl("orbit.frag.qsb")
+
+    MoonMaps {
+        id: maps
+        resolution: Math.max(root.width, root.height) * Screen.devicePixelRatio > 2560 ? 4096 : 2560
+    }
+    property var globe: maps.globe
+    property var terrain: maps.surface
+    property var previous: maps.blend < 1 ? maps.spare : maps.surface
+    readonly property real siteMix: maps.blend
+    readonly property bool lunar: WallpaperSource.moon && maps.ready && !!maps.site
+    readonly property bool loadingMoon: WallpaperSource.moon && !lunar && !maps.failed
+    property point viewpoint: GlobalStates.moonCamera
+    property real softness: 0
+    readonly property real moonZoom: Math.max(1, Math.min(2, Config.options.background.parallax.workspaceZoom))
+    readonly property real altitude: lunar ? viewpoint.x : 0
+    readonly property real distant: lunar ? viewpoint.y : 0
+    readonly property real siteSpan: maps.site?.span ?? 1
+    function axis(index: int): vector3d {
+        const v = maps.site?.basis[index]
+        return v ? Qt.vector3d(v[0], v[1], v[2]) : Qt.vector3d(0, 0, 0)
+    }
+    readonly property vector3d siteEast: axis(0)
+    readonly property vector3d siteSouth: axis(1)
+    readonly property vector3d siteCenter: axis(2)
+
+    fragmentShader: Qt.resolvedUrl(lunar ? "moon.frag.qsb" : "orbit.frag.qsb")
 }

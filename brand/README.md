@@ -31,6 +31,42 @@ the same sampling grid. The shell scales the images for each monitor.
 [logo.svg](logo.svg) is the app and shell badge. The installed copy is
 resolved by `Quickshell.iconPath("flash-impulse")`.
 
+## Moon
+
+Moon is an optional native scene for Quickshell. The repository includes the
+renderer and [importer](import_moon.py). The Android package and its images
+stay on your machine. Use your own copy of **Moon 2.6.563-08071126-ogl-fix1**
+(`com.miui.miwallpaper.moon`, build `206000563`). Only the layout of this build
+is supported. The importer checks its SHA-256 before decoding any texture.
+
+Run from the repository root with [uv](https://docs.astral.sh/uv/) installed.
+Replace the path with your local package. The first run downloads Python
+dependencies into an isolated environment.
+
+```bash
+uv run --no-build brand/import_moon.py "/path/to/Moon.apk"
+qs -c flash-impulse ipc call desktop restart
+```
+
+The importer reads the ASTC textures and [Filament mesh layout](https://github.com/google/filament/blob/main/libs/filameshio/include/filameshio/filamesh.h)
+as data. It never launches the Android app. The globe, five 4096 × 4096
+terrain maps and theme previews occupy about 56 MiB under
+`${XDG_DATA_HOME:-~/.local/share}/flash-impulse/moon/`. Only the selected
+terrain map is needed at rest. Qt scales it to the display.
+
+Choose a built-in wallpaper under **Settings → Appearance → Wallpaper**.
+With **Interactive wallpaper** enabled, the gallery lets you switch scenes.
+`background.moonSite` in `config.json` selects Orbit (0) or Moon (1–5, default 4
+after import). Orbit remains available without the package. Switching to a
+custom image or video takes precedence over the interactive scene.
+
+Rebuild the shader after editing with Qt Shader Tools.
+
+```bash
+cd dots/.config/quickshell/flash-impulse/modules/ii/background
+qsb --glsl '300 es,150,330' --qsbversion 65 -o moon.frag.qsb moon.frag
+```
+
 ## Shell styling
 
 Use the shared metrics in [Impulse.qml](../dots/.config/quickshell/flash-impulse/modules/common/Impulse.qml)

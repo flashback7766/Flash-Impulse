@@ -50,7 +50,7 @@ ApplicationWindow {
             icon: "wallpaper",
             category: Translation.tr("Appearance"),
             description: Translation.tr("The image behind everything, and how it reacts to the workspace"),
-            keywords: "background image parallax selector picker фон обои заставка параллакс картинка изображение",
+            keywords: "background image parallax selector picker moon orbit луна фон обои заставка параллакс картинка изображение",
             component: "modules/settings/pages/Wallpaper.qml"
         },
         {
@@ -160,7 +160,7 @@ ApplicationWindow {
             icon: "lock",
             category: Translation.tr("Shell"),
             description: Translation.tr("What the lock screen shows, and how it behaves"),
-            keywords: "lock screen idle blur security password fingerprint interactive wallpaper orbit always on aod brightness экран блокировки яркость аод обои часы пароль отпечаток размытие",
+            keywords: "lock screen idle blur security password fingerprint interactive wallpaper orbit moon луна always on aod brightness экран блокировки яркость аод обои часы пароль отпечаток размытие",
             component: "modules/settings/pages/LockScreen.qml"
         },
         {

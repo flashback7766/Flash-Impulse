@@ -7,6 +7,7 @@ import Quickshell.Io
 import Quickshell.Widgets
 import qs.services
 import qs.modules.common
+import qs.modules.settings
 import qs.modules.common.functions
 import qs.modules.common.widgets
 
@@ -117,15 +118,7 @@ ContentPage {
         ContentSubsection {
             title: Translation.tr("Wallpaper and clock")
 
-            ConfigSwitch {
-                buttonIcon: "landscape"
-                text: Translation.tr("Interactive Orbit wallpaper")
-                checked: Config.options.background.interactive
-                onCheckedChanged: Config.options.background.interactive = checked
-                StyledToolTip {
-                    text: Translation.tr("Animate the built-in wallpapers on the desktop, lock screen and AOD.")
-                }
-            }
+            LiveWallpaperChooser {}
 
             ConfigSwitch {
                 buttonIcon: "center_focus_weak"
@@ -183,7 +176,7 @@ ContentPage {
             }
 
             ConfigSpinBox {
-                visible: !WallpaperSource.orbit
+                visible: !WallpaperSource.live
                 icon: "loupe"
                 text: Translation.tr("Extra wallpaper zoom (%)")
                 value: Config.options.lock.blur.extraZoom * 100

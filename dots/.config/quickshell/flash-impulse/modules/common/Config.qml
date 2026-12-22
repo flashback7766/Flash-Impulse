@@ -248,6 +248,8 @@ Singleton {
                     }
                 }
                 property bool interactive: true
+                // 0 for Orbit, 1–5 for locally imported Moon landing sites.
+                property int moonSite: 4
                 property string wallpaperPath: ""
                 property string thumbnailPath: ""
                 property bool hideWhenFullscreen: true

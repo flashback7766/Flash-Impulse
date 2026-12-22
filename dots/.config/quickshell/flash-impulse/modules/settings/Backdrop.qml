@@ -21,9 +21,10 @@ ClippingRectangle {
     readonly property bool video: /\.(mp4|webm|mkv|avi|mov)$/i.test(path)
     Image {
         anchors.fill: parent
-        source: (preview.video ? Config.options.background.thumbnailPath : preview.path) || preview.stock
+        source: WallpaperSource.moon ? WallpaperSource.moonPreview(WallpaperSource.moonSite)
+            : (preview.video ? Config.options.background.thumbnailPath : preview.path) || preview.stock
         fillMode: Image.PreserveAspectCrop
-        sourceSize.width: 1120
+        sourceSize.width: WallpaperSource.moon ? 640 : 1120
         asynchronous: true
         retainWhileLoading: true
     }
@@ -49,7 +50,8 @@ ClippingRectangle {
             }
             ImpulseText {
                 Layout.fillWidth: true
-                text: preview.isStock ? "Flash-Impulse" : preview.path.split("/").pop()
+                text: WallpaperSource.moon ? Translation.tr("Moon %1").arg(WallpaperSource.moonSite)
+                    : preview.isStock ? "Flash-Impulse" : preview.path.split("/").pop()
                 color: "#e8ffffff"
                 font.pixelSize: 13
             }

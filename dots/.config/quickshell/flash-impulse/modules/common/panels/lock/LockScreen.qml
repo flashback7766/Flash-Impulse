@@ -17,6 +17,7 @@ Scope {
     readonly property bool secured: lock.locked && lock.secure
     property bool leaving: false
     property real exitProgress: 0
+    readonly property int exitDuration: WallpaperSource.lockMs(GlobalStates.ambientDisplay ? 610 : 450)
     readonly property bool canRest: GlobalStates.screenLocked && !lockContext.unlockInProgress
         && !lockContext.currentText.length && lockContext.targetAction === LockContext.ActionEnum.Unlock
     readonly property bool autoAmbient: Config.options.lock.aod.enable
@@ -186,7 +187,7 @@ Scope {
         property: "exitProgress"
         from: 0
         to: 1
-        duration: WallpaperSource.lockMs(GlobalStates.ambientDisplay ? 610 : 450)
+        duration: root.exitDuration
         easing.type: Easing.Linear
         onFinished: root.finishExit()
     }
