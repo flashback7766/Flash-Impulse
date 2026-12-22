@@ -1,5 +1,11 @@
 # Flash-Impulse artwork
 
+[Handbook](../docs/README.md) · [Choose a scene](../docs/lock-screen.md) · [Русский](../docs/ru/lock-screen.md) · [Contribution guide](../.github/CONTRIBUTING.md)
+
+| Orbit in daylight | Orbit at night |
+| --- | --- |
+| ![Light Orbit with the continuous bar](../docs/screenshots/desktop-light.jpg) | ![Dark Orbit with floating panels](../docs/screenshots/desktop-dark.jpg) |
+
 Orbit pairs an ivory arc with a matte blue foreground and a warm horizon.
 The dark edition uses the same geometry, with charcoal and slate surfaces.
 The upper left stays quiet for the desktop clock and bar. Both editions
@@ -7,7 +13,9 @@ cover a 16∶10 screen and keep the focal point inside a centered 16∶9 crop.
 
 ## Rebuilding the artwork
 
-Run these commands from the repository root with Python 3, NumPy and Pillow.
+Run these commands from the repository root with Python 3, NumPy and Pillow. The
+[renderer](render_wallpapers.py) overwrites the generated artwork. Review the
+result with `git diff --stat` and keep the installed logo in sync.
 
 ```bash
 python3 brand/render_wallpapers.py
@@ -38,6 +46,9 @@ renderer and [importer](import_moon.py). The Android package and its images
 stay on your machine. Use your own copy of **Moon 2.6.563-08071126-ogl-fix1**
 (`com.miui.miwallpaper.moon`, build `206000563`). Only the layout of this build
 is supported. The importer checks its SHA-256 before decoding any texture.
+For a manual comparison, `sha256sum "/path/to/Moon.apk"` should yield
+`12c942cf16dd914b1486548cdc5d2a9cb5767933b78f0cb9524581485f446fad`.
+Keep the APK, extracted textures and generated previews out of Git.
 
 Run from the repository root with [uv](https://docs.astral.sh/uv/) installed.
 Replace the path with your local package. The first run downloads Python
@@ -73,12 +84,24 @@ With **Interactive wallpaper** enabled, the gallery lets you switch scenes.
 after import). Orbit remains available without the package. Switching to a
 custom image or video takes precedence over the interactive scene.
 
-Rebuild the shader after editing with Qt Shader Tools.
+## Rebuild the shaders
+
+Run the block from the checkout root using Qt Shader Tools. Change the
+`qsb` path if Qt is installed elsewhere. The shell loads the compiled
+`.frag.qsb` files, so include both source and compiled output in shader changes.
 
 ```bash
 cd dots/.config/quickshell/flash-impulse/modules/ii/background
-qsb --glsl '300 es,150,330' --qsbversion 65 -o moon.frag.qsb moon.frag
+qsb=/usr/lib/qt6/bin/qsb
+"$qsb" --glsl '300 es,150,330' --qsbversion 65 -o orbit.frag.qsb orbit.frag
+"$qsb" --glsl '300 es,150,330' --qsbversion 65 -o moon.frag.qsb moon.frag
 ```
+
+Compare the settled scene with the static wallpaper and check interrupted
+wake and unlock transitions. Run the offscreen tests and the optional
+[headless session tests](../.github/CONTRIBUTING.md#additional-checks-by-change)
+before checking real monitors. Record the refresh rate and frame times for
+performance claims.
 
 ## Shell styling
 
@@ -97,3 +120,6 @@ Use `compactHeight` (32), `controlHeight` (36), `rowHeight` (40) or
 `touchHeight` (44) according to density. Allow extra height for wrapping.
 Use `pageMargin(width)` for the horizontal alignment of headings and content.
 Round indicators, switch tracks and avatars keep their intrinsic geometry.
+Use `Impulse.ms()` for ordinary duration changes and `Impulse.continuous` to
+gate recurring motion. The [Orbit and Moon surface](../dots/.config/quickshell/flash-impulse/modules/ii/background/Orbit.qml)
+handles lock transitions separately from continuous desktop motion.

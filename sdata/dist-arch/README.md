@@ -1,30 +1,20 @@
-# Install scripts for Arch Linux
+# Arch and CachyOS packages
 
-- See also [Install scripts | illogical-impulse](https://ii.clsty.link/en/dev/inst-script/)
+[Installation](../../docs/installation.md) · [Recipe index](../deps-info.md) · [Engine](../README.md)
 
-## Old Dependency Installation Method
-The old deps install method mainly involved `./sdata/dependencies.conf` (which has been removed now).
+This is the primary dependency route. The [router](../subcmd-install/1.deps-router.sh) sources [install-deps.sh](install-deps.sh) inside the installer. The script expects a normal user, pacman and access to elevated package operations.
 
-## Current Dependency Installation
-Local PKGBUILDs under `./sdata/dist-arch/` are used to install dependencies.
+## What happens
 
-The mechanism was introduced by [Makrennel](https://github.com/Makrennel) in [PR#570](https://github.com/end-4/dots-hyprland/pull/570) upstream.
+- The dependency step can run a full system upgrade, adjust the install reason for historical dependencies and offer plasma-browser-integration. Review the commands and package changes.
+- Detection reuses yay or paru when available. The fallback can bootstrap yay. The helper resolves dependencies. Local recipes are built with `makepkg` and installed with `pacman -U`.
+- The `flash-impulse` group contains metapackages and packages that build or install actual software. Renamed packages carry compatibility metadata for `illogical-impulse-*`. The installer handles predecessor removal for local upgrades.
+- The [Quickshell recipe](flash-impulse-quickshell-git/PKGBUILD) pins a revision and applies [zero-size](flash-impulse-quickshell-git/lock-zero-size.patch) and [render-lifetime](flash-impulse-quickshell-git/lock-render.patch) fixes for session locking. Keep it aligned with the [local rebuild helper](../../dots/.config/hypr/hyprland/scripts/rebuild-quickshell.sh).
 
-## Naming
-The metapackages are `flash-impulse-*`, in the `flash-impulse` group. They were
-`illogical-impulse-*` before; each one carries `replaces`/`conflicts`/`provides` for its
-predecessor, and `install-deps.sh` removes the old one explicitly after building the
-replacement — `replaces` alone only takes effect during a sync from a repository, and
-these are installed from local files.
+## Maintenance
 
-Why is this awesome?
-- It makes it possible to control version since some packages may involve breaking changes from time to time.
-- It makes the dependency trackable for package manager, so that you always know why you have installed some package.
-- As a result, it enables a workable uninstall process.
+Use `pacman -Qg flash-impulse` to inspect installed group members. Check [Qt compatibility](../../docs/desktop-recovery.md#qt-compatibility) if a Qt update broke the shell. Review [uninstall-deps.sh](uninstall-deps.sh) before removing packages.
 
-The PKGBUILDs contains two forms of dependencies:
-- Package name written in dependencies, like a "meta" package.
-- Normal PKGBUILD content to build dependencies, e.g. AGS, which is often for version controlling.
+Keep generated packages, build directories and fetched source trees out of commits. Avoid `pkgver()` changes that rewrite tracked PKGBUILDs during a build. Review the corresponding Fedora, Gentoo and Nix paths for dependency changes.
 
-## Note
-- `pkgver()` should be removed from `PKGBUILD` cuz it will modify the `PKGBUILD` which is tracked by Git and should not be modified during building.
+The local packaging approach was introduced upstream by [Makrennel in PR 570](https://github.com/end-4/dots-hyprland/pull/570).

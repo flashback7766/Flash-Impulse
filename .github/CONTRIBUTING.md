@@ -1,92 +1,77 @@
 # Contributing to Flash-Impulse
 
-## Repo map
+[Handbook](../docs/README.md) · [Project status](../ROADMAP.md) · [CI workflow](workflows/ci.yml)
 
-| Path | What it is |
-|---|---|
-| `dots/` | The actual dotfiles deployed to `~` (Hyprland, Quickshell shell, terminals, …) |
-| `dots/.config/quickshell/flash-impulse/services/Ai.qml` | AI sidebar orchestrator |
-| `dots/.config/quickshell/flash-impulse/services/ai/` | Provider strategies + command safety pipeline |
-| `install.sh` | User-facing installer (backup/rollback/secrets/doctor) |
-| `setup`, `sdata/` | Lower-level install engine inherited from upstream |
-| `docs/` | Architecture docs |
-| `ROADMAP.md` | Direction and design decisions — read this first |
+Work in a checkout. The running desktop has a separate deployed copy. Installing on your regular account can replace complete configuration directories. Use the [installation guide](../docs/installation.md) and a disposable user or VM when testing deployment.
 
-## Fork rules
+```bash
+git clone --recurse-submodules https://github.com/flashback7766/Flash-Impulse.git
+cd Flash-Impulse
+git status --short
+```
 
-- **Bash** must pass `shellcheck`; **QML** must parse (`qmlformat --check`). CI enforces
-  both.
-- **AI subsystem changes**: read [docs/ai-architecture.md](../docs/ai-architecture.md)
-  first, and update it when you change the architecture.
-- **Model IDs / pricing**: never from memory — check the provider's official docs and put
-  the date in the commit message.
-- **No upstream-sync PRs**: this fork is independent from end-4/dots-hyprland; discuss in
-  an issue first if you think something should be pulled in.
-- Make multiple PRs if you have many features/fixes; don't shove personal changes
-  (including changed defaults) along with a PR.
-- Commits: imperative subject, body explains *why*. One logical change per commit.
+For an existing clone, use `git submodule update --init --recursive` to fetch the [shape library](../.gitmodules). Keep one logical change per commit, use an imperative subject and explain the reason. Discuss broad upstream imports before opening a PR. Separate personal defaults from functional fixes.
 
-# Translations
+## Source map
 
-See `dots/.config/quickshell/flash-impulse/translations/tools`
+| Area | Entry points |
+| --- | --- |
+| Session | [hyprland.lua](../dots/.config/hypr/hyprland.lua), [shipped Lua](../dots/.config/hypr/hyprland), [personal defaults](../dots/.config/hypr/custom) |
+| Shell | [shell.qml](../dots/.config/quickshell/flash-impulse/shell.qml), [panel family](../dots/.config/quickshell/flash-impulse/panelFamilies/IllogicalImpulseFamily.qml), [modules](../dots/.config/quickshell/flash-impulse/modules/ii) |
+| Settings | [Page registry](../dots/.config/quickshell/flash-impulse/settings.qml), [pages](../dots/.config/quickshell/flash-impulse/modules/settings/pages), [defaults](../dots/.config/quickshell/flash-impulse/modules/common/Config.qml), [state](../dots/.config/quickshell/flash-impulse/modules/common/Persistent.qml) |
+| Rendering | [Design metrics](../brand/README.md#shell-styling), [background and shaders](../dots/.config/quickshell/flash-impulse/modules/ii/background) |
+| Assistant | [Architecture and tests](../docs/ai-architecture.md), [orchestrator](../dots/.config/quickshell/flash-impulse/services/Ai.qml), [adapters](../dots/.config/quickshell/flash-impulse/services/ai) |
+| Installation | [Wrapper](../install.sh), [setup CLI](../setup), [engine and dependency map](../sdata/README.md) |
+| Translations | [Translation tools](../dots/.config/quickshell/flash-impulse/translations/tools/README.md) |
+| Runtime helpers | [Shell scripts and Python](../dots/.config/quickshell/flash-impulse/scripts), [Python environment](../sdata/uv/README.md) |
 
-# Code
+## Working on the shell
 
-## Dynamic loading
+- Use shared spacing, radii and semantic colors. Test narrow and wide layouts in both themes. Preserve keyboard focus, touch and mouse actions. Check rapid reversal of open and close animations.
+- Lazily load large optional components with `Loader`. Keep placement on the loader. Use `FadeLoader` where opacity transitions do not change layout. Stop idle timers and frame updates when hidden. Avoid expensive effects for static content.
+- Group related QML properties, use spaces around operators and prefer early returns or a small component over deep nesting.
+- Keep lock and authentication paths intact. Test with mock actions first. While unlocked, use [component recovery or the supervisor](../docs/desktop-recovery.md#a-panel-is-missing) for deployed changes. A broad process kill can take down the lock screen and unrelated profiles.
+- Verify model IDs and pricing against the provider's official documentation. Record the verification date in the commit. Update the [architecture reference](../docs/ai-architecture.md) for changes to strategies or review behavior.
+- Update both handbook languages when changing UI actions, IPC or defaults. Keep screenshots free of private data. Exclude third-party APKs, extracted textures, credentials and personal state. Retain [third-party notices](../licenses/README.md).
 
-- If something's not always necessary, especially when guarded by a config option to enable/disable, put it in a `Loader`
-  - Note that you will need to declare positioning properties (like `anchors`) in the `Loader`, not the `sourceComponent`
-  - When something that's to be dynamically loaded doesn't affect its parent layout, you can have a fading animation by using FadeLoader and set the `shown` prop instead of `active` and `visible`
+## Local checks
 
-## Practical concerns
+Run from the repository root. See [ci.yml](workflows/ci.yml) for the exact package list and ShellCheck scope. The desktop tests need Python 3 with Pillow, tmux, jq, file, Lua 5.4 and Node.js. Use a regular user to include installer tests.
 
-- Make sure what you add does not require significant resources for a minor purpose or harm usability just for the sake of looking nice. The dotfiles must remain practical for daily driving.
-- If there is something really fancy and impractical anyway, add a config option for it and make sure it's disabled by default (example: constantly rotating background clock)
+```bash
+python3 -m unittest discover -s tests -v
+lua5.4 tests/touchpad.lua
+for test in tests/*.cjs; do TZ=America/New_York node "$test" || exit 1; done
+shellcheck tests/notifications.sh tests/surfaces.sh install.sh sdata/lib/tui.sh \
+  dots/.config/quickshell/flash-impulse/scripts/desktop/set-fps-limit.sh \
+  dots/.config/hypr/hyprland/scripts/toggle_dropdown_terminal.sh
+git diff --check
+```
 
-## Style
+The QML gate uses **qmlcachegen**. Install Qt 6 declarative development tools, Qt Quick and Qt Test. Adjust the executable paths if your distribution places them elsewhere.
 
-- Spaces
-  - Space properties and children data into meaningful groups. (but of course, don't use 2+ blanks in a row)
-  - Put spaces between text and operators: `if (condition) { ... } else { ... }` instead of `if(condition){ ... }else{ ... }`
-- It's pretty easy to use lots of nesting. There's no hard limit, but avoid/mitigate that:
-  - Prefer early return: Use something like `if (!condition) return; doStuff();` instead of `if (condition) { doStuff() }`
-  - If you feel it's a bother to refactor something into a new file, remember there's `component` to declare reusable components in the same file.
+```bash
+(
+  set -eu
+  compiler="$(find /usr/lib/qt6 -name qmlcachegen -type f -print -quit)"
+  test -x "$compiler"
+  out="$(mktemp -d)"
+  trap 'rm -rf "$out"' EXIT
+  while IFS= read -r -d '' file; do
+    "$compiler" -o "$out/check.qmlc" "$file"
+  done < <(find dots/.config/quickshell tests -name '*.qml' -print0)
+  QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software /usr/lib/qt6/bin/qmltestrunner -input tests/
+)
+```
 
-# Setting up
+## Additional checks by change
 
-The following instruction assumes that you have an Arch(-based) Linux system.
+| Change | Check |
+| --- | --- |
+| Handbook, settings or IPC | `python3 -m unittest discover -s tests -p 'test_documentation.py' -v` checks relative links, anchors, images, settings IDs and labels in both languages, plus IPC names and argument counts. Check external links and rendered tables separately. |
+| Lock, gestures or panels | Run `bash tests/surfaces.sh` with Quickshell, Sway, D-Bus and wtype. It uses a headless compositor, mock actions and a temporary profile. |
+| Notifications | Run `bash tests/notifications.sh`. Review the [harness](../tests/notifications.sh) for dependencies. |
+| Wallpapers | Rebuild the matching [shader](../brand/README.md) and include its compiled file. Check lock, wake and unlock in both directions, on different scales and refresh rates. |
+| Installer | Syntax-check changed Bash files individually. Run the [preview tests](../tests/test_install_preview.py). On a disposable system, check backup contents, restore a known file and verify unrelated files survive. |
 
-## Complete
-
-_Might not be necessary depending on what you change, but this is recommended._
-
-- Install the dotfiles with `./install.sh` (if you don't wanna replace your stuff completely, do it on a new user).
-- Make changes, copy changes to a fork, create PR.
-
-## Partially working shell
-
-_Most stuff in the shell will work but not everything._
-
-- Install Hyprland and the development version of Quickshell (`yay -S hyprland quickshell-git`).
-- Copy `dots/.config/quickshell` folder to your home directory.
-
-## Extra setup for Quickshell
-- Quickshell-specific LSP setup: Run `touch ~/.config/quickshell/flash-impulse/.qmlls.ini` for proper LSP support.
-- Hint for VSCode: Get the official "Qt Qml" extension, go to its settings and change custom exe path to `/usr/bin/qmlls6`.
-
-## Python
-If your changes involves using python package or script, please use the virtual environment created by uv as described in `sdata/uv/README.md`.
-
-# Running
-
-- Launch Hyprland (not the "uwsm-managed" one)
-- For the shell:
-  - Open `~/.config/quickshell/flash-impulse` in your code editor.
-  - In a terminal run `pkill qs; qs -c flash-impulse` to start the shell in the terminal (for logs).
-  - Make edits in the opened folder. Changes are reloaded live.
-
-# Testing the installer
-
-1. `bash -n` / `shellcheck` your shell changes.
-2. Run with `--dry-run` first; then on a spare user account verify that
-   `install.sh backups` shows a backup and `install.sh rollback` restores it.
+Include the tests you ran, any missing coverage and clear reproduction steps in a PR. For UI changes, include before and after screenshots from a clean profile.

@@ -1,234 +1,39 @@
-This file contains information about the dependencies.
+# Dependency map
 
-It mainly describes about `sdata/dist-arch` which is actively maintained by the devs.
+[Installer](README.md) · [Arch](dist-arch/README.md) · [Fedora](dist-fedora/README.md) · [Gentoo](dist-gentoo/README.md) · [Nix](dist-nix/README.md)
 
-Tips:
-- The packages which name has prefix `illogical-impulse-` are defined with local files `PKGBUILD`. There're two types:
-  - **Meta packages**, which do not have actual content but only include other packages specified in the array `depends`.
-  - **Actual packages**, which not only install dependencies listed in `depends`, but also build packages which have actual content to be installed later.
-- For each package included in the local `PKGBUILD`s which name does **not** have prefix `illogical-impulse-`, for example `rsync`, it's either from [Arch Linux Packages](https://archlinux.org/packages) or the [AUR](https://aur.archlinux.org/packages). Search the package name on them to get the info (e.g. what executable(s) the package provides).
+Use the linked recipes for exact names, versions and build requirements. This table maps a missing capability to its owner. The [Arch installer](dist-arch/install-deps.sh) selects the local packages.
 
-# Meta packages
-## illogical-impulse-audio
-- `cava`
-  - Used in Quickshell config.
-- `pavucontrol-qt`
-  - Used in Hyprland and Quickshell config.
-- `wireplumber`
-  - Not explicitly used.
-- `pipewire-pulse`
-  - not explicitly used.
-- `libdbusmenu-gtk3`
-  - not explicitly used.
-- `playerctl`
-  - Used in Hyprland and Quickshell config.
+| Package and recipe | Provides or pulls in |
+| --- | --- |
+| [flash-impulse-basic](dist-arch/flash-impulse-basic/PKGBUILD) | Core tools, jq, rsync, cliphist, tmux and Python Pillow |
+| [flash-impulse-hyprland](dist-arch/flash-impulse-hyprland/PKGBUILD) | Hyprland, hyprsunset and Wayland clipboard tools |
+| [flash-impulse-quickshell-git](dist-arch/flash-impulse-quickshell-git/PKGBUILD) | Pinned shell source, Qt dependencies, build tools and lock patches |
+| [flash-impulse-audio](dist-arch/flash-impulse-audio/PKGBUILD) | PipeWire Pulse compatibility, WirePlumber, playerctl, mixer and visualizer |
+| [flash-impulse-backlight](dist-arch/flash-impulse-backlight/PKGBUILD) | brightnessctl, ddcutil and geolocation service |
+| [flash-impulse-fonts-themes](dist-arch/flash-impulse-fonts-themes/PKGBUILD) | Fonts, icon and widget themes, Kitty, fish, Starship and Matugen |
+| [flash-impulse-kde](dist-arch/flash-impulse-kde/PKGBUILD) | Dolphin, Bluetooth and network components, Polkit and keyring integration |
+| [flash-impulse-portal](dist-arch/flash-impulse-portal/PKGBUILD) | Desktop portal with KDE, GTK and Hyprland backends |
+| [flash-impulse-python](dist-arch/flash-impulse-python/PKGBUILD) | uv, libsecret, GObject bindings and build dependencies |
+| [flash-impulse-screencapture](dist-arch/flash-impulse-screencapture/PKGBUILD) | hyprshot, slurp, swappy, English Tesseract data and wf-recorder |
+| [flash-impulse-toolkit](dist-arch/flash-impulse-toolkit/PKGBUILD) | UPower, wtype and ydotool |
+| [flash-impulse-widgets](dist-arch/flash-impulse-widgets/PKGBUILD) | Launcher, idle and lock tools, picker, music recognition and calculator |
+| [flash-impulse-bibata-modern-classic-bin](dist-arch/flash-impulse-bibata-modern-classic-bin/PKGBUILD) | Cursor theme |
+| [flash-impulse-microtex-git](dist-arch/flash-impulse-microtex-git/PKGBUILD) | Math typesetting for rendered formulas |
 
-## illogical-impulse-backlight
-- `geoclue`
-  - Which demo agent used in Quickshell config.
-- `brightnessctl`
-  - Used in Hyprland and Quickshell config.
-- `ddcutil`
-  - Used in Quickshell config.
+## Check optional features
 
-## illogical-impulse-basic
-- `bc`
-  - Used in `quickshell/flash-impulse/scripts/colors/switchwall.sh` for example.
-- `coreutils`
-  - Too many executables involved, not sure where been used.
-- `cliphist`
-  - Used in Hyprland and Quickshell config.
-- `cmake`
-  - Used in building quickshell and MicroTeX.
-- `curl`
-  - Used in Quickshell config.
-- `wget`
-  - Used in Quickshell config.
-- `ripgrep`
-  - Not sure where been used.
-- `jq`
-  - Widely used.
-- `xdg-user-dirs`
-  - Used in Hyprland and Quickshell config.
-- `rsync`
-  - Used in install script.
-- `go-yq`
-  - Used in install script.
+Run checks in the deployed user session. Availability of a binary alone does not establish device access or valid credentials.
 
-## illogical-impulse-fonts-themes
-- `adw-gtk-theme-git`
-  - [source](https://github.com/lassekongo83/adw-gtk3)
-  - Used in Quickshell config.
-- `breeze`
-  - Used in kdeglobals config.
-- `breeze-plus`
-  - [source](https://github.com/mjkim0727/breeze-plus)
-  - Used in kde-material-you-colors config.
-- `darkly-bin`
-  - `darkly` is supposed to be set as the theme for Qt apps, just have not figured out how to properly set it yet.
-- `eza`
-  - Used in Fish config: `alias ls 'eza --icons'`
-- `fish`
-  - Widely used.
-- `fontconfig`
-  - Basic component which is nearly a must.
-- `kitty`
-  - Used in fuzzel, Hyprland, kdeglobals and Quickshell config; kitty config is also included as dots.
-- `matugen-bin`
-  - Used in Quickshell.
-- `otf-space-grotesk`
-  - [source](https://events.ccc.de/congress/2024/infos/styleguide.html)
-  - Used in Quickshell and matugen config.
-- `starship`
-  - Used in Fish config.
-- `ttf-jetbrains-mono-nerd`
-  - Font name: `JetBrains Mono NF`, `JetBrainsMono Nerd Font`.
-  - Used in foot, kdeglobals, kitty, qt5ct, qt6ct and Quickshell config.
-- `ttf-material-symbols-variable-git`
-  - Font name: `Material Symbols Rounded`, `Material Symbols Outlined`
-  - Used in Hyprland, matugen, Quickshell and wlogout config.
-- `ttf-readex-pro`
-  - Font name: `Readex Pro`
-  - Used in Quickshell config.
-- `ttf-rubik-vf`
-  - Font name: `Rubik`, `Rubik Light`
-  - Used in Hyprland, kdeglobals, matugen, qt5ct, qt6ct and Quickshell config.
-- `ttf-twemoji`
-  - Not explicitly used, but it may help as fallback for displaying emoji characters.
+| Feature | What to check |
+| --- | --- |
+| [Desktop terminal](../docs/widgets.md#terminal) | `command -v tmux` and `python3 -c 'import PIL'`. The bridge uses the session's Python 3. |
+| Fastfetch widget | `fastfetch --version` |
+| Audio effects | `wpctl status` and `command -v pw-cli` |
+| External brightness | `command -v ddcutil`, DDC enabled on the monitor, device permissions |
+| OCR and capture | `tesseract --list-langs`, `command -v wf-recorder` and optionally `command -v satty` |
+| Translation, search and wallpaper scripts | [Python 3.12 environment and locked requirements](uv/README.md) |
+| Assistant | [Provider settings](../AI_SIDEBAR.md), a working Secret Service and a compatible server or optional CLI |
+| [Moon](../brand/README.md#moon) | `uv` and the matching user-supplied package for import. Orbit runs without it. |
 
-## illogical-impulse-hyprland
-- `hyprland`
-  - Surely needed.
-- `hyprsunset`
-  - Used in Quickshell config.
-- `wl-clipboard`
-  - Surely needed.
-
-## illogical-impulse-kde
-- `bluedevil`
-  - Provide command `kcmshell6 kcm_bluetooth` used by Quickshell bluetooth functionality.
-- `gnome-keyring`
-  - Provide executable `gnome-keyring-daemon`, used in Hyprland and Quickshell config.
-- `networkmanager`
-  - Basic component.
-- `plasma-nm`
-  - Provide command `kcmshell6 kcm_networkmanagement` used by Quickshell network functionality.
-- `polkit-kde-agent`
-  - Basic component.
-- `dolphin`
-  - Used in Hyprland and Quickshell config.
-- `systemsettings`
-  - Used in Hyprland `keybinds.conf`.
-
-
-## illogical-impulse-portal
-- `xdg-desktop-portal`
-  - Basic component.
-- `xdg-desktop-portal-kde`
-  - Basic component.
-- `xdg-desktop-portal-gtk`
-  - Basic component.
-- `xdg-desktop-portal-hyprland`
-  - Basic component.
-
-## illogical-impulse-python
-- `clang`
-  - Some python package may need this to be built, e.g. #1235. This may varies on different distros though.
-- `uv`
-  - Used for python venv.
-- `gtk4`
-  - Not explicitly used.
-- `libadwaita`
-  - Not explicitly used.
-- `libsoup3`
-  - Not explicitly used.
-- `libportal-gtk4`
-  - Not explicitly used.
-- `gobject-introspection`
-  - Not explicitly used.
-
-## illogical-impulse-screencapture
-- `hyprshot`
-  - Used in Hyprland `keybinds.conf` as fallback.
-- `slurp`
-  - Used in Hyprland and Quickshell config.
-- `swappy`
-  - Used in Quickshell config.
-- `tesseract`
-  - Used in Quickshell and Hyprland config.
-- `tesseract-data-eng`
-  - Used as data for tesseract.
-- `wf-recorder`
-  - Used in Quickshell config.
-
-
-## illogical-impulse-toolkit
-- `upower`
-  - Used in Quickshell config.
-- `wtype`
-  - Used in Hyprland `scripts/fuzzel-emoji.sh`
-- `ydotool`
-  - Used in Quickshell config.
-
-## illogical-impulse-widgets
-- `fuzzel`
-  - Used in Hyprland and Quickshell config; its config is also included.
-- `glib2`
-  - Provides executable `gsettings`
-  - Used in install script, also in matugen and quickshell config.
-- `imagemagick`
-  - Provides executable: `magick`
-  - Used in Quickshell config.
-- `hypridle`
-  - Used for loginctl to lock session.
-- `hyprlock`
-  - Installed as fallback; its config is also included.
-- `hyprpicker`
-  - Used in Hyprland and Quickshell config.
-- `songrec`
-  - Used in Quickshell config.
-- `translate-shell`
-  - Used in Quickshell config.
-- `wlogout`
-  - Used in Hyprland config.
-- `libqalculate`
-  - Used in Quickshell config, providing math ability in searchbar.
-  - Note that `qalc` is the needed executable. In Arch Linux [libqalculate](https://archlinux.org/packages/extra/x86_64/libqalculate) provides it, but in Fedora [qalculate](https://packages.fedoraproject.org/pkgs/libqalculate/qalculate/fedora-43.html#files) does and [libqalculate](https://packages.fedoraproject.org/pkgs/libqalculate/libqalculate/fedora-43.html#files) does not.
-
-
-# Actual packages
-## illogical-impulse-quickshell-git
-- Pinned commit.
-- Also with extra dependencies (mainly Qt things) needed by the illogical-impulse Quickshell config.
-
-Extra dependencies.
-- `qt6-base`
-- `qt6-declarative`
-- `qt6-5compat`
-- `qt6-avif-image-plugin`
-- `qt6-imageformats`
-- `qt6-multimedia`
-- `qt6-positioning`
-- `qt6-quicktimeline`
-- `qt6-sensors`
-- `qt6-svg`
-- `qt6-tools`
-- `qt6-translations`
-- `qt6-virtualkeyboard`
-- `qt6-wayland`
-- `kirigami`
-- `kdialog`
-- `syntax-highlighting`
-- `vulkan-headers`
-- `libdrm`
-- `cpptrace`
-- `jemalloc`
-- `mesa`
-
-## illogical-impulse-bibata-modern-classic-bin
-- [source](https://github.com/ful1e5/Bibata_Cursor)
-- Used in Hyprland config, not necessary.
-
-## illogical-impulse-microtex-git
-- [source](https://github.com/NanoMichael/MicroTeX)
-- This package will be installed as `/opt/MicroTeX`.
+To update a dependency, change the relevant recipe and review the other distribution manifests. Avoid keeping a second version list here. [Previous dependency notes](https://github.com/flashback7766/Flash-Impulse/blob/4c2b7989aaf1a804f11ec41c786f3e864721e037/sdata/deps-info.md) use historical package names.

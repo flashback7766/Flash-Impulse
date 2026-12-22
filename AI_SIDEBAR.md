@@ -1,192 +1,75 @@
-# AI sidebar design notes
+# AI sidebar
 
-For the current provider picker and permission controls, see the
-[quick start](README.md#ai-quick-start) and [architecture guide](docs/ai-architecture.md).
-The following notes record the original design and include proposals.
+[Handbook](docs/README.md) · [Русский](docs/ru/assistant.md) · [Technical reference](docs/ai-architecture.md) · [IPC](docs/ipc.md#assistant)
 
-## Reasoning ("thinking")
+The desktop works without an AI account. To try a model, open **Super+I → System → Privacy & policies → AI**. Choose **Local only** for a server running on this computer or **Yes** for hosted services. **No** disables the assistant. Local only accepts loopback addresses (`localhost`, `127.0.0.1` and `[::1]`). It does not isolate other programs or tools from the network.
 
-- **Collapsible section** above the answer, headed `Thought for 4s · 2.1k tokens ·
-  <first ~6 words>`. Click toggles.
-- While streaming: **collapsed, with the current reasoning line running in the
-  header** as a ticker. Expands to nothing on its own; the ticker just stops.
-- Models that emit discrete reasoning steps (o3, Gemini) render as a **numbered
-  list of steps**, not one blob.
-- Plumbing: **structured field first, `<think>` fallback**. `AiMessageData` grows a
-  real reasoning field that strategies write into directly; a regex pass over the
-  content still catches `<think>` for local models via Ollama.
-  This is the actual bug being fixed — today `<think>` reaches `MarkdownText`,
-  which silently eats it as an unknown tag, so reasoning is indistinguishable from
-  the answer, and `messageData.thinking` (used for colouring) is never set at all.
-- Persistence (judgement call, no explicit answer): **always stored, selectively
-  sent**. Replayed to the API only where the protocol requires it — Anthropic's
-  signed thinking blocks with tool use, Gemini thought signatures — and stripped
-  for everyone else so it doesn't burn tokens.
+## Connect a model
 
-## Message design
+1. Press **Super+A → Ctrl+M → Providers**. Alternatively use **Settings → Services → AI → Manage providers**.
+2. Choose a preset or **Custom provider**. Give it a name. Check the API format and base URL under **Connection settings**. Put the key in the dedicated field. Never put a key in the URL or chat.
+3. **Load models** asks the server for a catalog. Select the models you want. If the server cannot list them, use **Enter model ID manually** or **Edit selected models**. Paste an exact, case-sensitive ID and press **+** or **Enter**.
+4. **Save and use** makes the first selected model active. Verify the name above the composer. For a simple connection test, choose **Plan** and send a short message without attachments.
 
-- **Asymmetric**: user messages are compact bubbles on the right with a *neutral*
-  background; assistant answers run full width with no bubble.
-- **Icon + label** for authorship. Icons are **own redrawings** in the dots' style,
-  not vendor brand files — recognisable, no trademark shipped in a GPL repo.
-- Model label on **every** answer, not only when it changes.
-- Action buttons (copy / regenerate / delete) appear **under the message on hover**.
-- **Density toggle** in chat settings (spacious ↔ compact).
-- Dividers **on events** — model switch, context compaction, mode change.
-- Timestamps **on hover** only.
-- Long answers render **in full**; no truncation.
-- Accent colour used **liberally**; service blocks (reasoning, tools, errors) share
-  one **muted background differing only by icon**.
-- Font stays the dots' main font.
-- Wide sidebar: **text column capped**, code and tables still full width.
+| Provider connection | Selected models |
+| --- | --- |
+| <img src="docs/screenshots/provider.png" width="340" alt="OpenCode Go provider editor with the API key field empty"> | <img src="docs/screenshots/models.png" width="340" alt="Example model catalog with multiple selections"> |
 
-## Streaming
+The screenshots use a demo profile. Available models depend on your server and account. Search by model or provider. Open **…** on a model to copy its API ID, change its display name or choose supported reasoning effort. Clear the display name to restore the provider name or a formatted ID. Renaming leaves the API ID intact.
 
-- Text **fades in** per chunk (M3 Expressive springs elsewhere in the UI).
-- Waiting for the first token: **animated dots**.
-- Autoscroll **sticks to the bottom, but yields** the moment you scroll up.
-- Send button **becomes a stop button** during generation.
-- Typing while generating is allowed — the message **queues** and sends itself when
-  the answer finishes.
-- Generation **continues when the sidebar is closed**; a dot on the bar button is
-  the only notification.
+## Which connection to use
 
-## Tools, modes, agentic behaviour
+| Choice | Configuration |
+| --- | --- |
+| OpenCode Go | Select the preset. It requires a key and uses `https://opencode.ai/inference/go/v1`. The shell selects the API format per model and supplies a routing header for the chat. |
+| OpenAI, OpenRouter, Google Gemini, Anthropic, DeepSeek, Groq, Mistral | Use the matching preset and credentials for that service. API access and pricing depend on the account. |
+| Ollama | Start the server with a model available. Default address `http://127.0.0.1:11434`. |
+| LM Studio | Start its local server. Default base URL `http://127.0.0.1:1234/v1`. |
+| llama.cpp | Start your server. Default base URL `http://127.0.0.1:8080/v1`. |
+| Custom | Match the server's API. The editor offers OpenAI Chat Completions, Responses, Anthropic Messages, Gemini and Ollama. Include a version path such as `/v1` where required. Use HTTPS for remote servers. |
+| Claude Code | Separate backend using the installed and authenticated `claude` CLI. It runs its own tools. A CLI permission override in **Services → AI** takes precedence. |
 
-- Tool calls: **one compact line, expandable** to arguments and output.
-- File edits: **`+N/-M` summary**, full diff on click.
-- Command output: **head and tail**, with `… N lines hidden` between.
-- Permission modes, cycled with **Shift+Tab and a chip next to the input**:
-  `Plan` → `Default` → `Auto` (default) → `Yolo`.
-- Plan mode result is a **card with Execute / Edit / Cancel**.
-- Claude Code's TODO list gets a **pinned panel** above the chat.
-- Auto-approved commands are marked with a **shield icon** (reason in tooltip);
-  anything the guard model refuses raises a **card in the chat plus a system
-  notification**.
-- **MCP** support: calls rendered like any other tool, plus GUI for the server list,
-  on/off switches, connection status, adding a server, and per-server tool lists.
+## Keys and disabled buttons
 
-## Sessions and persistence
+**Replace a key** by reopening the saved provider, entering the new value and choosing **Save key without changing models**. This action requires an existing model selection and the same credential slot. Changing the URL or API format can select a different slot.
 
-- **Autosave after every answer** (and on send). Chats are **one JSON file each**,
-  kept **without a cap**.
-- Chat list is **both**: a slide-out panel and a quick search popup (Ctrl+K),
-  searching **titles and message text**.
-- `/save`, `/load`, `/new` get fixed as part of this.
-- Startup always opens a **fresh empty chat**; history stays in the list.
-- Titles are generated by a **cheap model** (Flash-Lite).
-- Claude Code sessions are **hard-bound**: a chat remembers its session id and
-  working directory and resumes into the same one.
-- Unsent input is kept as a **per-chat draft**.
-- Old save format may be **broken outright** — no migration required.
+| Symptom | Check |
+| --- | --- |
+| **Load models** and **Edit selected models** are gray | Fill the provider name, verify the URL and privacy policy, finish or cancel any request and supply a valid key when required. Remove embedded line breaks and non-ASCII characters. OpenCode Go always requires authentication. |
+| The key seems lost after login | Unlock the system keyring and select **Retry keyring**. If changes are only in memory, retry **before** reloading the shell. Wait for the saved indication. |
+| The installer reports a different key state | `./install.sh secrets` and `doctor` read separate CLI records. Use the provider editor for sidebar keys. `secrets get` prints a raw secret. Keep it out of logs. |
+| OpenCode Go reports a missing session header | Update the [deployed shell](docs/installation.md#update), use the OpenCode Go preset and start a new chat. The header is generated automatically for Go endpoints. |
+| Empty list or HTTP error | Check the base URL, API access and permissions. Add an exact supported model ID if the server has no list endpoint. |
 
-## Models
+## Permissions
 
-- Model catalogue **moves out of `Ai.qml` into JSON**, and is **refreshed from the
-  provider list endpoints** where they exist.
-- **Local models matter**: autodiscover a running Ollama and list its models.
-- No network → **offer to switch to a local model**.
-- Model picker: **groups + search + favourites**.
-- Switching model mid-chat **carries the whole history** across.
-- Regenerate menu can **answer with a different model**; alternatives are kept as
-  **1/2 branches**, same for edited questions.
+Use **Shift+Tab** to cycle modes. Type `/mode` to inspect them or `/mode plan` to select one. The active mode is visible beside the model.
 
-## Context
+| Mode | Sidebar behavior |
+| --- | --- |
+| Plan | Offers no executable tools. Suitable for reading an explanation or reviewing a proposed command. |
+| Default | Requests approval for each shell, file, settings or MCP action. |
+| Auto | Reviews commands locally with a small classifier and rules. Supported low-risk actions can run automatically. Unfamiliar syntax, risky changes and failed checks wait for a decision. No second model account is needed. |
+| Yolo | Skips review, including for destructive actions. |
 
-- Context bar is the **only metric always visible**; cost and speed live in its
-  tooltip.
-- Overflow: **ask before compacting**, never silently.
+**Enter can approve a pending request.** Read the command, paths and destination first. **Esc** rejects a waiting command. `/tool none` disables sidebar function calls. Claude Code has a separate permission system. For MCP, add only trusted local commands under **Services → AI → MCP servers**. Server processes communicate over standard input and output. Keep credentials out of the settings JSON.
 
-## Input
+> [!WARNING]
+> A tool result or attachment may reach your selected provider. Local review cannot guarantee safe output. Only grant repeat access to a private file if the recipient is trusted and every secret in the requested text is expired, device-only or LAN-only. A local address alone cannot establish this. **Ctrl+, → Clear file permissions** revokes repeat grants. [Scope and retention](docs/ai-architecture.md#temporary-private-reads).
 
-- **Growing field**, up to ~8 lines then scrolls.
-- **Ctrl+Enter sends**; Enter is always a newline.
-- Slash commands get **both** inline fuzzy autocomplete and a cheatsheet button —
-  but every command must also be reachable from the GUI.
-- Attachments: **clipboard paste, drag-and-drop, file picker, and region
-  screenshot**.
+Up to four independent reads can run together. Writes and unclassified operations run sequentially. Tool calls and the final answer appear under one author. Expand a collapsed row for details. Messages entered during a response can queue until it finishes. **Stop** cancels pending work. It cannot undo completed operations.
 
-## GUI parity (no command-only features)
+## Keyboard and history
 
-Settings live **both** in an in-sidebar panel (frequent: model, tools, mode) and in
-the settings app (rare: keys, prompts). Needed:
+| Shortcut | Action |
+| --- | --- |
+| **Enter** · **Shift+Enter** | Send or approve · insert a new line |
+| **Ctrl+M** · **Ctrl+1…9** | Model list · select by position |
+| **Ctrl+K** · **Ctrl+Shift+O** | Chat history · new chat |
+| **Ctrl+E** · **Ctrl+Shift+C** | Reword the last question · copy the last reply |
+| **Ctrl+,** · **Ctrl+/** or **F1** | Assistant settings · shortcuts |
+| **Ctrl+O** · **Ctrl+P** · **Ctrl+D** | Expand · pin · detach |
 
-- **API keys** — per-provider fields, presence indicator, key test. Storage stays in
-  the system **keyring**.
-- **Tools and yolo** — switches for search, command execution, auto-approval.
-- **System prompt** — editor plus profile picker.
-- **Temperature** and **chat export**.
-- **First run**: a real setup wizard — pick provider → enter key (with a link to
-  where to get one) → verify → done.
+Type `/` for commands. Try `/style`, `/model`, `/chats`, `/stop` or `/export`. Chats live under `~/.local/state/quickshell/user/ai/chats/`. Markdown exports go to Downloads and can include reasoning, commands and output. Rename earlier exports with the same title to avoid replacement. Review files before sharing.
 
-## Prompt profiles
-
-Shipped set, switchable in one click near the input: **CTF/reverse**, **Code &
-Linux**, **Plain conversation**, **Terse mode**. The existing system prompt is
-**rewritten from scratch** rather than kept as-is.
-
-## System context
-
-- Distro / kernel / hardware: **always** in the system prompt.
-- Active window title and screenshots: **only on an explicit button**.
-- Clipboard: button.
-- **Super+Comma** grabs the current selection anywhere in the system and opens a
-  **menu at the cursor**: Explain / Translate / Fix / Free-form question.
-
-## Markdown
-
-Real rendering required for **tables** (header, zebra, horizontal scroll),
-**blockquotes**, **task lists**, **inline code and links**. LaTeX rendering stays.
-
-## Code blocks
-
-Keep highlighting, line numbers, copy. Add: **collapse when long**, **wrap toggle**,
-**filename in the header**, **save-to-file button**.
-
-## Sidebar shell
-
-- **Drag-resizable in both docked and wide modes**, width remembered per mode.
-- The detached window gets **finished properly** (title, remembered geometry).
-- **Pin button** in the header so it survives focus loss.
-- Thin **auto-hiding scrollbar**.
-- Empty state: **suggestion cards**.
-- Translator and anime tabs are **restyled to match**, not removed.
-
-## Performance mode
-
-Disables **syntax highlighting**, lowers **stream repaint frequency**, drops
-**shadows and translucency**. Message animations stay.
-
-## Engineering
-
-- `AiChat.qml` (1736 lines) is **split into components**.
-- **Full rewrite** is sanctioned, in stages, each stage deployable.
-- UI stays **English** (translatable via `Translation.tr`).
-- **Debug logging of API traffic to a file behind a flag.**
-
-## Order of work
-
-1. **Done** — Reasoning parsing and rendering (`ebae9497`, extended in `e0349700`)
-2. **Done** — Saves, autosave, chat list, session binding (`49151b29`, `a4e3eebe`)
-3. **Done** — Message design, markdown, code blocks (`271dc5f8`, `4ea8991f`,
-   `9dcd61e0`, `f9a6f80e`)
-4. Modes, GUI settings, wizard, MCP
-5. Model catalogue, local models, branches
-6. Selection hotkey, polish, performance mode
-
-### Carried into stage 4
-
-- Own-drawn provider icons instead of vendor brand files.
-- The density toggle is `/density` and a persistent state; it wants a real
-  control once there's a settings surface to put it on.
-
-### Testing
-
-`harness.qml` renders block widgets offscreen to a PNG, so a change can be
-checked without restarting the shell:
-
-    HARNESS_OUT=/tmp/blocks.png qs -p ~/.config/quickshell/flash-impulse/harness.qml
-
-Never `qs -c flash-impulse kill` while the screen is locked — it kills the lockscreen and
-drops Hyprland into a fallback only clearable from a TTY. Check first with
-`qs -c flash-impulse ipc call lock status`.
+[Prompt sources](dots/.config/quickshell/flash-impulse/defaults/ai/README.md) · [Original design notes](https://github.com/flashback7766/Flash-Impulse/blob/4c2b7989aaf1a804f11ec41c786f3e864721e037/AI_SIDEBAR.md)

@@ -1,4 +1,13 @@
-# Flash-Impulse assistant
+# Assistant architecture
+
+[User guide](../AI_SIDEBAR.md) · [Русский](ru/assistant.md) · [IPC](ipc.md#assistant) · [Contributing](../.github/CONTRIBUTING.md)
+
+The [sidebar](../dots/.config/quickshell/flash-impulse/modules/ii/sidebarLeft/AiChat.qml)
+owns the composer and slash commands. [Ai.qml](../dots/.config/quickshell/flash-impulse/services/Ai.qml)
+coordinates [provider adapters](../dots/.config/quickshell/flash-impulse/services/ai),
+[local helpers](../dots/.config/quickshell/flash-impulse/scripts/ai) and the
+conversation. The `ai` IPC handler lives in this service. An instance can lack
+the handler until the service is first loaded.
 
 ## Connecting a provider
 
@@ -12,12 +21,12 @@ active. Use **…** on a model to edit its display name, copy its API ID or sele
 a supported reasoning level. Clear the name to use the provider's label or a formatted
 ID again. The model and provider filters share the same search box.
 
-* `services/ai/ModelCatalog.qml` combines saved profiles, fallback models, legacy
+* [ModelCatalog.qml](../dots/.config/quickshell/flash-impulse/services/ai/ModelCatalog.qml) combines saved profiles, fallback models, legacy
   entries and installed local backends. It constructs objects for selected models.
   Raw API IDs are case-sensitive and scoped to the provider.
-* `providerProfiles.js` resolves endpoints, protocols, effort and compatibility
+* [providerProfiles.js](../dots/.config/quickshell/flash-impulse/services/ai/providerProfiles.js) resolves endpoints, protocols, effort and compatibility
   with older chat IDs. `prettyNames.js` only affects labels.
-* `scripts/ai/provider_catalog.py` receives the request on stdin. It handles paging,
+* [provider_catalog.py](../dots/.config/quickshell/flash-impulse/scripts/ai/provider_catalog.py) receives the request on stdin. It handles paging,
   response limits, errors and server capabilities. It refuses redirects.
   For OpenCode Go, the [model list](https://opencode.ai/docs/console/api/models/)
   determines the [inference format](https://opencode.ai/docs/console/api/inference/)
@@ -32,6 +41,20 @@ ID again. The model and provider filters share the same search box.
   on an explicit change. A locked keyring or a failed save leaves pending edits
   in memory. Unlock it and select **Retry** before reloading the shell.
 
+## State and credentials
+
+- [ChatStore.qml](../dots/.config/quickshell/flash-impulse/services/ai/ChatStore.qml) stores
+  `chat_ID.json` files in `~/.local/state/quickshell/user/ai/chats/` alongside
+  a smaller `index.json` used by the history list. Treat both as private.
+- [KeyringStorage.qml](../dots/.config/quickshell/flash-impulse/services/KeyringStorage.qml)
+  queues changes and hands them to [storage.py](../dots/.config/quickshell/flash-impulse/scripts/keyring/storage.py).
+  The stable Secret Service attributes are `application=flash-impulse` and
+  `purpose=credentials-v1`. The installer CLI uses `service` and `provider`
+  attributes for independent records. Its doctor report cannot diagnose a sidebar key.
+- In a profile, `format` describes the selected server interface. An Ollama
+  profile discovers models through `/api/tags` and uses the OpenAI-compatible
+  chat path. Claude Code runs a local CLI with its own tools and authentication.
+
 ## Request lifecycle
 
 1. `Ai.qml` builds the transcript and lists the tools offered for this request.
@@ -44,13 +67,15 @@ ID again. The model and provider filters share the same search box.
    is an estimate for known entries. The service waits for a complete response
    and a successful transport exit, then validates the entire tool list.
    A malformed call or an unavailable tool prevents the batch from starting.
-4. Up to four independent reads run at once. Writes, MCP calls and unclassified
+4. [ToolBatch.qml](../dots/.config/quickshell/flash-impulse/services/ai/ToolBatch.qml) runs up to four independent reads at once. Writes, MCP calls and unclassified
    commands run in sequence. Results retain their call IDs and return in one
    request in declaration order. Each action keeps its own permission check.
    New messages wait for the final answer. Stop clears pending work.
 5. The transcript groups the steps under one author. Three or more successful
    commands in a batch fold into a row. Expand it to inspect the output.
-   OpenCode Go requests reuse an opaque routing ID for the current chat.
+   OpenCode Go requests reuse an opaque `x-opencode-session` routing ID
+   for the current chat. The URL check in `goSessionHeader` keeps that header
+   scoped to the Go gateway.
 
 ## Local action review
 
@@ -125,8 +150,10 @@ contain commands. New entries omit commands and paths.
 
 ## Tests and model maintenance
 
-Rebuild the weights with `python3 tests/train_guard.py`. The training data
+Only run [train_guard.py](../tests/train_guard.py) when intentionally
+regenerating `command_weights.json`. Use `python3 tests/train_guard.py`
+from the checkout root and review the resulting diff. The training data
 is synthetic and versioned. No shell history or server is needed. Run
 `python3 -m unittest discover -s tests` and the Node tests listed in
-`.github/workflows/ci.yml`. The policy tests treat example commands as data
+[CI](../.github/workflows/ci.yml). The policy tests treat example commands as data
 and use temporary files and a local fixture for integration checks.
