@@ -14,7 +14,7 @@ Recorded in an isolated Hyprland session with simulated authentication. Each loo
 
 ## Setup
 
-Flash-Impulse ships with [Orbit](lock-screen.md#orbit), the Moon renderer and an importer. Supply your own [Xiaomi Moon 2.6.563-08071126-ogl-fix1](https://www.apkmirror.com/apk/ouxyl/the-moon-super-wallpapers-ouxyls-mod/the-moon-super-wallpapers-2-alpha-2-6-557-01211117-ogl-release/the-moon-super-wallpapers-alpha-2-6-557-01211117-ogl-2-android-apk-download/#google_vignette) APK (`com.miui.miwallpaper.moon`, build `206000563`). The importer supports this exact file and reads its assets without running Android code.
+Flash-Impulse ships with [Orbit](lock-screen.md#orbit), the Moon renderer and an importer. Supply your own [Xiaomi Moon 2.6.563-08071126-ogl-fix1](https://www.apkmirror.com/apk/ouxyl/the-moon-super-wallpapers-ouxyls-mod/the-moon-super-wallpapers-ouxyls-mod-alpha-2-6-563-08071126-ogl-fix1-release/the-moon-super-wallpapers-ouxyls-port-alpha-2-6-563-08071126-ogl-fix1-android-apk-download/)) APK (`com.miui.miwallpaper.moon`, build `206000563`). The importer supports this exact file and reads its assets without running Android code.
 
 1. Install [uv](https://docs.astral.sh/uv/). Replace the quoted path below with the full path to your APK. Run as your regular user. The first run may download Python dependencies.
 2. Wait for `Installed at`. The importer verifies the [file’s SHA-256](../brand/README.md#moon) before extraction. The result takes about 56 MiB.
