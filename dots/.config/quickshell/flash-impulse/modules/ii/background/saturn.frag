@@ -28,8 +28,9 @@ vec3 saturnView(vec2 p) {
     vec2 uv = globeUV(n);
     vec3 sun = normalize(view3.xyz);
     float aod = view5.x;
-    vec3 sky = texture(map4,.5+rot(skyMotion.y)*cover(p)*.70).rgb;
-    vec3 rgb = sky*skyMotion.x*(1.-aod);
+    vec3 sky = skyMotion.w > 0. ? starField(map4,ray) :
+        texture(map4,.5+mat2(skyMotion.y,skyMotion.z,-skyMotion.z,skyMotion.y)*cover(p)*.70).rgb*skyMotion.x;
+    vec3 rgb = sky*(1.-aod);
     float edge = smoothstep(1.-px,1.+px,d);
     float light = smoothstep(-.23,.96,dot(n,sun));
     float shadowT = -n.y / (abs(sun.y) < .0001 ? .0001 : sun.y);

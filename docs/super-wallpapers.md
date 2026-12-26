@@ -80,6 +80,8 @@ AOD, lock and desktop are three separate destinations. Each pair has a forward a
 
 **How motion is ported.** For authored Unity sequences the importer reads the curves and playback rates. For procedural animation Flash-Impulse implements the player’s camera calculations using the parameters for that release. Earth 2.7, for instance, spends the first second of a two-second desktop-to-AOD transition moving and holds the second. Android code never runs during import or playback.
 
+On Earth 2.6 and Mars, watch the stars as you wake the screen. The sky turns independently of the planet. The importer keeps all six skybox faces from the package. Saturn uses the same 4096 × 4096 map in each direction. If the stars stay still in an older gallery, import the same package again.
+
 Framing is adapted to wide screens. Qt renders the materials and lighting. Random particle placements use repeatable seeds so a change of surface preserves the frame. Expect differences from a phone in reflections, particles, colour and framing. Finite flights have a separate motion policy from idle loops in game and battery-saving modes. [Renderer and test notes](../brand/README.md#super-wallpapers)
 
 ## Troubleshooting

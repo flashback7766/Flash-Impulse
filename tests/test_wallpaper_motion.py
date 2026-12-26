@@ -27,10 +27,35 @@ with source():
     import camera
     import clouds
     import scene_mesh
+    import stars
     import tracks
 
 
 class SceneData(unittest.TestCase):
+    def test_sparse_sky_keeps_colour_and_gutters(self):
+        # Different stars on all six cube faces, including both sides of
+        # a page boundary. Compare every source texel and the mip gutters.
+        faces = np.zeros((6, 32, 32, 3), dtype=np.uint8)
+        for i, face in enumerate(faces):
+            face[0, 0] = [1, 2, 3]
+            face[7:9, 15:17] = [i + 1, 127, 255]
+        atlas = stars.atlas(faces, 32, 6)
+        self.assertEqual(atlas.shape[0] % 4, 0)
+        for i, face in enumerate(faces):
+            padded = np.pad(face, ((2, 2), (2, 2), (0, 0)), mode="edge")
+            for y in range(4):
+                for x in range(4):
+                    u, v = atlas[y, i*4+x, :2].astype(int) * 12
+                    page = padded[y*8:y*8+12, x*8:x*8+12]
+                    if not v:
+                        self.assertFalse(page.any())
+                    else:
+                        np.testing.assert_array_equal(atlas[v:v+12, u:u+12], page)
+        with self.assertRaises(ValueError):
+            stars.atlas(faces, 64, 6)
+        with self.assertRaises(ValueError):
+            stars.atlas(faces[:5], 32, 6)
+
     def test_camera_basis(self):
         np.testing.assert_allclose(camera.rotation(0, 90, 0)[:, 2], [1, 0, 0], atol=1e-8)
         t = np.linspace(-180, 180, 35)
@@ -38,6 +63,18 @@ class SceneData(unittest.TestCase):
         np.testing.assert_allclose(np.linalg.det(basis), 1., atol=1e-8)
         with self.assertRaises(ValueError):
             camera.states(struct.pack("<I", 6), (4, 6, 2))
+
+    def test_gallery_landing_uses_the_live_camera(self):
+        track = dict(kind="mars", fov=60., ground=[0., 0., 1., 0.], land=[0., 0., 4.])
+        # Two points at twice the distance retain the same screen position.
+        xyz = np.array([[.5, 1., 0.], [1., 2., -4.]])
+        a = camera.landing_projection(xyz, track, 1)
+        self.assertEqual(a.shape, (2, 4))
+        np.testing.assert_allclose(a[:, :2] / a[:, 3:], [[-math.sqrt(3)/4, -math.sqrt(3)/5]]*2)
+        self.assertLess(a[0,2] / a[0,3], a[1,2] / a[1,3])
+        track["kind"] = "earth"
+        ridge = camera.landing_projection(xyz, track, 5)
+        np.testing.assert_allclose(ridge[:, :2] * .94, -a[:, :2])
 
     def test_earth_landmarks_and_camera(self):
         earth = Data(clips={}, textures={"earth_basecolor": True}, transforms={})

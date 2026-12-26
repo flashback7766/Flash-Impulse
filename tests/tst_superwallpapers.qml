@@ -265,4 +265,54 @@ TestCase {
         fuzzyCompare(sun[0], -Math.SQRT1_2, .00001)
         fuzzyCompare(sun[2], -Math.SQRT1_2, .00001)
     }
+
+    function test_sky_rotation_and_interruptions() {
+        const track = pack("mars")
+        track.starSize = 2048
+        track.sky = [.35, 150, 1]
+        camera.tracks = Super.tracks(JSON.stringify(track), track.kind)
+        verify(camera.tracks !== null)
+        camera.fly(1,0)
+        fuzzyCompare(camera.at(1/1.3).stars, 100, .00001)
+        camera.complete()
+        const end = camera.frame.stars
+        compare(camera.idle.duration, 360000)
+        camera.idleTime = 2
+        fuzzyCompare(camera.frame.stars, end + 1.805, .00001)
+        const lap = camera.frame.stars
+        camera.idleTime = 0
+        fuzzyCompare(camera.frame.stars, lap, .00001)
+        // After coasting, both sky and planet wrap at the same instant.
+        camera.idleTime = .3
+        const first = camera.frame.stars
+        camera.idleTime = .8
+        fuzzyCompare(Super.angle(camera.frame.stars - first), 90, .00001)
+        camera.fly(0,0,260)
+        const handoff = camera.handoff
+        camera.startFlight()
+        compare(camera.frame, handoff)
+        camera.stop()
+        const current = camera.frame.stars
+        camera.fly(1,1)
+        fuzzyCompare(camera.at(.000001).stars, current, .001)
+        fuzzyCompare(Super.skyAngle(track, "aod2home", null, .5), -62.5, .00001)
+        track.starSize = 4096
+        compare(Super.tracks(JSON.stringify(track), track.kind), null)
+        track.starSize = 2048
+        track.sky[1] = -1
+        compare(Super.tracks(JSON.stringify(track), track.kind), null)
+    }
+
+    function test_particles_survive_an_idle_loop() {
+        camera.tracks = pack("saturn")
+        camera.fly(1,0)
+        camera.complete()
+        camera.idleTime = 1
+        const last = camera.frame.effectTime
+        camera.idleTime = 0
+        compare(camera.frame.effectTime, last)
+        camera.fly(0,0)
+        camera.complete()
+        fuzzyCompare(camera.frame.effectTime, last + 1.3, .00001)
+    }
 }

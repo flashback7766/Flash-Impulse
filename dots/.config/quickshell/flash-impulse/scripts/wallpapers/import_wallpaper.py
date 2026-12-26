@@ -89,6 +89,8 @@ def prepare(archive, files, layout, family, folder):
 
 
 def expected(family):
+    if family in ("earth", "mars", "saturn"):
+        yield "stars.png"
     for index in range(1, COUNTS[family] + 1):
         if family in ("earth", "mars", "saturn"):
             yield f"motion-{index}.json"
@@ -120,10 +122,10 @@ def expected(family):
         yield from (f"disc-{i}.mesh" for i in range(1, 7))
     yield from {
         "moon": ["globe.jpg", "satellite.png", "moon.json"],
-        "earth": ["world.jpg", "detail.jpg", "sky.jpg"],
-        "mars": ["world.jpg", "detail.jpg", "sky.jpg"],
+        "earth": ["world.jpg", "detail.jpg"],
+        "mars": ["world.jpg", "detail.jpg"],
         "geometry": ["motion.json"],
-        "saturn": ["world.jpg", "ring.png", "rocks.png", "stars.jpg", "rock.jpg", "rock-normal.jpg",
+        "saturn": ["world.jpg", "ring.png", "rocks.png", "rock.jpg", "rock-normal.jpg",
                    "rock-1.mesh", "rock-2.mesh", "dust.png", "dust-1.mesh", "dust-2.mesh"],
         "snowmountain": ["cloud.png", "depth.png", "ridge-0.mesh", "ridge-1.mesh", "motion.json",
                          "center-mask.png", "core-mask.png"]

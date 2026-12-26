@@ -42,7 +42,7 @@ def model_poster(folder, track, site, dark):
 
 
 def poster(ctx, folder, shader, maps, site, dark, *, earth=False, frame=None, pose=None, stage=0., ambient=0.,
-           size=(1024, 640)):
+           size=(1024, 640), sky=None):
     code = (SHADERS / (shader + ".frag")).read_text()
     code = code[code.index('#include "super.glsl"'):].replace(
         '#include "super.glsl"', (SHADERS / "super.glsl").read_text())
@@ -65,8 +65,10 @@ def poster(ctx, folder, shader, maps, site, dark, *, earth=False, frame=None, po
         for i in range(6):
             uniforms["body" + str(i+1)] = tuple(frame[i*8:i*8+4])
             uniforms["axis" + str(i+1)] = tuple(frame[i*8+4:i*8+8])
-    if shader == "saturn":
-        uniforms["skyMotion"] = (.75, 0)
+    if sky:
+        uniforms["skyMotion"] = (sky["sky"][0], 1, 0, sky["starSize"])
+        for i, axis in enumerate("XYZ"):
+            uniforms["sky" + axis] = tuple(sky["sphere"][3*i:3*i+3])
     if pose:
         for i in range(6):
             uniforms["view" + str(i)] = tuple(pose[i*4:i*4+4])

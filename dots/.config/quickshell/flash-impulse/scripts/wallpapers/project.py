@@ -13,11 +13,11 @@ class Projector:
         self.context = moderngl.create_context(standalone=True, backend="egl", require=330)
         self.program = self.context.program(
             vertex_shader="""#version 330
-                in vec3 point;
+                in vec4 point;
                 in vec2 uv;
                 out vec2 coords;
                 void main() {
-                    gl_Position = vec4(point, 1.);
+                    gl_Position = point;
                     coords = vec2(uv.x, 1. - uv.y);
                 }
             """,
@@ -38,7 +38,7 @@ class Projector:
         self.context.release()
 
     def render(self, mesh, points, surfaces, size):
-        """Map near vertices to small z. The first framebuffer row is the top."""
+        """Accept xyz (implicit w=1) or clip-space xyzw. Row zero is the top."""
         ctx = self.context
         data = np.column_stack((points, mesh.uv)).astype("<f4")
         if not np.isfinite(data).all():
@@ -53,7 +53,7 @@ class Projector:
                 if indices.min() < 0 or indices.max() >= len(data):
                     raise ValueError("Invalid triangle index")
                 ibo = ctx.buffer(indices.astype("<u4").tobytes())
-                vao = ctx.vertex_array(self.program, [(vbo, "3f 2f", "point", "uv")], ibo)
+                vao = ctx.vertex_array(self.program, [(vbo, f"{points.shape[1]}f 2f", "point", "uv")], ibo)
                 texture = ctx.texture(image.size, 4, image.convert("RGBA").tobytes())
                 try:
                     texture.repeat_x = texture.repeat_y = False

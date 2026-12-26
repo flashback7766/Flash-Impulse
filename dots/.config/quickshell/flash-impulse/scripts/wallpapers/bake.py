@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import camera
 import clouds
+import stars
 import numpy as np
 from PIL import Image, ImageOps, ImageFilter
 
@@ -89,7 +90,7 @@ def mars_view(assets, index):
 def planet(assets, p, folder, earth):
     world = (8192, 4096)
     detail = (4096, 2048)
-    jpeg(assets.image("skybox" if "skybox" in assets.textures else "StarSkybox041"), folder / "sky.jpg")
+    star_size = stars.export(assets, folder)
     if earth:
         modern = "earth_basecolor" in assets.textures
         jpeg(assets.image("earth_basecolor" if modern else "EarthDiffuse"), folder / "world.jpg", world)
@@ -102,6 +103,7 @@ def planet(assets, p, folder, earth):
     for index in range(1, 6):
         print(f"Projecting landing {index}/5", flush=True)
         track = camera.planet(assets, earth, index)
+        track["starSize"] = star_size
         mesh, points, surfaces, middle = (earth_view if earth else mars_view)(assets, index)
         rig, rotation, scale = camera.landscape(assets, earth, index)
         # Preserve the camera-local pivot. Scaling the projected preview
@@ -110,14 +112,22 @@ def planet(assets, p, folder, earth):
         track["ground"] = camera.ground_motion(assets, index, rotation, track["filament"])
         xyz = (mesh.xyz @ rotation.T) * [scale, scale, -scale]
         (folder / f"motion-{index}.json").write_text(json.dumps(track, separators=(",", ":")) + "\n")
+        projection = camera.landing_projection(xyz, track, index)
+        groups = []
 
         def materials(dark, site=index):
             for part, (group, image) in enumerate(surfaces(dark)):
                 name = f"land-{site}-{part}"
                 if not dark:
+                    groups.append(group)
                     export(folder, name, xyz, mesh.faces[group][:, ::-1], mesh.uv)
                 jpeg(image, folder / f"{name}-{PALETTES[int(dark)]}.jpg")
                 yield group, image
+
+        def textures(palette):
+            for part, group in enumerate(groups):
+                with Image.open(folder / f"land-{index}-{part}-{palette}.jpg") as texture:
+                    yield group, texture
 
         for i, palette in enumerate(PALETTES):
             if earth:
@@ -141,9 +151,10 @@ def planet(assets, p, folder, earth):
                 quad.getchannel("A").resize((1024, 1024), Image.Resampling.LANCZOS).save(
                     folder / f"feather-{index}.png")
             del picture
-        files = ["world.jpg", "detail.jpg", f"site-{index}-{{}}.jpg", f"depth-{index}.jpg",
-                 f"approach-{index}-{{}}.jpg"]
-        previews(p, folder, "planet", index, files, model=track, earth=earth, pose=track["home2lock"][0])
+            # Draw the actual landing pose on the importer's existing EGL
+            # context, including perspective and pitch, even without Xwayland.
+            tile, _ = p.render(mesh, projection, textures(palette), (1024, 640))
+            tile.convert("RGB").save(folder / f"preview-{index}-{palette}.jpg", quality=92)
 
 
 
@@ -200,14 +211,15 @@ def saturn(assets, p, folder):
     debris(assets, folder)
     Image.merge("RGB", (rocks.convert("L"), rocks.getchannel("A"),
                         rocks.getchannel("B"))).save(folder / "rocks.png")
-    jpeg(assets.image("StarSkybox041"), folder / "stars.jpg")
+    star_size = stars.export(assets, folder)
     for index in range(1, 7):
         track = camera.saturn(assets, index)
+        track["starSize"] = star_size
         (folder / f"motion-{index}.json").write_text(json.dumps(track, separators=(",", ":")) + "\n")
         # The six distinct shots belong to the lock state. Using the
         # desktop endpoints would present four duplicate thumbnails.
-        previews(p, folder, "saturn", index, ["world.jpg", "ring.png", "rocks.png", "stars.jpg"],
-                 pose=track["lock2home"][0], stage=1.)
+        previews(p, folder, "saturn", index, ["world.jpg", "ring.png", "rocks.png", "stars.png"],
+                 pose=track["lock2home"][0], stage=1., sky=track)
 
 
 def glass(assets, p, folder):

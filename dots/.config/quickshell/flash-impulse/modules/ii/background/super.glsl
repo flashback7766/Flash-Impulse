@@ -23,12 +23,14 @@ layout(std140, binding = 0) uniform buf {
 #ifdef CAMERA
     U vec4 view0; U vec4 view1; U vec4 view2;
     U vec4 view3; U vec4 view4; U vec4 view5;
+    U vec4 skyMotion;
 #endif
 #ifdef LAND
     U float relief;
+    U vec4 skyAxes;
 #endif
 #ifdef RINGS
-    U vec2 skyMotion;
+    U vec3 skyX; U vec3 skyY; U vec3 skyZ;
 #endif
 #ifdef GLASS
     U vec4 body1; U vec4 body2; U vec4 body3;
@@ -64,6 +66,45 @@ vec2 globeUV(vec3 n) {
 }
 vec2 seam(vec2 delta) {
     return vec2(delta.x - round(delta.x), delta.y);
+}
+// Unity's skybox has six faces. Only non-black pages are resident. The
+// top rows address the pages by exact byte coordinates (see stars.py).
+vec3 starField(sampler2D atlas, vec3 ray) {
+#ifdef RINGS
+    ray = mat3(skyX,skyY,skyZ) * ray;
+#else
+    ray.xy = mat2(skyAxes.x,skyAxes.y,-skyAxes.y,skyAxes.x) * ray.xy;
+    ray.yz = mat2(skyAxes.z,skyAxes.w,-skyAxes.w,skyAxes.z) * ray.yz;
+#endif
+    ray.xz = mat2(skyMotion.y,-skyMotion.z,skyMotion.z,skyMotion.y) * ray.xz;
+    vec3 a = abs(ray);
+    vec2 st;
+    int face;
+    float major = max(max(a.x,a.y),a.z);
+    if (a.z == major) {
+        face = ray.z > 0. ? 0 : 1;
+        st = vec2(sign(ray.z)*ray.x, -ray.y);
+    } else if (a.x == major) {
+        face = ray.x > 0. ? 2 : 3;
+        st = vec2(-sign(ray.x)*ray.z, -ray.y);
+    } else {
+        face = ray.y > 0. ? 4 : 5;
+        st = vec2(ray.x, sign(ray.y)*ray.z);
+    }
+    // Compute the footprint in continuous direction space. Derivatives
+    // across atlas pages or cube seams would blur a star into a dark line.
+    float size = skyMotion.w;
+    vec3 cube = ray / major;
+    float footprint = .5 * size * max(length(dFdx(cube)),length(dFdy(cube)));
+    vec2 px = clamp(.5 * size * (st / major + 1.),vec2(.5),vec2(size-.5));
+    ivec2 cell = ivec2(px * .125);
+#ifndef RINGS
+    cell.x += 256 * face;
+#endif
+    vec2 page = round(texelFetch(atlas,cell,0).rg * 255.);
+    if (page.y == 0.) return vec3(0.);
+    vec2 uv = (12.*page + 2. + mod(px,8.)) / vec2(textureSize(atlas,0));
+    return textureLod(atlas,uv,clamp(log2(max(1.,footprint)),0.,2.)).rgb * skyMotion.x;
 }
 #endif
 float hash(vec2 uv) {

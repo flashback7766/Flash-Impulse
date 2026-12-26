@@ -79,6 +79,24 @@ def ground_motion(assets, site, basis, modern):
     return [*axis.round(8).tolist(), pitch]
 
 
+def landing_projection(xyz, track, site):
+    """The settled ModelView camera for a 16:10 gallery tile on headless EGL."""
+    axis = np.asarray(track["ground"][:3])
+    pitch = np.radians(track["ground"][3]) * (1 - (1 - .75 / 60) ** 270)
+    c, s = np.cos(pitch), np.sin(pitch)
+    points = xyz*c + np.cross(axis, xyz)*s + np.outer(xyz @ axis, axis)*(1-c)
+    points += np.array(track["land"][:3]) * [1, 1, -1]
+    earth = track["kind"] == "earth"
+    roll = -1 if earth and site == 5 else 1
+    # ModelView.tangent at exactly 1024 × 640, after the quarter turn.
+    fit = ((1., .95, 1., 1., .94) if earth else (1., 1., 1., 1., .81))[site-1]
+    lens = np.tan(np.radians(track["fov"]) * .5) * fit
+    x, y, z = points.T
+    near, far = .04, 80.
+    depth = (-(far+near)*z - 2*near*far) / (far-near)
+    return np.column_stack((-roll*y/lens, -roll*x*1.6/lens, depth, -z))
+
+
 def unit(v):
     return v / np.maximum(1e-9, np.linalg.norm(v, axis=-1, keepdims=True))
 
@@ -180,6 +198,8 @@ def planet(assets, earth, site):
     clip = {"format": 2, "kind": kind, "ms": {}, "fov": 60. if modern else assets.cameras[0],
             "spin": speed, "tilt": tilt, "filament": modern, "arc": presets["aod"][0] * .004,
             "light": {k: v[6:20].tolist() for k, v in presets.items()}}
+    if not modern:
+        clip["sky"] = list(unpack_from("<3f", assets.camera_data, 168))
     for key in TRANSITIONS:
         src, dst = key.split("2")
         departing = src == "home"

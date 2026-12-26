@@ -75,6 +75,14 @@ function tracks(text, family) {
         if (kind === "saturn" && (![1,2].includes(source.effect) || !Array.isArray(source.sky)
                 || source.sky.length !== 3 || !source.sky.every(x => Number.isFinite(x) && x >= 0 && x < 10)))
             return null
+        if (source.starSize !== undefined) {
+            if (planet) {
+                if (source.filament ? (kind !== "earth" || source.starSize !== 0)
+                    : (source.starSize !== 2048 || !Array.isArray(source.sky) || source.sky.length !== 3
+                        || !source.sky.every(x => Number.isFinite(x) && x > 0 && x <= 180)
+                        || source.sky[0] > 1 || source.sky[2] > source.sky[1])) return null
+            } else if (kind !== "saturn" || source.starSize !== 4096) return null
+        }
         if (source.clouds && (kind !== "snowmountain" || !Array.isArray(source.clouds)
                 || source.clouds.length !== 7 || !source.clouds.every(ids => Array.isArray(ids)
                     && ids.length > 0 && ids.length <= 4 && ids.every(i => [1,3,4,5].includes(i))))) return null
@@ -170,6 +178,26 @@ function localLight(track, root, pair, u) {
 
 function angle(degrees) {
     return degrees - 360 * Math.floor((degrees + 180) / 360)
+}
+
+// CameraCtrl resets the sky speed at each switch, then approaches its
+// resting speed by 100 degrees/s². Integrate in seconds, including the
+// instant it reaches that limit. The angle survives an interrupted flight.
+function skyAngle(track, clip, origin, seconds) {
+    if (!track?.starSize) return 0
+    const speed = track.sky[1], drift = track.sky[2]
+    let start = speed
+    if (track.spin && clip.endsWith("2home")) {
+        const path = track[clip]
+        const yaw = origin?.pose?.[23] ?? path[0][23]
+        if (angle(path[path.length-1][23] - yaw) > 0) start = -speed
+    } else if (!track.spin && clip.endsWith("2home")) {
+        start = drift
+    }
+    const difference = start - drift
+    const coast = Math.min(seconds, Math.abs(difference) / 100)
+    return angle((origin?.stars ?? 0) + drift * seconds
+        + (difference - Math.sign(difference) * 50 * coast) * coast)
 }
 
 // Rebase the relative sweep on the last displayed meridian. The desktop

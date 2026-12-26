@@ -31,7 +31,9 @@ vec3 planetView(vec2 p, bool earth) {
     vec3 haze = earth ? vec3(.19,.55,1.) : vec3(1.,.44,.22);
     float rim = max(0.,d-1.);
     vec2 skyUV = .5 + cover(p) * .96;
-    vec3 sky = (relief > 0. ? texture(map3,skyUV).rgb : stars(p,1.)) * (.92*(1.-aod));
+    vec3 sky = skyMotion.w > 0. ? starField(map3,ray)
+        : (relief > 0. ? texture(map3,skyUV).rgb : stars(p,1.)) * .92;
+    sky *= 1.-aod;
     sky += haze*(.34*exp(-rim*138.)+.086*exp(-rim*17.))*(1.-.9*aod);
     if (d > 1.+px || center < 0.) return sky;
     vec3 ground = textureGrad(map1,uv,dx,dy).rgb;

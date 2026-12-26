@@ -54,6 +54,8 @@ The [unified importer](import_wallpaper.py) and [Moon command](import_moon.py) p
 
 [Tracks](../dots/.config/quickshell/flash-impulse/scripts/wallpapers/tracks.py) decodes Unity Animator playback rates, streamed cubic curves and constant channels. [Camera](../dots/.config/quickshell/flash-impulse/scripts/wallpapers/camera.py) evaluates the planetary controllers and samples their paths at 120 Hz during import. [Clouds](../dots/.config/quickshell/flash-impulse/scripts/wallpapers/clouds.py) reads the particle settings. The live player interpolates at the window's presentation rate. Keep shader parameters and the [runtime reader](../dots/.config/quickshell/flash-impulse/services/SuperWallpapers.js) in step when changing a channel.
 
+[Stars](../dots/.config/quickshell/flash-impulse/scripts/wallpapers/stars.py) packs the Unity skybox into a sparse RGB atlas. Each nonempty 8 × 8 tile has a two-pixel gutter so filtering can read adjacent stars. The GLSL lookup uses the world-space viewing direction and a continuous sky angle. The camera controller supplies exposure and speeds. Filament Earth retains its own sky plane. Earlier flat sky textures still load until the next import.
+
 | Package | Lock to desktop | Data to check |
 | --- | ---: | --- |
 | Earth 2.7 | 1,000 ms | EarthData anchors, live meridian, independent approach chart |

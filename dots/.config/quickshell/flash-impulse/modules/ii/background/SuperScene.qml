@@ -19,11 +19,13 @@ ShaderEffect {
     readonly property string site: parts[1] || "1"
     readonly property string theme: parts[2] || "dark"
     readonly property string shader: planet ? "planet" : peak ? "mountain" : glass ? "geometry" : "saturn"
+    readonly property bool newSky: terrain?.motion?.starSize !== undefined
+    readonly property string skyMap: newSky ? "stars.png" : planet ? "sky.jpg" : "stars.jpg"
     readonly property var files: planet
-        ? ["world.jpg", "detail.jpg", terrain ? "sky.jpg" : "site-" + site + "-" + theme + ".jpg",
+        ? ["world.jpg", "detail.jpg", terrain ? skyMap : "site-" + site + "-" + theme + ".jpg",
            terrain ? "feather-" + site + ".png" : "depth-" + site + ".jpg", "approach-" + site + "-" + theme + ".jpg"]
         : peak ? ["site-" + site + ".jpg", "depth.png", "sky-" + site + ".jpg", "cloud.png"]
-        : glass ? [] : ["world.jpg", "ring.png", "rocks.png", "stars.jpg"]
+        : glass ? [] : ["world.jpg", "ring.png", "rocks.png", skyMap]
     readonly property int resolution: controller.outputExtent * Screen.devicePixelRatio > 1550 ? 4096 : 2560
 
     component Texture: Image {
@@ -87,8 +89,28 @@ ShaderEffect {
     readonly property vector4d view4: cameraColumn(16)
     readonly property vector4d view5: cameraColumn(20)
     readonly property real relief: terrain ? 1 : 0
-    readonly property vector2d skyMotion: terrain?.motion.sky ? Qt.vector2d(terrain.motion.sky[0],
-        terrain.effectTime * terrain.motion.sky[2] * Math.PI / 180) : Qt.vector2d(.75,0)
+    readonly property vector4d skyMotion: {
+        const track = terrain?.motion
+        const yaw = (newSky ? controller.viewpoint?.stars ?? 0
+            : track?.sky ? terrain.effectTime * track.sky[2] : 0) * Math.PI / 180
+        return Qt.vector4d(track?.sky?.[0] ?? .75, Math.cos(yaw), Math.sin(yaw), track?.starSize ?? 0)
+    }
+    // The planet has its own rotating frame. Transform the viewing ray
+    // back to world space before rotating the independent skybox.
+    readonly property vector4d skyAxes: {
+        if (!planet || !terrain?.motion.starSize) return Qt.vector4d(1, 0, 1, 0)
+        const root = view5.y
+        const bank = ((family === "earth" ? 29 : 0) * (1-root) + terrain.motion.tilt * root) * Math.PI / 180
+        const pitch = family === "earth" ? 0 : -20 * (1-root) * Math.PI / 180
+        return Qt.vector4d(Math.cos(bank), Math.sin(bank), Math.cos(pitch), Math.sin(pitch))
+    }
+    function skyColumn(i: int): vector3d {
+        const m = terrain?.motion?.sphere
+        return m ? Qt.vector3d(m[i], m[i+1], m[i+2]) : Qt.vector3d(0, 0, 0)
+    }
+    readonly property vector3d skyX: skyColumn(0)
+    readonly property vector3d skyY: skyColumn(3)
+    readonly property vector3d skyZ: skyColumn(6)
     function vector(offset: int): vector4d {
         const key = bodies
         return key ? Qt.vector4d(key[offset], key[offset + 1], key[offset + 2], key[offset + 3])

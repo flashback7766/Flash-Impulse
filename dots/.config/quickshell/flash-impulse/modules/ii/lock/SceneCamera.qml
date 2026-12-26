@@ -17,6 +17,8 @@ NumberAnimation {
     readonly property bool oldPeak: tracks?.home2lock[0].length === 2
     property real progress: 1
     property real idleTime: 0
+    property int idleCycles: 0
+    property real previousIdle: 0
     property real cut: 0
     property int span: 0
     property real sunTime: .5
@@ -34,19 +36,30 @@ NumberAnimation {
         // on-lock rotation and the actual ambient clips loop indefinitely.
         readonly property bool landing: !!camera.tracks?.ground && camera.stateKey === "home"
         readonly property bool coast: !!camera.tracks?.filament && camera.stateKey === "lock"
+        // Unity's planet turns twice while the sky turns once. Complete
+        // both revolutions before resetting their shared continuous time.
+        readonly property int turns: camera.tracks?.starSize === 2048 && camera.stateKey === "lock" ? 2 : 1
         target: camera
         property: "idleTime"
         from: 0
-        to: coast ? 5 / 360 : 1
+        to: coast ? 5 / 360 : turns
         duration: Math.max(1, Math.round((landing ? 4500 : coast ? 3000 :
             camera.tracks?.clouds || camera.tracks?.effect ? 3600000 :
-            camera.tracks?.spin ? 360000 / camera.tracks.spin :
+            camera.tracks?.spin ? 360000 * turns / camera.tracks.spin :
             camera.tracks?.ms?.[camera.stateKey] ?? 10000) * camera.durationScale))
         loops: landing || coast ? 1 : Animation.Infinite
         running: camera.activeScene && camera.durationScale > 0 && camera.progress === 1 && !camera.cut
             && (landing || camera.tracks?.kind === "geometry" || (!!camera.tracks?.spin && camera.stateKey === "lock")
                 || ((!!camera.tracks?.clouds || !!camera.tracks?.effect) && camera.stateKey !== "aod"))
         paused: running && !camera.enableLoops
+    }
+
+    onIdleTimeChanged: {
+        // A looping animation resets its value to zero. Keep the particle
+        // clock continuous and never replay the initial sky acceleration.
+        if (progress === 1 && idleTime < previousIdle && previousIdle > .9 * idle.to
+                && idleTime < .1 * idle.to && idle.loops < 0) idleCycles++
+        previousIdle = idleTime
     }
 
     onActiveSceneChanged: if (!activeScene) {
@@ -58,6 +71,7 @@ NumberAnimation {
         span = 0
         progress = 1
         idleTime = 0
+        idleCycles = 0
     }
 
     function name(x, y) {
@@ -98,8 +112,10 @@ NumberAnimation {
         } else {
             u = exposure = t * t * (3 - 2 * t)
         }
-        const restSeconds = t >= 1 && stateKey !== "aod" ? idleTime * 3600 : 0
+        const cycles = t >= 1 && stateKey !== "aod" ? idleCycles * idle.turns + idleTime : 0
+        const restSeconds = cycles * 3600
         const elapsed = t * span / 1000
+        const skyRest = tracks?.spin ? cycles * (stateKey === "lock" ? 360 / tracks.spin : 4.5) : restSeconds
         // LandscapeRotate follows its local pitch by 0.75 * dt per tick.
         // The next departure must start with exactly the displayed tilt.
         const ground = !tracks?.ground ? 0 : stateKey === "home" && t >= 1
@@ -107,7 +123,7 @@ NumberAnimation {
             : (origin?.ground ?? 0) * (1 - u)
         return { x: x + (destination.x - x) * u, y: y + (destination.y - y) * u,
                  sky: sky + (destination.y - sky) * exposure, bodies: glass ? row : null,
-                 ground,
+                 ground, stars: Motion.skyAngle(tracks, clip, origin, elapsed + skyRest),
                  effectTime: tracks?.clouds || tracks?.effect ? (origin?.effectTime ?? 0) + elapsed + restSeconds : 0,
                  dustTime: !tracks?.effect ? 0 : stateKey === "home"
                     ? Math.max(0, elapsed - .5) + restSeconds : (origin?.dustTime ?? 0) + elapsed,
@@ -131,6 +147,7 @@ NumberAnimation {
         destination = Qt.point(x, y)
         progress = span ? 0 : 1
         idleTime = 0
+        idleCycles = 0
         // Authentication owns protocol release. Continue at the exact same
         // pose on the desktop without extending the secure exit deadline.
         cut = span ? Math.min(1, exitMs / span) : 0
