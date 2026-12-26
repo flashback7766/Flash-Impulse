@@ -80,8 +80,11 @@ DeskArea {
     // A light desktop needs the opposite ink as the sky darkens. Preserve
     // the shape of each digit as its fill passes through the sky's luminance.
     property real skyPhase: ambient
+    property real skyInk: 0
     readonly property bool invertInk: ink.hslLightness < 0.5
-    readonly property real recolor: continuousFace ? Impulse.phase(skyPhase, invertInk ? 0.30 : 0.12, invertInk ? 0.47 : 0.92) : 0
+    readonly property real recolor: Math.max(invertInk ? skyInk : 0,
+        continuousFace ? Impulse.phase(skyPhase, invertInk ? 0.30 : 0.12, invertInk ? 0.47 : 0.92) : 0)
+    readonly property color faceInk: blend(ink, "#dce0ea")
     readonly property real contour: invertInk ? 4 * recolor * (1 - recolor) : 0
     // A replacement dial and its outgoing face always add up to one.
     readonly property real replacement: continuousFace ? 0 : Impulse.phase(skyPhase, 0.29, 0.55)
@@ -113,7 +116,7 @@ DeskArea {
                 contour: root.contour
                 settings: Object.assign({}, root.prefs, {
                     // The scene already drives the color on every frame.
-                    animateInk: false, ink: root.blend(root.ink, "#dce0ea"), accent: root.blend(root.accent, root.glow)
+                    animateInk: false, ink: root.faceInk, accent: root.blend(root.accent, root.glow)
                 })
             }
         }
@@ -137,7 +140,7 @@ DeskArea {
                 }
                 Loader {
                     active: root.classic.styleLocked === "digital"
-                    sourceComponent: Classic.DigitalClock { colText: root.ink }
+                    sourceComponent: Classic.DigitalClock { colText: root.faceInk }
                 }
             }
         }
@@ -149,8 +152,8 @@ DeskArea {
             visible: opacity > 0
             opacity: root.statusVisible && Config.options.lock.showLockedText
                 && root.bounds.y + root.bounds.height + 38 < root.parent.height ? root.locked : 0
-            MaterialSymbol { iconSize: 17; color: root.ink; text: "lock" }
-            ImpulseText { color: root.ink; text: Translation.tr("Locked") }
+            MaterialSymbol { iconSize: 17; color: root.faceInk; text: "lock" }
+            ImpulseText { color: root.faceInk; text: Translation.tr("Locked") }
         }
     }
 

@@ -7,7 +7,7 @@ import "MoonMotion.js" as Moon
 
 // A static scene until an input or session transition changes a uniform.
 // Cache the result so a music widget doesn't repaint the shader on every frame.
-ShaderEffect {
+Item {
     id: root
     property real lockProgress: 0
     property real ambient: 0
@@ -62,8 +62,11 @@ ShaderEffect {
     property var previous: maps.blend < 1 ? maps.spare : maps.surface
     readonly property real siteMix: maps.blend
     readonly property bool lunar: WallpaperSource.moon && maps.ready && !!maps.site
-    readonly property bool loadingMoon: WallpaperSource.moon && !lunar && !maps.failed
-    property var viewpoint: GlobalStates.moonCamera
+    readonly property bool imported: lunar || (WallpaperSource.superScene && scenes.ready && !scenes.failed)
+    readonly property bool loading: WallpaperSource.moon && !lunar && !maps.failed
+        || WallpaperSource.superScene && !scenes.ready && !scenes.failed
+    readonly property int status: classic.visible ? classic.status : ShaderEffect.Compiled
+    property var viewpoint: GlobalStates.wallpaperCamera
     property real softness: 0
     property vector4d clockArea: Qt.vector4d(0, 0, 0, 0)
     property real clockShade: 0
@@ -112,5 +115,62 @@ ShaderEffect {
     readonly property vector3d siteSouth: axis(maps.site, 1)
     readonly property vector3d siteCenter: axis(maps.site, 2)
 
-    fragmentShader: Qt.resolvedUrl(lunar ? "moon.frag.qsb" : "orbit.frag.qsb")
+    ShaderEffect {
+        id: classic
+        anchors.fill: parent
+        visible: !WallpaperSource.superScene || scenes.failed
+        fragmentShader: Qt.resolvedUrl(root.lunar ? "moon.frag.qsb" : "orbit.frag.qsb")
+        readonly property real night: root.night
+        readonly property real lockProgress: root.lockProgress
+        readonly property real ambient: root.ambient
+        readonly property real framing: root.framing
+        readonly property real wave: root.wave
+        readonly property real reveal: root.reveal
+        readonly property real moonZoom: root.moonZoom
+        readonly property real altitude: root.altitude
+        readonly property real distant: root.distant
+        readonly property real focal: root.focal
+        readonly property real homeDepth: root.homeDepth
+        readonly property real softness: root.softness
+        readonly property real clockShade: root.clockShade
+        readonly property real tile: root.tile
+        readonly property real siteSpan: root.siteSpan
+        readonly property real siteMix: root.siteMix
+        readonly property vector2d pointer: root.pointer
+        readonly property vector2d viewport: root.viewport
+        readonly property vector2d contact: root.contact
+        readonly property vector4d attitude: root.attitude
+        readonly property vector4d illumination: root.illumination
+        readonly property vector4d oldAttitude: root.oldAttitude
+        readonly property vector4d oldPlanet: root.oldPlanet
+        readonly property vector4d orbiting: root.orbiting
+        readonly property vector4d clockArea: root.clockArea
+        readonly property vector3d planet: root.planet
+        readonly property vector3d oldEast: root.oldEast
+        readonly property vector3d oldCenter: root.oldCenter
+        readonly property vector3d siteEast: root.siteEast
+        readonly property vector3d siteSouth: root.siteSouth
+        readonly property vector3d siteCenter: root.siteCenter
+        readonly property var globe: root.globe
+        readonly property var terrain: root.terrain
+        readonly property var previous: root.previous
+        readonly property var satellite: root.satellite
+    }
+    SceneSwitcher {
+        id: scenes
+        anchors.fill: parent
+        controller: root
+        visible: !classic.visible
+    }
+    Image {
+        anchors.fill: parent
+        visible: opacity > 0
+        opacity: root.loading ? 1 : 0
+        fillMode: Image.PreserveAspectCrop
+        source: visible ? WallpaperSource.poster : ""
+        Behavior on opacity {
+            enabled: root.imported
+            NumberAnimation { duration: Impulse.ms(220); easing.type: Easing.InOutSine }
+        }
+    }
 }

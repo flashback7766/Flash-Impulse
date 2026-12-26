@@ -1,0 +1,92 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import qs.services
+
+// A slot is immutable while visible. Qt shares decoded maps between surfaces
+// of the same physical resolution, including the small launcher backdrop.
+ShaderEffect {
+    id: scene
+    required property Item controller
+    required property string selection
+
+    readonly property var parts: selection.split(":")
+    readonly property string family: parts[0].split("-")[0]
+    readonly property bool glass: family === "geometry"
+    readonly property bool peak: family === "snowmountain"
+    readonly property bool planet: family === "earth" || family === "mars"
+    readonly property string base: "file://" + WallpaperSource.libraryDir + "/" + parts[0] + "/"
+    readonly property string site: parts[1] || "1"
+    readonly property string theme: parts[2] || "dark"
+    readonly property string shader: planet ? "planet" : peak ? "mountain" : glass ? "geometry" : "saturn"
+    readonly property var files: planet
+        ? ["world.jpg", "detail.jpg", "site-" + site + "-" + theme + ".jpg",
+           "depth-" + site + ".jpg", "approach-" + site + "-" + theme + ".jpg"]
+        : peak ? ["site-" + site + ".jpg", "depth.png", "sky-" + site + ".jpg", "cloud.png"]
+        : glass ? [] : ["world.jpg", "ring.png", "rocks.png", "stars.jpg"]
+    readonly property int resolution: controller.outputExtent * Screen.devicePixelRatio > 2560 ? 4096 : 2560
+
+    component Texture: Image {
+        required property int slot
+        readonly property string filename: scene.files[slot] ?? ""
+        visible: false
+        mipmap: true
+        asynchronous: true
+        retainWhileLoading: true
+        sourceSize.width: filename.startsWith("site-") || filename === "depth.png" || filename === "world.jpg"
+            ? scene.resolution : filename === "detail.jpg" ? Math.min(3072, scene.resolution) : -1
+        source: filename ? scene.base + filename : ""
+        readonly property bool usable: !filename || status === Image.Ready
+    }
+    Texture { id: first; slot: 0 }
+    Texture { id: second; slot: 1 }
+    Texture { id: third; slot: 2 }
+    Texture { id: fourth; slot: 3 }
+    Texture { id: fifth; slot: 4 }
+    readonly property bool failed: status === ShaderEffect.Error || first.status === Image.Error
+        || second.status === Image.Error || third.status === Image.Error || fourth.status === Image.Error
+        || fifth.status === Image.Error || (glass && !bodies)
+    readonly property bool ready: !failed && first.usable && second.usable && third.usable
+        && fourth.usable && fifth.usable
+    readonly property var map1: first
+    readonly property var map2: second
+    readonly property var map3: third
+    readonly property var map4: fourth
+    readonly property var map5: fifth
+
+    readonly property vector2d viewport: controller.viewport
+    readonly property vector2d pointer: controller.pointer
+    readonly property vector2d contact: controller.contact
+    readonly property real wave: controller.wave
+    readonly property vector4d clockArea: controller.clockArea
+    readonly property real clockShade: controller.clockShade
+    readonly property real night: theme === "dark" ? 1 : 0
+    readonly property real stage: controller.viewpoint?.x ?? 0
+    readonly property real ambient: controller.viewpoint?.y ?? 0
+    readonly property real accent: family === "earth" ? 1 : peak ? controller.viewpoint?.sky ?? ambient : 0
+    readonly property real variant: Number(site)
+    readonly property real zoom: controller.moonZoom
+
+    // Keep the last frame in the outgoing slot while switching packs.
+    property var shapes: null
+    readonly property var bodies: glass ? controller.viewpoint?.bodies ?? shapes : null
+    Component.onCompleted: if (glass) shapes = WallpaperSource.tracks?.home2lock[0] ?? null
+    function vector(offset: int): vector4d {
+        const key = bodies
+        return key ? Qt.vector4d(key[offset], key[offset + 1], key[offset + 2], key[offset + 3])
+            : Qt.vector4d(0, 0, 0, 0)
+    }
+    readonly property vector4d body1: vector(0)
+    readonly property vector4d axis1: vector(4)
+    readonly property vector4d body2: vector(8)
+    readonly property vector4d axis2: vector(12)
+    readonly property vector4d body3: vector(16)
+    readonly property vector4d axis3: vector(20)
+    readonly property vector4d body4: vector(24)
+    readonly property vector4d axis4: vector(28)
+    readonly property vector4d body5: vector(32)
+    readonly property vector4d axis5: vector(36)
+    readonly property vector4d body6: vector(40)
+    readonly property vector4d axis6: vector(44)
+
+    fragmentShader: Qt.resolvedUrl(shader + ".frag.qsb")
+}

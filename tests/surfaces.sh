@@ -9,6 +9,9 @@ cleanup() {
     rm -rf -- "$tmp"
 }
 trap cleanup EXIT
+# Opt in with a local pack:site from import_wallpaper.py --list. Resolve
+# its source before switching to the isolated test home below.
+library="${XDG_DATA_HOME:-$HOME/.local/share}/flash-impulse/wallpapers"
 unset HYPRLAND_INSTANCE_SIGNATURE SWAYSOCK DISPLAY
 export XDG_RUNTIME_DIR="$tmp" XDG_CONFIG_HOME="$tmp/config" XDG_CACHE_HOME="$tmp/cache" XDG_STATE_HOME="$tmp/state"
 export HOME="$tmp/home" XDG_DATA_HOME="$tmp/data"
@@ -102,6 +105,34 @@ function expect_level() {
 }
 mkdir -p "$XDG_CONFIG_HOME/flash-impulse" "$XDG_DATA_HOME/applications"
 printf '%s\n' '{"lock":{"launchOnStartup":false,"security":{"unlockKeyring":false},"aod":{"delay":5}},"launcher":{"pinnedApps":["fixture-decoy"]}}' > "$XDG_CONFIG_HOME/flash-impulse/config.json"
+if [[ -n ${FLASH_TEST_WALLPAPER:-} ]]; then
+    # Give the compositor just the selected pack and a private config.
+    python3 - "$tmp" "$library" "$FLASH_TEST_WALLPAPER" <<'PY'
+import json
+from pathlib import Path
+import re
+import sys
+
+tmp, source = map(Path, sys.argv[1:3])
+choice = sys.argv[3]
+if not re.fullmatch(r'(earth|mars|geometry|saturn|snowmountain)-[a-f0-9]{12}:[0-7]', choice):
+    sys.exit("Expected FLASH_TEST_WALLPAPER=pack:site")
+key = choice.split(':')[0]
+library = tmp / 'data/flash-impulse/wallpapers'
+library.mkdir(parents=True, exist_ok=True)
+index = json.loads((source / 'library.json').read_text())
+index['packs'] = [p for p in index['packs'] if p['key'] == key]
+if not index['packs']:
+    sys.exit(f"Pack {key} was not imported")
+(library / 'library.json').write_text(json.dumps(index))
+(library / key).symlink_to((source / key).resolve(strict=True), target_is_directory=True)
+config = tmp / 'config/flash-impulse/config.json'
+settings = json.loads(config.read_text())
+settings['background'] = dict(interactive=True, superWallpaper=choice,
+    wallpaperPath=str(tmp / 'shell/assets/images/default_wallpaper_dark.png'))
+config.write_text(json.dumps(settings))
+PY
+fi
 # If a reversal clears the search, Enter activates this harmless first
 # tile instead of the keyword match below.
 cat > "$XDG_DATA_HOME/applications/fixture-decoy.desktop" <<APP
@@ -127,7 +158,7 @@ assert 'PamContext {' not in source
 lock.write_text(source.replace('console.error("SURFACES_FAIL unexpected auth")',
     'if (currentText === "fixture") unlocked(targetAction); else clearText()'))
 PY
-timeout 46s dbus-run-session -- qs --no-color -p "$tmp/shell/flows.qml" >"$tmp/flows.log" 2>&1 &
+timeout 90s dbus-run-session -- qs --no-color -p "$tmp/shell/flows.qml" >"$tmp/flows.log" 2>&1 &
 flows=$!
 function probe() { qs -p "$tmp/shell/flows.qml" ipc call "$@"; }
 function expect_state() {
@@ -142,6 +173,9 @@ function expect_state() {
     exit 1
 }
 expect_state search status closed
+if [[ -n ${FLASH_TEST_WALLPAPER:-} ]]; then
+    expect_state test wallpaper "$FLASH_TEST_WALLPAPER"
+fi
 probe search open
 expect_state search status drawer
 wtype -s 300 -d 12 'fixtkeyword' -s 150
@@ -262,7 +296,7 @@ expect_state test desktop restored
 swaymsg -s "$socket" output HEADLESS-2 enable >/dev/null
 expect_state test screens HEADLESS-1,HEADLESS-2
 
-# Play the finite Orbit transition in game mode while keeping in-game
+# Play the finite wallpaper transition in game mode while keeping in-game
 # motion off. Turning off interactive wallpaper restores the normal rule.
 probe test gameOrbit true
 expect_state test motion orbit
@@ -290,4 +324,4 @@ if grep -Eq 'SURFACES_FAIL|TypeError|ReferenceError|Unable to assign|Binding loo
     cat "$tmp/flows.log"
     exit 1
 fi
-echo "Drawer input, lock, AOD wake, relock, unlock, monitor hotplug and Orbit game mode tests passed"
+echo "Drawer input, lock, AOD wake, relock, unlock, monitor hotplug and ${FLASH_TEST_WALLPAPER:-Orbit} game mode tests passed"

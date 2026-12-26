@@ -230,7 +230,7 @@ Variants {
                 id: wallpaper
                 readonly property bool live: WallpaperSource.live && !bgRoot.wallpaperSafetyTriggered
                     && GraphicsInfo.api !== GraphicsInfo.Software && !shaderFailed
-                readonly property bool lunar: live && WallpaperSource.moon
+                readonly property bool imported: live && WallpaperSource.imported
                 readonly property bool motion: live && visible && !GlobalStates.screenLocked
                     && !bgRoot.editing && !bgRoot.activeWorkspaceWithFullscreen && Impulse.continuous
                 readonly property point contact: touch.active ? touch.point.position : hover.point.position
@@ -244,8 +244,8 @@ Variants {
                         interactive: wallpaper.motion
                         // Keep workspace movement in the same coordinates as
                         // the lock handoff, independent of the monitor shape.
-                        property real panX: lunar && Impulse.continuous ? (wallpaper.usedFractionX - 0.5) * 2 : 0
-                        property real panY: lunar && Impulse.continuous ? (wallpaper.usedFractionY - 0.5) * 2 : 0
+                        property real panX: imported && Impulse.continuous ? (wallpaper.usedFractionX - 0.5) * 2 : 0
+                        property real panY: imported && Impulse.continuous ? (wallpaper.usedFractionY - 0.5) * 2 : 0
                         Behavior on panX { NumberAnimation { duration: Impulse.ms(520); easing.type: Easing.OutCubic } }
                         Behavior on panY { NumberAnimation { duration: Impulse.ms(520); easing.type: Easing.OutCubic } }
                         pointer: Qt.vector2d(depthX + reveal * panX, depthY + reveal * panY)
@@ -255,20 +255,6 @@ Variants {
                             ? Qt.point(wallpaper.contact.x - wallpaper.x, wallpaper.contact.y - wallpaper.y)
                             : Qt.point(width / 2, height / 2)
                         onStatusChanged: if (status === ShaderEffect.Error) wallpaper.shaderFailed = true
-                    }
-                }
-
-                // The initial terrain decode is asynchronous. A small local
-                // preview keeps an unrelated Orbit frame out of the first paint.
-                Image {
-                    anchors.fill: parent
-                    fillMode: Image.PreserveAspectCrop
-                    opacity: orbit.item?.loadingMoon ? 1 : 0
-                    visible: opacity > 0
-                    source: visible && wallpaper.lunar ? WallpaperSource.poster : ""
-                    Behavior on opacity {
-                        enabled: !!orbit.item?.lunar
-                        NumberAnimation { duration: Impulse.ms(220); easing.type: Easing.InOutSine }
                     }
                 }
 
@@ -303,14 +289,14 @@ Variants {
                 }
 
                 x: {
-                    if (lunar || bgRoot.screen.width > width) {
+                    if (imported || bgRoot.screen.width > width) {
                         // Center the picture
                         return (bgRoot.screen.width - width) / 2;
                     }
                     return - bgRoot.parallaxTotalPixelsX * usedFractionX;
                 }
                 y: {
-                    if (lunar || bgRoot.screen.height > height) {
+                    if (imported || bgRoot.screen.height > height) {
                         // Center the picture
                         return (bgRoot.screen.height - height) / 2;
                     }
@@ -318,14 +304,14 @@ Variants {
                 }
 
                 Behavior on x {
-                    enabled: !wallpaper.lunar
+                    enabled: !wallpaper.imported
                     NumberAnimation {
                         duration: 600
                         easing.type: Easing.OutCubic
                     }
                 }
                 Behavior on y {
-                    enabled: !wallpaper.lunar
+                    enabled: !wallpaper.imported
                     NumberAnimation {
                         duration: 600
                         easing.type: Easing.OutCubic
@@ -333,14 +319,14 @@ Variants {
                 }
                 // The Moon is projected in screen space. Use the same optical
                 // axis and aspect ratio on the protected and desktop surfaces.
-                width: lunar ? bgRoot.screen.width : bgRoot.scaledWallpaperWidth
-                height: lunar ? bgRoot.screen.height : bgRoot.scaledWallpaperHeight
+                width: imported ? bgRoot.screen.width : bgRoot.scaledWallpaperWidth
+                height: imported ? bgRoot.screen.height : bgRoot.scaledWallpaperHeight
                 StyledImage {
                     id: still
                     anchors.fill: parent
                     cache: false
                     source: bgRoot.wallpaperSafetyTriggered || wallpaper.live ? ""
-                        : WallpaperSource.moon ? WallpaperSource.poster : bgRoot.activeWallpaperPath
+                        : WallpaperSource.imported ? WallpaperSource.poster : bgRoot.activeWallpaperPath
                     fillMode: Image.PreserveAspectCrop
                     // Decoding above native resolution wastes a second, larger bitmap.
                     sourceSize: {

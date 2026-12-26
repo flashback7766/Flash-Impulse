@@ -1,8 +1,10 @@
 pragma Singleton
+import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.modules.common
 import qs.modules.common.functions
+import "SuperWallpapers.js" as Super
 
 // Use the same still and safety policy on every surface, including video
 // thumbnails. The desktop may still be showing the preceding image while loading.
@@ -16,8 +18,51 @@ Singleton {
     readonly property bool live: Config.options.background.interactive && !video
         && (darkOrbit || safePath.endsWith("/assets/images/default_wallpaper.png"))
     // The package is optional. A missing or invalid manifest keeps Orbit.
-    readonly property string moonDir: (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share")
-        + "/flash-impulse/moon"
+    readonly property string dataDir: (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share")
+        + "/flash-impulse"
+    readonly property string moonDir: dataDir + "/moon"
+    readonly property string libraryDir: dataDir + "/wallpapers"
+    FileView {
+        id: library
+        path: libraryDir + "/library.json"
+        printErrors: false
+        blockLoading: true
+        watchChanges: true
+        onFileChanged: reload()
+    }
+    // Settings runs separately. A first import can create the directory
+    // itself, before which there was nothing the file watcher could watch.
+    readonly property int revision: Config.options.background.wallpaperRevision
+    onRevisionChanged: {
+        library.reload()
+        manifest.reload()
+        if (motion.path) motion.reload()
+    }
+    readonly property var packs: Super.library(library.text())
+    readonly property string selection: Config.options.background.superWallpaper
+    readonly property var choice: Super.choice(packs, selection)
+    function lastChoice(id: string): var {
+        if (choice?.pack.family === id) return choice
+        const saved = Config.options.background.recentWallpapers.find(s => s.startsWith(id + "-"))
+        return saved ? Super.choice(packs, saved) : null
+    }
+    readonly property bool superScene: live && !!choice
+    readonly property bool imported: moon || superScene
+    readonly property string family: moon ? "moon" : superScene ? choice.pack.family : "orbit"
+    readonly property int mountainPhase: Super.mountainPhase(DateTime.clock.date)
+    readonly property int site: moon ? moonSite : superScene ? choice.site || mountainPhase : 0
+    readonly property string sceneId: superScene
+        ? choice.pack.key + ":" + site + ":" + (darkOrbit ? "dark" : "light") + ":" + revision : ""
+    FileView {
+        id: motion
+        path: live && (choice?.pack.family === "geometry" || choice?.pack.family === "snowmountain")
+            ? libraryDir + "/" + choice.pack.key + "/motion.json" : ""
+        printErrors: false
+        blockLoading: true
+        watchChanges: true
+        onFileChanged: reload()
+    }
+    readonly property var tracks: motion.path ? Super.tracks(motion.text(), family === "geometry" ? 48 : 2) : null
     FileView {
         id: manifest
         path: moonDir + "/moon.json"
@@ -40,10 +85,18 @@ Singleton {
     readonly property var sites: lunarData?.sites ?? []
     readonly property bool hasSatellite: lunarData?.satellite === true
     readonly property int moonSite: Config.options.background.moonSite
-    readonly property bool moon: live && moonSite > 0 && moonSite <= sites.length
+    readonly property bool moon: live && !selection && moonSite > 0 && moonSite <= sites.length
     // A static consumer (thumbnail, color sampler or software renderer)
     // sees the selected artwork, even when the theme path still names Orbit.
-    readonly property string poster: moon ? moonPreview(moonSite) : safePath
+    readonly property string poster: moon ? moonPreview(moonSite)
+        : live && choice ? preview(choice.pack.key, choice.site)
+        : safePath.startsWith("/") ? "file://" + safePath : safePath
+    function preview(key: string, number: int): string {
+        const pack = packs.find(item => item.key === key)
+        if (!pack || number > pack.count || (number === 0 && pack.family !== "snowmountain")) return ""
+        return "file://" + libraryDir + "/" + key + "/preview-" + (number || mountainPhase)
+            + (darkOrbit ? "-dark.jpg" : "-light.jpg")
+    }
     function moonPreview(number: int): string {
         return "file://" + moonDir + "/preview-" + number + (darkOrbit ? "-dark.jpg" : "-light.jpg")
     }

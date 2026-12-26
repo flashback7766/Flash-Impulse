@@ -29,7 +29,7 @@ FLASH_IMPULSE_SETTINGS_PAGE=updates qs -p "$HOME/.config/quickshell/flash-impuls
 | ID | Page | What you can do |
 | --- | --- | --- |
 | `style` | Theme & color | Pick an accent, follow sunrise and sunset or set fixed hours. |
-| `wallpaper` | Wallpaper | Choose a file, pair light and dark [wallpapers](lock-screen.md) or select a [Moon landing site](moon.md). |
+| `wallpaper` | Wallpaper | Choose a file, follow the theme or [import Super Wallpapers and select a view](super-wallpapers.md). |
 | `fonts` | Fonts | Set different typefaces for numbers, titles, code and reading. |
 | `colorgen` | Color generation | Choose which apps use colors generated from the wallpaper. |
 | `desktopclock` | Desktop clock | Position the standalone clock or show it only while locked. For the movable clock, use the [widget editor](widgets.md). |

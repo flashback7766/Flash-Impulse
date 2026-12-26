@@ -5,7 +5,7 @@
 
 **A Hyprland desktop built with Quickshell**
 
-[Install](#install) · [Moon](#moon) · [Handbook](docs/README.md) · [Shortcuts](docs/shortcuts.md) · [Recovery](docs/desktop-recovery.md) · [Русский](README.ru.md)
+[Install](#install) · [Super Wallpapers](#super-wallpapers) · [Moon](#moon) · [Handbook](docs/README.md) · [Shortcuts](docs/shortcuts.md) · [Recovery](docs/desktop-recovery.md) · [Русский](README.ru.md)
 
 [![CI](https://github.com/flashback7766/Flash-Impulse/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/flashback7766/Flash-Impulse/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-GPL--3.0-383b40)](LICENSE)
@@ -17,7 +17,7 @@
   <img src="docs/screenshots/desktop-dark.jpg" width="100%" alt="Orbit desktop with a clock, live CPU, RAM and GPU graphs, and a battery gauge">
 </picture>
 
-Right-click the wallpaper to arrange your desktop. Give a terminal its own place beside the clock, share the layout across monitors, or keep each screen different. Click the desktop clock to lock straight into the always-on display. The included **Orbit** wallpaper moves between all three views. Import [Xiaomi’s Moon Super Wallpaper](#moon) to fly from orbit to a crater.
+Right-click the wallpaper to arrange your desktop. Give a terminal its own place beside the clock, share the layout across monitors, or keep each screen different. Click the desktop clock to lock straight into the always-on display. The included **Orbit** wallpaper moves between all three views. Import [Xiaomi Super Wallpapers](#super-wallpapers) to land in a Martian canyon or watch the sunset over Snow Mountain.
 
 ## Install
 
@@ -51,6 +51,19 @@ Already installed? See [Update](docs/installation.md#update), [Roll back](docs/i
 | [App drawer](docs/desktop.md#app-drawer) | [Desktop settings](docs/settings.md) |
 | --- | --- |
 | ![Grid of applications over the Orbit wallpaper](docs/screenshots/app-drawer.jpg) | ![Light, dark and automatic themes with desktop layout and game controls](docs/screenshots/settings-dark.png) |
+
+## Super Wallpapers
+
+Wake up above Earth, fly through Saturn’s rings or watch the light shift across Snow Mountain. **Earth, Mars, Saturn, Snow Mountain, Geometry and Moon** run in Quickshell. One camera follows you from the always-on display through the lock screen to the desktop.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/screenshots/super-wallpapers.jpg">
+  <img src="docs/screenshots/super-wallpapers.webp" width="100%" alt="Quickshell transitions for Earth, Mars, Saturn, Snow Mountain and Geometry">
+</picture>
+
+In **Super+I → Appearance → Wallpaper**, import your own APK or supported port ZIP. Pick a scene and switch between available editions, views and lighting. Orbit is ready to use without an import.
+
+[See the gallery](docs/super-wallpapers.md#import) · [Tested Xiaomi and Ouxyl builds](docs/super-wallpapers.md#tested-packages) · [Inside the port](docs/super-wallpapers.md#inside-the-port)
 
 ## Moon
 

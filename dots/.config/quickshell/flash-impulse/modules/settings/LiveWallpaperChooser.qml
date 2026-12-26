@@ -1,95 +1,234 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Dialogs
 import QtQuick.Layouts
-import Quickshell.Widgets
+import QtCore
+import Quickshell
 import qs.services
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.widgets
 
 ColumnLayout {
+    id: root
     Layout.fillWidth: true
     spacing: Impulse.tightGap
+    readonly property string family: WallpaperSource.family
+    readonly property var families: ["orbit", "moon", "earth", "mars", "saturn", "snowmountain", "geometry"]
+        .filter(id => id === "orbit" || (id === "moon" ? WallpaperSource.sites.length > 0
+            : WallpaperSource.packs.some(pack => pack.family === id)))
+    readonly property var versions: WallpaperSource.packs.filter(pack => pack.family === family)
+    readonly property var activePack: versions.find(pack => pack.key === WallpaperSource.choice?.pack.key) ?? versions[0]
+    readonly property var labels: WallpaperNames.sites(family)
+    readonly property int activeSite: WallpaperSource.moon ? WallpaperSource.moonSite : WallpaperSource.choice?.site ?? 0
+    readonly property int lunarSite: WallpaperSource.moonSite > 0 && WallpaperSource.moonSite <= 5
+        ? WallpaperSource.moonSite
+        : Number(Config.options.background.recentWallpapers.find(s => /^moon:[1-5]$/.test(s))?.slice(-1) ?? 4)
+    readonly property bool stock: WallpaperSource.darkOrbit
+        || WallpaperSource.safePath.endsWith("/assets/images/default_wallpaper.png")
+
+    function select(id, number, pack) {
+        const cfg = Config.options.background
+        const last = WallpaperSource.choice
+        // Orbit uses the legacy moonSite = 0. Keep the landing site even
+        // when switching back via Orbit rather than another imported pack.
+        const saved = cfg.recentWallpapers
+        let recent = saved
+        if (id === "orbit" && cfg.moonSite > 0)
+            recent = ["moon:" + cfg.moonSite, ...recent.filter(s => !s.startsWith("moon:"))]
+        if (last && last.pack.family !== id) {
+            recent = [cfg.superWallpaper, ...recent.filter(s => !s.startsWith(last.pack.family + "-"))]
+        }
+        if (recent !== saved) cfg.recentWallpapers = recent.slice(0, 6)
+        if (id === "orbit" || id === "moon") {
+            cfg.moonSite = id === "moon" ? number : 0
+            cfg.superWallpaper = ""
+        } else if (pack) {
+            cfg.superWallpaper = pack.key + ":" + number
+        }
+    }
+    function openPackages() {
+        if (!WallpaperImport.busy) picker.open()
+    }
+    FileDialog {
+        id: picker
+        parentWindow: root.Window.window
+        currentFolder: StandardPaths.writableLocation(StandardPaths.DownloadLocation)
+        title: Translation.tr("Import wallpapers")
+        fileMode: FileDialog.OpenFiles
+        nameFilters: [Translation.tr("Wallpaper packages (*.apk *.zip *.APK *.ZIP)"), Translation.tr("All files (*)")]
+        onAccepted: {
+            const paths = []
+            for (const file of selectedFiles) {
+                const url = file.toString()
+                if (url.startsWith("file:///")) paths.push(decodeURIComponent(FileUtils.trimFileProtocol(url)))
+            }
+            WallpaperImport.start(paths)
+        }
+    }
+
     ConfigSwitch {
         buttonIcon: "landscape"
-        text: WallpaperSource.sites.length ? Translation.tr("Interactive wallpaper") : Translation.tr("Interactive Orbit wallpaper")
+        text: Translation.tr("Interactive wallpaper")
         checked: Config.options.background.interactive
         onClicked: Config.options.background.interactive = checked
         StyledToolTip {
             text: Translation.tr("Animate the built-in wallpapers on the desktop, lock screen and AOD.")
         }
     }
-
+    ImpulseButton {
+        visible: !root.stock && Config.options.background.interactive && !WallpaperSource.hidden
+        Layout.fillWidth: true
+        implicitHeight: Impulse.controlHeight
+        colBackground: Impulse.field
+        Accessible.name: Translation.tr("Use the default wallpaper to enable live scenes")
+        onClicked: Wallpapers.apply(FileUtils.trimFileProtocol(Quickshell.shellPath(
+            Impulse.dark ? "assets/images/default_wallpaper_dark.png" : "assets/images/default_wallpaper.png")))
+        ImpulseText { anchors.centerIn: parent; width: parent.width - 24; horizontalAlignment: Text.AlignHCenter; text: parent.Accessible.name }
+    }
     GridLayout {
         id: gallery
-        visible: WallpaperSource.live && WallpaperSource.sites.length > 0
         Layout.fillWidth: true
-        Layout.bottomMargin: Impulse.gap
-        columns: width >= 540 ? 6 : width >= 265 ? 3 : 2
+        visible: WallpaperSource.live && root.families.length > 1
+        columns: Math.min(root.families.length + 1, width >= 550 ? 4 : width >= 375 ? 3 : 2)
         rowSpacing: Impulse.iconGap
         columnSpacing: Impulse.iconGap
         Repeater {
-            model: gallery.visible ? WallpaperSource.sites.length + 1 : 0
+            model: gallery.visible ? root.families : []
+            delegate: WallpaperTile {
+                required property string modelData
+                readonly property var last: WallpaperSource.lastChoice(modelData)
+                readonly property var pack: last?.pack ?? WallpaperSource.packs.find(p => p.family === modelData)
+                readonly property int number: last ? last.site : modelData === "snowmountain" ? 0
+                    : modelData === "moon" ? root.lunarSite
+                    : modelData === "earth" ? 4 : modelData === "mars" ? 3 : 1
+                label: WallpaperNames.family(modelData)
+                preview: modelData === "orbit" ? WallpaperSource.safePath
+                    : modelData === "moon" ? WallpaperSource.moonPreview(number)
+                    : WallpaperSource.preview(pack?.key ?? "", number)
+                toggled: root.family === modelData
+                onClicked: if (!toggled) root.select(modelData, number, pack)
+            }
+        }
+        ImpulseButton {
+            id: add
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.preferredWidth: 1
+            enabled: !WallpaperImport.busy
+            Accessible.name: Translation.tr("Import wallpapers")
+            onClicked: root.openPackages()
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: 3
+                color: Impulse.field
+                radius: Impulse.smallRadius
+                opacity: add.hovered ? .3 : .8
+                Behavior on opacity { ImpulseMove { time: 150 } }
+            }
+            Column {
+                anchors.centerIn: parent
+                spacing: Impulse.tightGap
+                MaterialSymbol {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: WallpaperImport.busy ? "hourglass_top" : "add"
+                    color: Impulse.accent
+                    iconSize: 24
+                }
+                ImpulseText { text: "APK  /  ZIP"; font.pixelSize: 12; color: Impulse.muted }
+            }
+            StyledToolTip { text: add.Accessible.name }
+        }
+    }
+    ImpulseButton {
+        visible: !gallery.visible
+        enabled: !WallpaperImport.busy
+        Layout.fillWidth: true
+        implicitHeight: Impulse.controlHeight
+        colBackground: Impulse.field
+        Accessible.name: Translation.tr("Import wallpapers")
+        onClicked: root.openPackages()
+        ImpulseText { anchors.centerIn: parent; text: Translation.tr("Import wallpapers") + "   ·   APK / ZIP" }
+    }
+    ImpulseText {
+        visible: !!text
+        Layout.fillWidth: true
+        Layout.leftMargin: Impulse.iconGap
+        text: WallpaperImport.message
+        color: Impulse.muted
+        font.pixelSize: 13
+    }
+    ImpulseText {
+        visible: !!text && !WallpaperImport.busy
+        Layout.fillWidth: true
+        Layout.leftMargin: Impulse.iconGap
+        text: WallpaperImport.error
+        color: Impulse.danger
+        font.pixelSize: 13
+        wrapMode: Text.Wrap
+    }
+    ImpulseText {
+        visible: gallery.visible && root.versions.length === 1
+        Layout.fillWidth: true
+        Layout.leftMargin: Impulse.iconGap
+        text: visible ? root.versions[0]?.builds.join("  /  ") ?? "" : ""
+        color: Impulse.muted
+        font.pixelSize: 13
+        wrapMode: Text.Wrap
+    }
+    Flow {
+        id: releases
+        visible: gallery.visible && root.versions.length > 1
+        Layout.fillWidth: true
+        Layout.topMargin: Impulse.gap
+        spacing: Impulse.iconGap
+        Repeater {
+            model: releases.visible ? root.versions : []
             delegate: ImpulseButton {
-                id: choice
-                required property int index
-                readonly property string label: index ? Translation.tr("Moon %1").arg(index) : "Orbit"
-                Layout.fillWidth: true
-                Layout.preferredWidth: 1
-                Layout.preferredHeight: Math.round(Math.max(74, Math.min(116, width * 0.66)))
-                toggled: WallpaperSource.moon ? WallpaperSource.moonSite === index : index === 0
-                Accessible.name: label
+                id: release
+                required property var modelData
+                readonly property string title: modelData.builds.join("  /  ")
+                implicitWidth: Math.min(label.implicitWidth + 2 * Impulse.controlInset, releases.width)
+                implicitHeight: Impulse.controlHeight
+                toggled: modelData.key === root.activePack?.key
                 Accessible.role: Accessible.RadioButton
+                Accessible.name: title
                 Accessible.checked: toggled
-                onClicked: Config.options.background.moonSite = index
-                ClippingRectangle {
-                    anchors.fill: parent
-                    anchors.margins: 3
-                    radius: Impulse.smallRadius
-                    color: Impulse.field
-                    Image {
-                        anchors.fill: parent
-                        fillMode: Image.PreserveAspectCrop
-                        source: choice.index ? WallpaperSource.moonPreview(choice.index) : WallpaperSource.safePath
-                        sourceSize.width: 410
-                        asynchronous: true
-                        scale: choice.down ? 1 : choice.hovered ? 1.055 : 1.01
-                        Behavior on scale { ImpulseMove { time: 240 } }
-                    }
-                    Rectangle {
-                        anchors.fill: parent
-                        gradient: Gradient {
-                            GradientStop { position: 0.12; color: "transparent" }
-                            GradientStop { position: 1; color: "#cf0b0d12" }
-                        }
-                    }
-                    ImpulseText {
-                        anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter; bottomMargin: 7 }
-                        text: choice.label
-                        color: "white"
-                        weight: 640
-                        font.pixelSize: 13
-                    }
-                    Rectangle {
-                        anchors { right: parent.right; top: parent.top; margins: Impulse.iconGap }
-                        width: 20
-                        height: width
-                        radius: width / 2
-                        color: Impulse.warm
-                        opacity: choice.toggled ? 1 : 0
-                        scale: 0.72 + 0.28 * opacity
-                        Behavior on opacity { ImpulseMove { time: 180 } }
-                        MaterialSymbol { anchors.centerIn: parent; text: "check"; iconSize: 16; color: Impulse.warmInk }
-                    }
+                onClicked: root.select(root.family, root.activeSite, modelData)
+                ImpulseText {
+                    id: label
+                    anchors.centerIn: parent
+                    width: parent.width - 2 * Impulse.controlInset
+                    text: release.title
+                    font.pixelSize: 13
+                    color: release.toggled ? Impulse.accent : Impulse.muted
                 }
-                Rectangle {
-                    anchors.fill: parent
-                    color: "transparent"
-                    radius: Impulse.controlRadius
-                    border.color: Impulse.accent
-                    border.width: 2
-                    opacity: choice.toggled ? 1 : 0
-                    Behavior on opacity { ImpulseMove { time: 165 } }
-                }
+                StyledToolTip { text: release.title }
+            }
+        }
+    }
+    GridLayout {
+        id: locations
+        visible: gallery.visible && root.labels.length > 0
+        Layout.fillWidth: true
+        Layout.bottomMargin: Impulse.gap
+        columns: Math.min(root.labels.length, width >= 510 ? (root.labels.length === 8 ? 4 : 5)
+            : width >= 365 ? 3 : 2)
+        rowSpacing: Impulse.iconGap
+        columnSpacing: Impulse.iconGap
+        Repeater {
+            model: locations.visible ? root.labels : []
+            delegate: WallpaperTile {
+                required property int index
+                required property string modelData
+                readonly property int number: root.family === "snowmountain" ? index : index + 1
+                label: modelData
+                compact: true
+                automatic: number === 0
+                preview: WallpaperSource.moon ? WallpaperSource.moonPreview(number)
+                    : WallpaperSource.preview(root.activePack?.key ?? "", number)
+                toggled: number === root.activeSite
+                onClicked: root.select(root.family, number, root.activePack)
             }
         }
     }

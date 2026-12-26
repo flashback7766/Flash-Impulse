@@ -50,7 +50,7 @@ ApplicationWindow {
             icon: "wallpaper",
             category: Translation.tr("Appearance"),
             description: Translation.tr("The image behind everything, and how it reacts to the workspace"),
-            keywords: "background image parallax selector picker moon orbit луна фон обои заставка параллакс картинка изображение",
+            keywords: "background image parallax selector picker moon orbit earth mars geometry snow mountain saturn super wallpaper apk zip луна земля марс сатурн геометрия горы фон обои заставка параллакс картинка изображение",
             component: "modules/settings/pages/Wallpaper.qml"
         },
         {

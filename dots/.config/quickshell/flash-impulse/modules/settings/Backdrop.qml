@@ -22,7 +22,7 @@ ClippingRectangle {
         anchors.fill: parent
         source: WallpaperSource.poster || preview.stock
         fillMode: Image.PreserveAspectCrop
-        sourceSize.width: WallpaperSource.moon ? 640 : 1120
+        sourceSize.width: WallpaperSource.imported ? 640 : 1120
         asynchronous: true
         retainWhileLoading: true
     }
@@ -41,14 +41,14 @@ ClippingRectangle {
             spacing: Impulse.tightGap
             ImpulseText {
                 Layout.fillWidth: true
-                text: Translation.tr("Wallpaper")
+                text: WallpaperSource.live ? WallpaperNames.family(WallpaperSource.family) : Translation.tr("Wallpaper")
                 color: "#ffffff"
                 font.pixelSize: 20
                 weight: 670
             }
             ImpulseText {
                 Layout.fillWidth: true
-                text: WallpaperSource.moon ? Translation.tr("Moon %1").arg(WallpaperSource.moonSite)
+                text: WallpaperSource.imported ? WallpaperNames.detail
                     : preview.isStock ? "Flash-Impulse" : preview.path.split("/").pop()
                 color: "#e8ffffff"
                 font.pixelSize: 13

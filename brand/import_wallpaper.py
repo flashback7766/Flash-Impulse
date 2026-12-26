@@ -1,0 +1,1 @@
+../dots/.config/quickshell/flash-impulse/scripts/wallpapers/import_wallpaper.py

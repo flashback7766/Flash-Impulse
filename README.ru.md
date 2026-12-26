@@ -5,7 +5,7 @@
 
 **Рабочий стол для Hyprland на Quickshell**
 
-[Установка](#установка) · [Луна](#moon) · [Руководство](docs/ru/README.md) · [Клавиши](docs/ru/shortcuts.md) · [Восстановление](docs/ru/desktop-recovery.md) · [English](README.md)
+[Установка](#установка) · [Суперобои](#суперобои) · [Луна](#moon) · [Руководство](docs/ru/README.md) · [Клавиши](docs/ru/shortcuts.md) · [Восстановление](docs/ru/desktop-recovery.md) · [English](README.md)
 
 [![CI](https://github.com/flashback7766/Flash-Impulse/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/flashback7766/Flash-Impulse/actions/workflows/ci.yml)
 [![Лицензия](https://img.shields.io/badge/license-GPL--3.0-383b40)](LICENSE)
@@ -17,7 +17,7 @@
   <img src="docs/screenshots/desktop-dark.jpg" width="100%" alt="Рабочий стол Orbit с часами, графиками нагрузки CPU, RAM и GPU и индикатором батареи">
 </picture>
 
-Нажми правой кнопкой на обои и расставь виджеты. Можно поставить терминал рядом с часами, перенести раскладку на все мониторы или настроить каждый экран отдельно. Клик по виджету часов сразу блокирует сеанс и включает AOD. Встроенные обои **Orbit** меняются вместе с состоянием сеанса. А с [суперобоями Xiaomi](#moon) можно пролететь с орбиты до лунного кратера.
+Нажми правой кнопкой на обои и расставь виджеты. Можно поставить терминал рядом с часами, перенести раскладку на все мониторы или настроить каждый экран отдельно. Клик по виджету часов сразу блокирует сеанс и включает AOD. Встроенные обои **Orbit** меняются вместе с состоянием сеанса. С [суперобоями Xiaomi](#суперобои) можно спуститься в марсианский каньон или встретить закат на Снежной горе.
 
 ## Установка
 
@@ -51,6 +51,19 @@ cd ~/Flash-Impulse
 | [Меню приложений](docs/ru/desktop.md#меню-приложений) | [Настройки рабочего стола](docs/ru/settings.md) |
 | --- | --- |
 | ![Сетка приложений на фоне Orbit](docs/screenshots/app-drawer.jpg) | ![Выбор темы, расположения бара и игрового режима](docs/screenshots/settings-dark.png) |
+
+## Суперобои
+
+Начни день на орбите Земли, пролетай над кольцами Сатурна или наблюдай за светом на Снежной горе. **Земля, Марс, Сатурн, Снежная гора, Геометрия и Луна** работают в Quickshell. Одна камера ведёт тебя от AOD через экран блокировки к рабочему столу.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/screenshots/super-wallpapers.jpg">
+  <img src="docs/screenshots/super-wallpapers.webp" width="100%" alt="Переходы в Quickshell для Земли, Марса, Сатурна, Снежной горы и Геометрии">
+</picture>
+
+Открой **Super+I → Оформление → Обои** и импортируй свой APK или поддерживаемый ZIP с портом. В галерее можно менять версии, ракурсы и освещение. Встроенная Orbit доступна сразу.
+
+[Посмотреть галерею](docs/ru/super-wallpapers.md#импорт) · [Проверенные сборки Xiaomi и Ouxyl](docs/ru/super-wallpapers.md#проверенные-пакеты) · [Как устроен порт](docs/ru/super-wallpapers.md#как-устроен-порт)
 
 ## Moon
 

@@ -62,7 +62,7 @@ Singleton {
     property bool desktopSuspended: false
     property real desktopReveal: 1
     // One continuous camera across the desktop, lock and release surfaces.
-    property var moonCamera: null
+    property var wallpaperCamera: null
     // The animation can finish while the shell is unloading singletons.
     // Keep the bar's short smoothstep independent of their teardown order.
     readonly property real barReveal: {

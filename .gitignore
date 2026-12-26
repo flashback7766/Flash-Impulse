@@ -1,6 +1,10 @@
 /diagnose.result
 /cache
 
+# Local inputs for Super Wallpapers
+*.apk
+*.apkm
+
 # Ignore Python cache files
 __pycache__/
 *.py[cod]

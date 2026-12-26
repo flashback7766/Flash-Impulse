@@ -250,6 +250,11 @@ Singleton {
                 property bool interactive: true
                 // 0 for Orbit, 1–5 for locally imported Moon landing sites.
                 property int moonSite: 4
+                // Empty preserves the Orbit/Moon preference on existing installs.
+                // Other scenes are one atomic "pack:site" selection.
+                property string superWallpaper: ""
+                property list<string> recentWallpapers: []
+                property int wallpaperRevision: 0
                 property string wallpaperPath: ""
                 property string thumbnailPath: ""
                 property bool hideWhenFullscreen: true

@@ -34,7 +34,7 @@ Rectangle {
             anchors.fill: parent
             active: root.width > 0 && root.height > 0 && root.effects && WallpaperSource.live
             readonly property bool ready: !!item && item.status !== ShaderEffect.Error
-                && (!WallpaperSource.moon || item.lunar)
+                && (!WallpaperSource.imported || item.imported)
             visible: ready
             sourceComponent: Orbit {
                 interactive: false
@@ -47,7 +47,7 @@ Rectangle {
             anchors.fill: parent
             source: scene.ready ? "" : WallpaperSource.poster
             sourceSize: root.effects ? Qt.size(paper.width, paper.height) : Qt.size(32, 20)
-            asynchronous: !WallpaperSource.moon
+            asynchronous: !WallpaperSource.imported
             fillMode: Image.PreserveAspectCrop
         }
     }
@@ -59,7 +59,7 @@ Rectangle {
         autoPaddingEnabled: false
         blurEnabled: true
         blurMax: 48
-        blur: WallpaperSource.moon ? 0.56 : 1
+        blur: WallpaperSource.imported ? 0.56 : 1
         saturation: 0.27
     }
     Rectangle {

@@ -14,7 +14,9 @@ Recorded in an isolated Hyprland session with simulated authentication. Each loo
 
 ## Setup
 
-Flash-Impulse ships with [Orbit](lock-screen.md#orbit), the Moon renderer and an importer. Supply your own [Xiaomi Moon 2.6.563-08071126-ogl-fix1](https://www.apkmirror.com/apk/ouxyl/the-moon-super-wallpapers-ouxyls-mod/the-moon-super-wallpapers-ouxyls-mod-alpha-2-6-563-08071126-ogl-fix1-release/the-moon-super-wallpapers-ouxyls-port-alpha-2-6-563-08071126-ogl-fix1-android-apk-download/)) APK (`com.miui.miwallpaper.moon`, build `206000563`). The importer supports this exact file and reads its assets without running Android code.
+Open **Super+I → Appearance → Wallpaper** and [import your APK](super-wallpapers.md#import). Xiaomi 2.7.584 and Ouxyl’s 2.6.557 and [2.6.563-08071126-ogl-fix1](https://www.apkmirror.com/apk/ouxyl/the-moon-super-wallpapers-ouxyls-mod/the-moon-super-wallpapers-ouxyls-mod-alpha-2-6-563-08071126-ogl-fix1-release/the-moon-super-wallpapers-ouxyls-port-alpha-2-6-563-08071126-ogl-fix1-android-apk-download/) share the same lunar maps. Existing imports still work.
+
+For a standalone Moon import from the terminal, follow these steps.
 
 1. Install [uv](https://docs.astral.sh/uv/). Replace the quoted path below with the full path to your APK. Run as your regular user. The first run may download Python dependencies.
 2. Wait for `Installed at`. The importer verifies the [file’s SHA-256](../brand/README.md#moon) before extraction. The result takes about 56 MiB.
@@ -25,11 +27,11 @@ uv run --no-build brand/import_moon.py "/path/to/Moon.apk"
 ```
 
 3. Open **Super+I → Appearance → Wallpaper**. If you use your own image or video, keep its path for later and click **Restore default wallpaper** beside **Choose file**.
-4. Enable **Interactive wallpaper** and pick a site from **Moon 1** to **Moon 5**. The screenshot shows **Moon 4**. Select **Orbit** to go back. You can switch between them without repeating the import.
+4. Enable **Interactive wallpaper**, select **Moon** and pick a landing site. The screenshot shows **Moon 3**. Select **Orbit** to go back.
 
-![Wallpaper settings with the Moon guide link, Orbit and five landing sites](screenshots/moon-settings-en.jpg)
+![Wallpaper settings with the gallery and five Moon landing sites](screenshots/moon-settings-en.jpg)
 
-The preview’s **How to add Moon** link opens these instructions before import. It becomes **Moon guide** afterwards. The same gallery appears under **Shell → Lock screen → Wallpaper and clock**. Use the [built-in Quickshell lock](lock-screen.md) for the transitions.
+The preview’s **Wallpaper guide** link opens [the guide to all scenes](super-wallpapers.md). The same gallery appears under **Shell → Lock screen → Wallpaper and clock**. Use the [built-in Quickshell lock](lock-screen.md) for the transitions.
 
 ## Take a flight
 

@@ -174,7 +174,7 @@ LockScreen {
             // A layer created after protocol release is one frame too late.
             if (WallpaperSource.animateLock && GlobalStates.desktopReveal === 0) {
                 clientOutputs = [...new Set(DesktopClocks.windowShapes().map(w => w.output))]
-                revealOutputs = WallpaperSource.moon ? Quickshell.screens.map(s => s.name) : clientOutputs
+                revealOutputs = WallpaperSource.imported ? Quickshell.screens.map(s => s.name) : clientOutputs
             }
         } else if (GlobalStates.screenLocked) {
             const remaining = 1 - release
@@ -239,8 +239,15 @@ LockScreen {
             : [0.19, 0.29, 0.55, 0.63, 1, 1]
     }
 
+    readonly property var camera: WallpaperSource.superScene ? travel : lunar
+    SceneCamera {
+        id: travel
+        activeScene: WallpaperSource.superScene
+        tracks: WallpaperSource.tracks
+        durationScale: WallpaperSource.lockMs(1000) / 1000
+    }
     MoonCamera {
-        id: camera
+        id: lunar
         site: WallpaperSource.moonSite
         enableDrift: !GameMode.saving
         enableFlyby: WallpaperSource.hasSatellite && !GameMode.saving
@@ -250,7 +257,7 @@ LockScreen {
     onExitProgressChanged: if (leaving && camera.cut) camera.progress = camera.cut * exitProgress
     Binding {
         target: GlobalStates
-        property: "moonCamera"
+        property: "wallpaperCamera"
         // Do not redraw a hidden wallpaper while the secure surface moves.
         value: !GlobalStates.screenLocked ? camera.frame
             : root.leaving && camera.cut ? camera.handoff : null
@@ -278,7 +285,7 @@ LockScreen {
         // The form accepts input from the very first frame.
         const wake = WallpaperSource.live ? 780 : 630
         const span = WallpaperSource.live && betweenPoses ? Math.sqrt(distance) : distance
-        const motion = WallpaperSource.moon ? (resting ? 1290 : 1100)
+        const motion = WallpaperSource.imported ? (resting ? 1290 : 1100)
             : (resting ? 890 : ambientPhase > 0 ? wake : 710)
         const duration = Math.round(WallpaperSource.lockMs(motion) * span)
         if (!duration) {

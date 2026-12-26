@@ -15,7 +15,7 @@ Item {
     required property real ambient
     property bool interactive: false
     property bool frozen: false
-    property var viewpoint: GlobalStates.moonCamera
+    property var viewpoint: GlobalStates.wallpaperCamera
     property point aim: Qt.point(width / 2, height / 2)
     function ripple(at) {
         if (interactive && orbit.item) orbit.item.ripple(at.x - landscape.x, at.y - landscape.y)
@@ -29,11 +29,16 @@ Item {
     readonly property bool live: gpu && WallpaperSource.live && !failed
     readonly property bool dimOnly: !WallpaperSource.safePath
     readonly property bool dark: dimOnly || (live ? WallpaperSource.darkOrbit : Impulse.dark)
+    // The sky above a planet stays dark even when the desktop uses the
+    // daylight texture. Keep a transparent clock legible in that sky.
+    readonly property bool darkSky: live && WallpaperSource.superScene && (
+        WallpaperSource.family === "snowmountain" ? WallpaperSource.site >= 5 || WallpaperSource.site === 1
+        : WallpaperSource.family === "geometry" ? dark : true)
     readonly property real activeLock: Impulse.phase(locked - ambient, 0, 1)
     readonly property real blur: !Config.options.lock.minimal && Config.options.lock.blur.enable && gpu && !(GameMode.active && Config.options.gameMode.disableBlur)
         ? Math.max(0, Math.min(1, Config.options.lock.blur.radius / 300)) * activeLock : 0
-    // The lunar camera zooms in the shader, never by allocating an oversized layer.
-    readonly property real zoom: live && WallpaperSource.moon ? 1 : Math.max(1, Config.options.background.parallax.workspaceZoom)
+    // Imported scenes zoom inside the shader at the physical output size.
+    readonly property real zoom: live && WallpaperSource.imported ? 1 : Math.max(1, Config.options.background.parallax.workspaceZoom)
     readonly property real extra: Config.options.lock.minimal ? 1 : Math.max(1, Config.options.lock.blur.extraZoom)
     // Keep the vertical composition on ultra-wide displays. The desktop
     // still uses cover, so both ends of the hand-off agree exactly.
@@ -68,7 +73,8 @@ Item {
                 // crater passes behind it. Follow a custom clock position.
                 clockArea: Qt.vector4d(clock.x + clock.cx, clock.y + clock.cy,
                     clock.box.w, clock.box.h)
-                clockShade: lunar && !clock.invertInk ? root.activeLock * (1 - clock.tint) : 0
+                clockShade: imported ? root.activeLock * (1 - clock.tint)
+                    * (clock.invertInk ? clock.skyInk : 1) : 0
                 interactive: root.interactive
                 pointer: Qt.vector2d(depthX + (root.desktopTilt.x - depthX) * root.handoff,
                     depthY + (root.desktopTilt.y - depthY) * root.handoff)
@@ -93,7 +99,7 @@ Item {
     Loader {
         id: blurLayer
         anchors.fill: parent
-        active: !WallpaperSource.moon && root.blur > 0.001
+        active: !WallpaperSource.imported && root.blur > 0.001
         opacity: Math.min(1, root.blur * (root.live ? 1.5 : 6))
         sourceComponent: Item {
             ShaderEffectSource {
@@ -145,6 +151,7 @@ Item {
         output: root.output
         locked: root.activeLock
         ambient: root.ambient
+        skyInk: root.darkSky && tint < .5 ? Impulse.phase(root.locked, .15, .65) : 0
         skyPhase: root.live && WallpaperSource.moon && !root.dark
             ? Impulse.phase(root.viewpoint?.y ?? 0, .13, .84) : root.ambient
         dark: root.dark

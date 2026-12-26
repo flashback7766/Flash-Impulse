@@ -18,10 +18,9 @@ ContentPage {
         implicitHeight: 222
 
         ImpulseButton {
-            id: moonGuide
-            readonly property bool installed: WallpaperSource.sites.length > 0
-            readonly property string label: installed ? Translation.tr("Moon guide") : Translation.tr("How to add Moon")
-            readonly property string url: Translation.handbookBase + "moon.md" + (installed ? "" : "#setup")
+            id: guide
+            readonly property string label: Translation.tr("Wallpaper guide")
+            readonly property string url: Translation.handbookBase + "super-wallpapers.md"
             anchors { top: parent.top; right: parent.right; margins: Impulse.cardInset }
             implicitWidth: guideContents.implicitWidth + 2 * Impulse.controlInset
             implicitHeight: Impulse.controlHeight
@@ -34,17 +33,17 @@ ContentPage {
                 id: guideContents
                 anchors.centerIn: parent
                 spacing: Impulse.gap
-                MaterialSymbol { text: "dark_mode"; iconSize: 17; color: "#ffffff" }
-                ImpulseText { text: moonGuide.label; font.pixelSize: 13; weight: 640; color: "#ffffff" }
+                MaterialSymbol { text: "auto_stories"; iconSize: 17; color: "#ffffff" }
+                ImpulseText { text: guide.label; font.pixelSize: 13; weight: 640; color: "#ffffff" }
                 MaterialSymbol { text: "open_in_new"; iconSize: 15; color: "#deffffff" }
             }
-            StyledToolTip { text: moonGuide.url }
+            StyledToolTip { text: guide.url }
         }
     }
 
     ContentSection {
         icon: "wallpaper"
-        title: Translation.tr("Wallpaper")
+        title: Translation.tr("Wallpaper library")
 
         LiveWallpaperChooser {}
 

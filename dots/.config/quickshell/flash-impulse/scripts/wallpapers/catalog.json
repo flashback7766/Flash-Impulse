@@ -1,0 +1,89 @@
+{
+  "4da40c8b0a9b63d90571f9a046216fdc57e138842db999866ccdebb45a2f6413": {
+    "family": "earth",
+    "layout": "filament",
+    "builds": {
+      "03dbd5b8b2fbb0fd0d89911725c46820fd8110da9e7036f5d2685daafa03770b": "Xiaomi 2.7.584"
+    }
+  },
+  "70c3f6e817f9ead7b44aa569c4097683c952a49d73dc9eacaccf0bbebc85fc50": {
+    "family": "earth",
+    "layout": "unity",
+    "builds": {
+      "5ec23bb80aa00ac35edef400f63341ef47c5bb13123a5b1df8683b31045c00b3": "Ouxyl 2.6.561",
+      "9efc633e2aed4da054b181e69f4321e3e8e63857fb980d2ac6d8a5203d457ea2": "Xiaomi 2.6.558"
+    }
+  },
+  "af27453c0307b5e134daaa4c06a0b87166651845947358b77129d93a9ccaceb9": {
+    "family": "geometry",
+    "layout": "unity",
+    "builds": {
+      "ff673f22f82b32de790dfc4eb24fac3de5da355b214ddf016ea6cb4fa81cab47": "Xiaomi 2.7.578"
+    }
+  },
+  "dbd97f386736a3d7ae5054ecf710a16e868badf1cd1369a6393f9f08438910ba": {
+    "family": "geometry",
+    "layout": "unity",
+    "builds": {
+      "07ae761bca9616fdacf8fb13ed85883b37a26279f60f955799cd101cfe6c3973": "Ouxyl 2.7.561"
+    }
+  },
+  "9a380ba7337ccd610d19a8c66c135715544955a009abe332897e9ba72feaa24b": {
+    "family": "mars",
+    "layout": "unity",
+    "builds": {
+      "378dee83bcb7ecf6647f5761902dffa64b37ae40f44d74dea0200cca2e184a2e": "Xiaomi 2.6.579"
+    }
+  },
+  "4a62a9bf81e99e4e5ae593be85179e7e5c87cebf044f70ed4fac77fd6f584ff8": {
+    "family": "mars",
+    "layout": "unity",
+    "builds": {
+      "72f5634a8e91a5e1842ce777f1dc45a01ad575d48867dded6c7f551b30d13899": "Ouxyl 2.6.561"
+    }
+  },
+  "a11a236a85ab1c0dc6c4f81781995d987eba946f264cb468ce082d79d156faa2": {
+    "family": "moon",
+    "layout": "filament",
+    "builds": {
+      "947eabb8fa8ba710a5d7c411e1b999b97708e5df7912a6d30e2784fa77bd3d58": "Xiaomi 2.7.584",
+      "c458f94349bbeb429b39a7ded2893b254622080e4a74394547c8c0ec087bec58": "Ouxyl 2.6.557",
+      "12c942cf16dd914b1486548cdc5d2a9cb5767933b78f0cb9524581485f446fad": "Ouxyl 2.6.563"
+    }
+  },
+  "e174b31ba4853c719669292650786dfb02b068b8ebc23982dd351d2d79837cf8": {
+    "family": "saturn",
+    "layout": "unity",
+    "builds": {
+      "e1da57d3034d9c0cb05c9177397a172b2a118b8e4cf10f5575f9f988274f523c": "Xiaomi 2.6.578"
+    }
+  },
+  "68cf957e8136f0745f9e77e32ef191fc5f81387fc2848a062cae7d2a5044c2ae": {
+    "family": "saturn",
+    "layout": "unity",
+    "builds": {
+      "06e588d5aa7acdd581d8dc1a7a3e5f6a4583420a9bb7d5921bc02962a4c804cc": "Ouxyl 2.6.561"
+    }
+  },
+  "a6f901f4a3bf958dbed90387787297c9039325ee405a23c4db5a31a44c7dc552": {
+    "family": "snowmountain",
+    "layout": "filament",
+    "builds": {
+      "38f3bb8e5263e95116c556c3474c7a9f5c0e88640598af72f953b0009ce2419a": "Xiaomi 2.7.584"
+    }
+  },
+  "e0091b1e38ea5adbbe8eb1c359ff8e29b99f77c76e08ff980826603c70548483": {
+    "family": "snowmountain",
+    "layout": "unity",
+    "builds": {
+      "ee3864206318c5b034d4522d3e70457cb45292d5c6ed5fc4b6c66032a67f34a6": "Ouxyl 2.6.561"
+    }
+  },
+  "954f18c62ca81ab74b9d4bed76dd4644d2a6c21484ca4fd940b665dbc7f47704": {
+    "family": "snowmountain",
+    "layout": "unity",
+    "builds": {
+      "41c0971171ec5b01d0c2c7cb920b0c7f47598b67e7fc4b0cc5008ac599d43689": "Xiaomi 2.6.572"
+    }
+  }
+}

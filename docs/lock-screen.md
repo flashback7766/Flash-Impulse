@@ -30,9 +30,13 @@ The lock screen uses the desktop clock's position and typography on each display
 
 ## Orbit
 
-Select a built-in image under **Appearance → Wallpaper**. Enable **Interactive Orbit wallpaper**. If Moon has been imported, the switch reads **Interactive wallpaper** and you can pick **Orbit** in the gallery. A custom image or video takes priority.
+Select a built-in image under **Appearance → Wallpaper** and enable **Interactive wallpaper**. If you have imported scenes, pick **Orbit** in the gallery. A custom image or video takes priority.
 
 Orbit moves between a dark eclipse, the lock scene and the desktop. When fingerprint authentication succeeds in AOD, the scene returns directly to the desktop. These transitions also run in Game Mode. The wallpaper settles between transitions.
+
+## Super Wallpapers
+
+Import [Earth, Mars, Saturn, Snow Mountain or Geometry](super-wallpapers.md) under **Wallpaper and clock**. A direct unlock from AOD skips the lock-screen stop. Wake the screen during a flight and the camera changes course from the current position.
 
 ## Moon
 

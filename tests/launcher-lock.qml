@@ -92,6 +92,12 @@ ShellRoot {
 
     IpcHandler {
         target: "test"
+        function wallpaper(): string {
+            if (!WallpaperSource.superScene || !guard.camera.activeScene) return "inactive"
+            const {pack, site} = WallpaperSource.choice
+            if (["geometry", "snowmountain"].includes(pack.family) && !guard.camera.tracks) return "missing tracks"
+            return pack.key + ":" + site
+        }
         function tapClock(): void { clockAction.activate() }
         function reverse(): void {
             launcher.toggleLauncher()
