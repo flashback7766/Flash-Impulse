@@ -20,6 +20,7 @@ NumberAnimation {
     property int idleCycles: 0
     property real previousIdle: 0
     property real cut: 0
+    property real exitCursor: 0
     property int span: 0
     property real sunTime: .5
     property var origin: null
@@ -150,9 +151,23 @@ NumberAnimation {
         idleCycles = 0
         // Authentication owns protocol release. Continue at the exact same
         // pose on the desktop without extending the secure exit deadline.
+        exitCursor = 0
         cut = span ? Math.min(1, exitMs / span) : 0
         duration = Math.max(0, span - exitMs)
         if (!cut && span) startFlight()
+    }
+    // Mapping the release layer can stall a frame on a cold GPU. Transfer
+    // the unshown part of that step to the desktop instead of jumping ahead.
+    // The authenticated exit retains its own unmodified deadline.
+    function advanceExit(elapsedMs: real) {
+        if (!cut || elapsedMs <= exitCursor) return
+        const step = elapsedMs - exitCursor
+        exitCursor = elapsedMs
+        if (step > 34) {
+            cut = Math.max(progress, cut - (step - 34) / span)
+            duration = Math.round(span * (1 - cut))
+        }
+        progress = Math.min(cut, progress + Math.min(34, step) / span)
     }
     function startFlight() {
         from = cut

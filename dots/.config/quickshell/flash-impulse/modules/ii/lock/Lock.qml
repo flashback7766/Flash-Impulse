@@ -60,7 +60,15 @@ LockScreen {
     property real desktopLevel: 0
     property var revealOutputs: []
     property var clientOutputs: []
-    readonly property real reveal: Impulse.phase(GlobalStates.desktopReveal, 0, 0.74)
+    readonly property real reveal: {
+        const normal = Impulse.phase(GlobalStates.desktopReveal, 0, .74)
+        // The old 363 ms client fade could finish before the terrain even
+        // entered the frame. Only the input-transparent cover follows the
+        // final approach. Authentication and the desktop remain independent.
+        if (!clientOutputs.length || !travel.activeScene || travel.tracks?.format !== 2
+                || !travel.clip.endsWith("2home") || !travel.running) return normal
+        return Math.min(normal, Impulse.phase(travel.progress, .73, 1))
+    }
     onRevealChanged: if (reveal === 1 && revealOutputs.length) revealOutputs = []
 
     // A manual fade composits a still of our wallpaper and clock over
@@ -161,7 +169,7 @@ LockScreen {
     Timer {
         // Some outputs stop presenting frames during a suspend or hotplug.
         running: root.awaitingFrame
-        interval: 200
+        interval: WallpaperSource.superScene ? 900 : 200
         onTriggered: root.beginMotion()
     }
     onLeavingChanged: {
@@ -264,7 +272,12 @@ LockScreen {
         activeScene: WallpaperSource.moon
         durationScale: WallpaperSource.lockMs(1000) / 1000
     }
-    onExitProgressChanged: if (leaving && camera.cut) camera.progress = camera.cut * exitProgress
+    onExitProgressChanged: {
+        if (!leaving || !camera.cut) return
+        if (camera === travel && travel.tracks?.format === 2)
+            travel.advanceExit(exitDuration * exitProgress)
+        else camera.progress = camera.cut * exitProgress
+    }
     Binding {
         target: GlobalStates
         property: "wallpaperCamera"
@@ -334,10 +347,21 @@ LockScreen {
     lockSurface: Item {
         id: surface
         readonly property string output: parent?.outputName ?? ""
+        property bool primed: false
         Connections {
             target: surface.Window.window
             enabled: root.awaitingFrame
-            function onFrameSwapped() { root.frameReady(surface.output) }
+            function onFrameSwapped() {
+                if (!scene.flightReady) return
+                // A queued swap can still be the poster. Force a second
+                // presentation after texture upload and shader compilation.
+                if (WallpaperSource.superScene && !surface.primed) {
+                    surface.primed = true
+                    surface.Window.window.update()
+                    return
+                }
+                root.frameReady(surface.output)
+            }
         }
         LockScene {
             id: scene

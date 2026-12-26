@@ -22,8 +22,8 @@ Item {
         return Qt.quaternion(Math.cos(half), axis[0]*s, axis[1]*s, axis[2]*s)
     }
     property vector2d pointer: Qt.vector2d(0, 0)
-    readonly property bool ready: content.status === Loader.Ready
-    readonly property bool failed: content.status === Loader.Error
+    readonly property bool ready: content.status === Loader.Ready && content.item?.ready !== false
+    readonly property bool failed: content.status === Loader.Error || content.item?.failed === true
     readonly property real roll: Math.max(0, Math.min(1, (width / Math.max(height, 1) - .71) / .62))
     readonly property real lens: motion.fov
     readonly property bool ridge: motion.kind === "earth" && site === 5

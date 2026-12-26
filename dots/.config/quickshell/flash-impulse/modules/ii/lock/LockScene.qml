@@ -27,6 +27,9 @@ Item {
     readonly property rect clockBox: clock.bounds
     readonly property bool gpu: GraphicsInfo.api !== GraphicsInfo.Software
     readonly property bool live: gpu && WallpaperSource.live && !failed
+    // The first frame of a new lock window can still be the gallery poster.
+    readonly property bool flightReady: !live || !WallpaperSource.superScene
+        || orbit.item?.imported === true || orbit.item?.loading === false
     readonly property bool dimOnly: !WallpaperSource.safePath
     readonly property bool dark: dimOnly || (live ? WallpaperSource.darkOrbit : Impulse.dark)
     // The sky above a planet stays dark even when the desktop uses the
@@ -64,6 +67,7 @@ Item {
             anchors.fill: parent
             active: root.live
             sourceComponent: Orbit {
+                fadePoster: !WallpaperSource.superScene
                 lockProgress: root.locked
                 ambient: root.ambient
                 framing: root.framing

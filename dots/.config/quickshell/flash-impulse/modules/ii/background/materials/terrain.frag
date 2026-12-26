@@ -1,4 +1,5 @@
 VARYING vec2 texCoords;
 void MAIN() {
-    FRAGCOLOR = vec4(texture(surface,texCoords).rgb,1.);
+    if (hideLand) discard;
+    FRAGCOLOR = vec4(texture(surface,vec2(texCoords.x,1. - texCoords.y)).rgb,1.);
 }

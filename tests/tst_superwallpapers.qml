@@ -108,6 +108,21 @@ TestCase {
         }
     }
 
+    function test_stalled_release_preserves_camera_time() {
+        camera.tracks = pack("earth")
+        camera.fly(1, 0)
+        camera.complete()
+        camera.fly(0, 0, 450)
+        for (let t = 150; t <= 450; t += 15) camera.advanceExit(t)
+        fuzzyCompare(camera.progress * camera.span, 334, .001)
+        compare(camera.duration, camera.span - 334)
+        const last = camera.frame
+        camera.startFlight()
+        compare(camera.frame, last)
+        camera.complete()
+        compare(camera.frame.x, 0)
+    }
+
     function test_mountain_and_disabled_motion() {
         camera.tracks = keys(2)
         camera.fly(1, 1)

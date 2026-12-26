@@ -86,8 +86,13 @@ ShellRoot {
                 console.error("SURFACES_FAIL application title copied")
         }
         onVeilChanged: if (preparing && !GlobalStates.screenLocked && veil > 0 && veil < 1) root.manualFrames++
-        onRevealChanged: if (!GlobalStates.screenLocked && reveal > 0 && reveal < 1 && revealOutputs.length)
+        onRevealChanged: {
+            if (GlobalStates.screenLocked || reveal <= 0 || reveal >= 1 || !revealOutputs.length) return
+            if (WallpaperSource.superScene && camera.tracks?.format === 2 && camera.running
+                    && camera.clip.endsWith("2home") && clientOutputs.length && camera.progress < .7)
+                console.error("SURFACES_FAIL clients covered the approach", camera.clip, camera.progress)
             root.windowFrames++
+        }
     }
 
     IpcHandler {

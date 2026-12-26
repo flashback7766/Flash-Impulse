@@ -15,6 +15,7 @@ Item {
     // desktop agree on a zero-strength reflection at both endpoints.
     property real reveal: 0
     property bool interactive: true
+    property bool fadePoster: true
     property real framing: 1
     property real night: WallpaperSource.darkOrbit ? 1 : 0
     property vector2d viewport: Qt.vector2d(width, height)
@@ -169,7 +170,7 @@ Item {
         fillMode: Image.PreserveAspectCrop
         source: visible ? WallpaperSource.poster : ""
         Behavior on opacity {
-            enabled: root.imported
+            enabled: root.imported && root.fadePoster
             NumberAnimation { duration: Impulse.ms(220); easing.type: Easing.InOutSine }
         }
     }
