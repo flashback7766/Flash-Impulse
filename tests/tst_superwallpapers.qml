@@ -237,6 +237,34 @@ TestCase {
             compare(Super.tracks(JSON.stringify(Object.assign(JSON.parse(raw), bad)), "earth"), null)
     }
 
+    function test_direct_lock_matches_wake_longitude() {
+        for (const kind of ["earth", "mars"]) {
+            init()
+            const track = pack(kind)
+            track.ground = [0, 0, 1, 10]
+            track.home2aod[1][23] = 168
+            track.aod2lock[1][23] = -101
+            camera.tracks = track
+            camera.fly(1, 1)
+            camera.complete()
+            camera.fly(1, 0)
+            camera.complete()
+            const wake = camera.frame.pose[23]
+            fuzzyCompare(wake, 67, .0001)
+            camera.fly(0, 0)
+            const path = Array.from({length: 61}, (_, i) => camera.at(i/60).pose[23])
+            camera.complete()
+            camera.fly(1, 0)
+            fuzzyCompare(camera.at(.5).pose[23], 118.5, .0001)
+            camera.complete()
+            fuzzyCompare(camera.frame.pose[23], wake, .0001)
+            camera.fly(0, 0)
+            for (let i = 0; i <= 60; ++i)
+                fuzzyCompare(Super.angle(camera.at(i/60).pose[23] - path[i]), 0, .0001)
+            camera.complete()
+        }
+    }
+
     function test_landing_pitch_and_coast() {
         const earth = pack("earth")
         for (const invalid of [null, [1,0,0], [0,0,0,10], [1,0,0,90], [1,0,0,-10]]) {

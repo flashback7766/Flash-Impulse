@@ -214,7 +214,19 @@ function orbit(track, clip, light, row, previous, t, carry, idle) {
         const landing = clip.endsWith("2home")
         const rotation = row[23] - carry*(prev[23] - first[23]) - first[23]
         const progress = row[22] - carry*(prev[22] - first[22])
-        const yaw = landing ? initial + delta*progress : initial + rotation
+        let yaw = landing ? initial + delta*progress : initial + rotation
+        if (clip === "home2lock" && track.ground) {
+            // Super+L skips the Android screen-off / wake sequence. Its
+            // native pullback alone leaves the landing site under the eye
+            // (only ~2 degrees of travel on the return). Match the meridian
+            // reached via AOD using the pack's own two relative rotations.
+            const off = track.home2aod, wake = track.aod2lock
+            const target = off[off.length-1][23] + wake[wake.length-1][23] - wake[0][23]
+            // Reverse the approach's longitude channel. It holds while the
+            // local mesh is in view, then turns without moving the map seam.
+            const weight = 1 - sample(track.lock2home, 1-t, null, 0)[22]
+            yaw = initial + angle(target - initial) * weight
+        }
         view[23] = yaw - idle*360
         if (clip === "lock2home") {
             const amplitude = Math.min(1, .1 + Math.abs(track.filament ? yaw : delta)/180)

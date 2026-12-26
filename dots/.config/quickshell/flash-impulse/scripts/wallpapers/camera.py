@@ -88,12 +88,14 @@ def landing_projection(xyz, track, site):
     points += np.array(track["land"][:3]) * [1, 1, -1]
     earth = track["kind"] == "earth"
     roll = -1 if earth and site == 5 else 1
-    # ModelView.tangent at exactly 1024 × 640, after the quarter turn.
-    fit = ((1., .95, 1., 1., .94) if earth else (1., 1., 1., 1., .81))[site-1]
+    # ModelView.tangent at exactly 1024 × 640.
+    fit = ((1., .95, 1., .90, .94) if earth else (1., 1., 1., 1., .81))[site-1]
     lens = np.tan(np.radians(track["fov"]) * .5) * fit
     x, y, z = points.T
     near, far = .04, 80.
     depth = (-(far+near)*z - 2*near*far) / (far-near)
+    if earth and site == 4:
+        return np.column_stack((x/lens, -y*1.6/lens, depth, -z))
     return np.column_stack((-roll*y/lens, -roll*x*1.6/lens, depth, -z))
 
 

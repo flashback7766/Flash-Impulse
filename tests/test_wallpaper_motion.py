@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 from io import BytesIO
 import math
+import runpy
 from pathlib import Path
 import struct
 import sys
@@ -32,6 +33,12 @@ with source():
 
 
 class SceneData(unittest.TestCase):
+    def test_shader_cache_keys_follow_compiled_programs(self):
+        generator = Path(__file__).resolve().parents[1] / "brand/shader_urls.py"
+        urls = runpy.run_path(str(generator))
+        self.assertEqual(urls["OUTPUT"].read_text(encoding="utf-8"), urls["source"](),
+                         "Regenerate the shader URLs with python3 brand/shader_urls.py")
+
     def test_sparse_sky_keeps_colour_and_gutters(self):
         # Different stars on all six cube faces, including both sides of
         # a page boundary. Compare every source texel and the mip gutters.
@@ -73,6 +80,9 @@ class SceneData(unittest.TestCase):
         np.testing.assert_allclose(a[:, :2] / a[:, 3:], [[-math.sqrt(3)/4, -math.sqrt(3)/5]]*2)
         self.assertLess(a[0,2] / a[0,3], a[1,2] / a[1,3])
         track["kind"] = "earth"
+        # The shipwreck keeps its original horizontal axis in landscape.
+        shore = camera.landing_projection(np.array([[.5, 0., 0.], [0., .5, 0.]]), track, 4)
+        np.testing.assert_allclose(shore[:, :2] * .90, np.diag([.5, -.8]) * math.sqrt(3))
         ridge = camera.landing_projection(xyz, track, 5)
         np.testing.assert_allclose(ridge[:, :2] * .94, -a[:, :2])
 

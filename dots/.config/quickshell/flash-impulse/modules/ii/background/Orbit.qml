@@ -4,6 +4,7 @@ import qs
 import qs.modules.common
 import qs.services
 import "MoonMotion.js" as Moon
+import "ShaderUrls.js" as Shaders
 
 // A static scene until an input or session transition changes a uniform.
 // Cache the result so a music widget doesn't repaint the shader on every frame.
@@ -120,7 +121,7 @@ Item {
         id: classic
         anchors.fill: parent
         visible: !WallpaperSource.superScene || scenes.failed
-        fragmentShader: Qt.resolvedUrl(root.lunar ? "moon.frag.qsb" : "orbit.frag.qsb")
+        fragmentShader: Qt.resolvedUrl(root.lunar ? Shaders.files.moon : Shaders.files.orbit)
         readonly property real night: root.night
         readonly property real lockProgress: root.lockProgress
         readonly property real ambient: root.ambient

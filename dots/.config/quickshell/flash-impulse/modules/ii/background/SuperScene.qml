@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import qs.services
+import "ShaderUrls.js" as Shaders
 
 // A slot is immutable while visible. Qt shares decoded maps between surfaces
 // of the same physical resolution, including the small launcher backdrop.
@@ -129,5 +130,5 @@ ShaderEffect {
     readonly property vector4d body6: vector(40)
     readonly property vector4d axis6: vector(44)
 
-    fragmentShader: Qt.resolvedUrl(shader + ".frag.qsb")
+    fragmentShader: Qt.resolvedUrl(Shaders.files[shader])
 }

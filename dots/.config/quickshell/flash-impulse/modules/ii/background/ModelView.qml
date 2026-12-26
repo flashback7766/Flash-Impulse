@@ -24,7 +24,10 @@ Item {
     property vector2d pointer: Qt.vector2d(0, 0)
     readonly property bool ready: content.status === Loader.Ready && content.item?.ready !== false
     readonly property bool failed: content.status === Loader.Error || content.item?.failed === true
-    readonly property real roll: Math.max(0, Math.min(1, (width / Math.max(height, 1) - .71) / .62))
+    // The shipwreck has a horizontal shoreline in the source camera.
+    // Keep that horizon on wide displays and fit the mesh without rolling it.
+    readonly property bool shipwreck: motion.kind === "earth" && site === 4
+    readonly property real roll: shipwreck ? 0 : Math.max(0, Math.min(1, (width / Math.max(height, 1) - .71) / .62))
     readonly property real lens: motion.fov
     readonly property bool ridge: motion.kind === "earth" && site === 5
     readonly property real landscapeRoll: roll * (ridge ? -90 : 90)

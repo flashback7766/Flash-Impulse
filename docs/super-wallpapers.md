@@ -84,6 +84,8 @@ On Earth 2.6 and Mars, watch the stars as you wake the screen. The sky turns ind
 
 Framing is adapted to wide screens. Qt renders the materials and lighting. Random particle placements use repeatable seeds so a change of surface preserves the frame. Expect differences from a phone in reflections, particles, colour and framing. Finite flights have a separate motion policy from idle loops in game and battery-saving modes. [Renderer and test notes](../brand/README.md#super-wallpapers)
 
+On **Super+L**, Earth and Mars reach the same longitude as they would after waking from AOD. Flash-Impulse combines the two rotations stored in the pack and plays the landing longitude channel in reverse on the way out. This preserves the turn toward the landing site on a direct lock. The planet can still rotate while waiting for authentication.
+
 ## Troubleshooting
 
 | Symptom | Check |

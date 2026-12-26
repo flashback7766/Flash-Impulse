@@ -151,7 +151,8 @@ The [camera tests](../tests/tst_moon.qml) cover both handoffs, projection, phase
 
 Run the block from the checkout root using Qt Shader Tools. Change the
 `qsb` path if Qt is installed elsewhere. The shell loads the compiled
-`.frag.qsb` files, so include both source and compiled output in shader changes.
+`.frag.qsb` files. Qt caches each program by URL across shell reloads.
+Commit the source, compiled output and regenerated `ShaderUrls.js` together.
 
 ```bash
 cd dots/.config/quickshell/flash-impulse/modules/ii/background
@@ -159,6 +160,8 @@ qsb=/usr/lib/qt6/bin/qsb
 for shader in orbit moon planet saturn mountain geometry approach clockShade; do
     "$qsb" --glsl '300 es,150,330' --qsbversion 65 -o "$shader.frag.qsb" "$shader.frag"
 done
+cd - >/dev/null
+python3 brand/shader_urls.py
 ```
 
 Qt Quick 3D compiles the material snippets under `materials/` at runtime. Compare the settled scene with the static wallpaper and check interrupted

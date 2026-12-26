@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick3D
 import Quickshell
 import qs.services
+import "ShaderUrls.js" as Shaders
 
 Item {
     id: scene
@@ -74,11 +75,13 @@ Item {
         }
         readonly property vector4d quadCentre: {
             const p = axis(3)
+            // Use the same site-specific roll as the mesh, including the
+            // unrotated shipwreck, or the shoreline turns during touchdown.
             return Qt.vector4d(p.x, p.y, p.z, model.landscapeRoll * Math.PI / 180)
         }
         readonly property vector3d quadU: axis(6)
         readonly property vector3d quadV: axis(9)
-        fragmentShader: Qt.resolvedUrl("approach.frag.qsb")
+        fragmentShader: Qt.resolvedUrl(Shaders.files.approach)
     }
     ShaderEffect {
         anchors.fill: parent
@@ -86,6 +89,6 @@ Item {
         readonly property vector2d viewport: scene.controller.viewport
         readonly property vector4d area: scene.controller.clockArea
         readonly property real level: scene.controller.clockShade
-        fragmentShader: Qt.resolvedUrl("clockShade.frag.qsb")
+        fragmentShader: Qt.resolvedUrl(Shaders.files.clockShade)
     }
 }
