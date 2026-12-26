@@ -17,6 +17,12 @@ export XDG_RUNTIME_DIR="$tmp" XDG_CONFIG_HOME="$tmp/config" XDG_CACHE_HOME="$tmp
 export HOME="$tmp/home" XDG_DATA_HOME="$tmp/data"
 export WLR_BACKENDS=headless WLR_RENDERER=pixman WAYLAND_DISPLAY=wayland-1
 export QT_QPA_PLATFORM=wayland LIBGL_ALWAYS_SOFTWARE=1 QS_NO_RELOAD_POPUP=1
+# Opt in to the actual 3D renderer, still on private headless outputs.
+if [[ -n ${FLASH_TEST_RENDER_NODE:-} ]]; then
+    [[ -c "$FLASH_TEST_RENDER_NODE" ]] || { echo "Missing render node" >&2; exit 1; }
+    unset LIBGL_ALWAYS_SOFTWARE
+    export WLR_RENDERER=gles2 WLR_RENDER_DRM_DEVICE="$FLASH_TEST_RENDER_NODE"
+fi
 mkdir -p "$tmp"/{state,config,cache,home,data}
 cp -R dots/.config/quickshell/flash-impulse "$tmp/shell"
 cp tests/surfaces.qml "$tmp/shell/check.qml"

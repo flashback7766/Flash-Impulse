@@ -27,6 +27,7 @@ RDEPEND="
 	dev-qt/qtmultimedia:6=
 	dev-qt/qtpositioning:6=
 	dev-qt/qtquicktimeline:6=
+	dev-qt/qtquick3d:6=
 	dev-qt/qtsensors:6=
 	dev-qt/qtsvg:6=
 	dev-qt/qttools:6=

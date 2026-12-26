@@ -9,6 +9,7 @@ Item {
     id: switcher
     required property Item controller
     readonly property string wanted: WallpaperSource.sceneId
+    readonly property bool resolved: WallpaperSource.motionReady
     property Loader current: null
     readonly property Loader spare: current === one ? two : one
     readonly property bool ready: !!current && !current.item?.failed
@@ -24,7 +25,7 @@ Item {
         visible: slot === switcher.current || fade.running && !!key && loaded
         z: slot === switcher.current ? 1 : 0
         opacity: slot === switcher.current ? switcher.level : 1
-        sourceComponent: SuperScene {
+        sourceComponent: SceneSlot {
             controller: switcher.controller
             selection: slot.key
         }
@@ -55,6 +56,7 @@ Item {
         else spare.key = ""
     }
     function select() {
+        if (wanted && !resolved) return
         fade.stop()
         spare.key = ""
         if (!wanted) {
@@ -62,8 +64,12 @@ Item {
             current = null
             return
         }
-        if (current?.key !== wanted) spare.key = wanted
+        if (current?.key !== wanted) {
+            spare.key = wanted
+            showReady()
+        }
     }
     onWantedChanged: Qt.callLater(select)
-    Component.onCompleted: Qt.callLater(select)
+    onResolvedChanged: if (resolved) Qt.callLater(select)
+    Component.onCompleted: select()
 }

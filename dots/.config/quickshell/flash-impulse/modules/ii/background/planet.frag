@@ -1,5 +1,7 @@
 #version 440
 #extension GL_GOOGLE_include_directive : enable
+#define CAMERA
+#define LAND
 #include "super.glsl"
 
 TEX(1) map1; // equirectangular globe
@@ -7,6 +9,56 @@ TEX(2) map2; // cloud density and night lights, or Martian normal map
 TEX(3) map3; // local landing
 TEX(4) map4; // mesh depth
 TEX(5) map5; // intermediate approach
+
+// Intersect the imported pinhole camera with the source unit sphere.
+// Compute texture gradients before branching at its silhouette.
+vec3 planetView(vec2 p, bool earth) {
+    vec3 eye = view0.xyz;
+    float aod = view5.x;
+    vec3 ray = cameraRay(p);
+    float center = -dot(eye,ray);
+    vec3 chord = eye + center*ray;
+    float d = length(chord);
+    float px = max(.00001, fwidth(d));
+    float limb = sqrt(max(0., 1.-d*d));
+    vec3 n = normalize(chord - limb*ray);
+    // The planet keeps its longitude across animator changes. Rotate
+    // only the map coordinates, leaving the light in the tilted frame.
+    vec3 mapped = n;
+    mapped.xz = rot(radians(view5.w)) * mapped.xz;
+    vec2 uv = globeUV(mapped);
+    vec2 dx = seam(dFdx(uv)), dy = seam(dFdy(uv));
+    vec3 haze = earth ? vec3(.19,.55,1.) : vec3(1.,.44,.22);
+    float rim = max(0.,d-1.);
+    vec2 skyUV = .5 + cover(p) * .96;
+    vec3 sky = (relief > 0. ? texture(map3,skyUV).rgb : stars(p,1.)) * (.92*(1.-aod));
+    sky += haze*(.34*exp(-rim*138.)+.086*exp(-rim*17.))*(1.-.9*aod);
+    if (d > 1.+px || center < 0.) return sky;
+    vec3 ground = textureGrad(map1,uv,dx,dy).rgb;
+    vec3 weather = textureGrad(map2,uv,dx,dy).rgb;
+    vec3 sun = normalize(view3.xyz);
+    float light = dot(n,sun);
+    float fresnel = pow(1.-limb,3.);
+    vec3 color;
+    if (earth) {
+        float clouds = weather.r;
+        float day = smoothstep(-.19,.12,light);
+        vec3 lit = mix(ground*1.22,vec3(.94,.97,1.),clamp(clouds*1.22,0.,1.));
+        lit *= .63 + .50*max(light,0.);
+        vec3 cities = vec3(1.,.64,.27) * min(1., weather.g*2.6) * (1.-.64*clouds);
+        vec3 shade = ground*vec3(.08,.13,.25)+vec3(.006,.017,.05)+cities;
+        color = mix(shade,lit,day) + haze*(.08+.47*fresnel)*(.3+.7*day);
+        color = min(color,vec3(.77)) + .23*(1.-exp(-max(vec3(0.),color-.77)/.23));
+    } else {
+        vec3 tangent = normalize(vec3(-n.z,0.,n.x));
+        vec3 slope = normalize(n + 1.85*((weather.r-.5)*tangent+(weather.g-.5)*cross(n,tangent)));
+        float intensity = smoothstep(-.32,.6,dot(slope,sun));
+        color = ground*mix(vec3(.125,.108,.156),vec3(1.35,1.19,1.12),intensity);
+        color += vec3(.14,.058,.03)*smoothstep(-.48,.8,light);
+    }
+    color += haze*fresnel*(.18+.65*smoothstep(-.38,.36,light));
+    return mix(color*(1.-.38*aod),sky,smoothstep(1.-.75*px,1.+.75*px,d));
+}
 
 vec3 orbit(vec2 p, float lift, bool earth) {
     float rise = smoothstep(.45,1.,lift);
@@ -100,6 +152,37 @@ vec2 approach(vec2 uv, float lift, bool earth) {
 void main() {
     bool earth = accent > .5;
     vec2 p = plane();
+    if (view3.w > 0.) {
+        // In the 3D player the actual land is drawn over the globe,
+        // followed by the translucent chart with its own alpha texture.
+        if (relief > 0.) {
+            finish(planetView(p,earth));
+            return;
+        }
+        // Projected fallback on systems without Qt Quick 3D.
+        float dist = view4.y;
+        float mid = sat(view4.x);
+        bool close = view4.z >= view4.w;
+        vec3 rgb = vec3(0.);
+        if (!close) rgb = planetView(p, earth);
+        if (dist > 0. && (mid > 0. || close)) {
+            vec2 farUV = approach(.5 + cover(p) / max(.1,dist),0.,earth);
+            vec2 offset = abs(farUV-.5);
+            float edge = max(offset.x,offset.y);
+            float coverage = 1. - smoothstep(.28,.49,edge);
+            vec3 chart = texture(map5,farUV).rgb;
+            if (close) {
+                vec2 uv = .5 + cover(p) / (max(zoom,1.09)*max(.001,dist));
+                vec2 extent = abs(uv-.5);
+                float z = texture(map4,uv).r-.45;
+                uv += (.006+.022*z)*pointer;
+                rgb = mix(texture(map3,uv).rgb,chart,smoothstep(.46,.495,max(extent.x,extent.y)));
+            }
+            rgb = mix(rgb,chart,mid*coverage);
+        }
+        finish(rgb);
+        return;
+    }
     float lift = stage;
     float takeoff = smoothstep(0.,.65,lift);
     vec3 color = vec3(0.);

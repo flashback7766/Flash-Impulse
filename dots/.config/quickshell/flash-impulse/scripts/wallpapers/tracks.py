@@ -24,9 +24,13 @@ def sample(clip, times):
         for _ in range(count):
             idx, a, b, c, d = struct.unpack_from("<i4f", buf, offset)
             offset += 20
+            if not 0 <= idx < len(curves):
+                raise ValueError("Bad animation channel index")
             curves[idx].append((t, a, b, c, d))
     columns = []
     for curve in curves:
+        if not curve:
+            raise ValueError("Empty animation channel")
         keys = np.array(curve)
         active = np.searchsorted(keys[:, 0], times, side="right") - 1
         t, a, b, c, d = keys[np.maximum(active, 0)].T
@@ -62,109 +66,93 @@ def rotate(angles, v):
     return np.array([i*np.cos(y)+k*np.sin(y), j, k*np.cos(y)-i*np.sin(y)])
 
 
+TRANSITIONS = ("home2lock", "home2aod", "lock2aod", "lock2home", "aod2home", "aod2lock")
+STATES = ("aod", "lock", "home")
+
+
+def timeline(assets, key, output):
+    clip = assets.clips[key].read()
+    seconds = clip.m_MuscleClip.m_StopTime
+    rate = assets.speeds[key]
+    if not (0 < seconds <= 10.01 and .25 <= rate <= 4):
+        raise ValueError("Unexpected camera timing")
+    output["ms"][key] = round(1000 * seconds / rate)
+    # Keep every authored frame, including the idle loops. The player
+    # interpolates between these samples at the output refresh rate.
+    steps = round(seconds * clip.m_SampleRate)
+    if not 1 <= steps <= 600:
+        raise ValueError("Unexpected animation sample count")
+    return sample(clip, np.linspace(0, seconds, steps + 1))
+
+
 def geometry(assets):
-    """Extract six directed paths. Each key has two vec4s per cylinder."""
+    """Keep the Animator's six directed clips, three loops and material tracks."""
     names = ["PlasticRedSmall", "Glass1", "PlasticRedThin", "PlasticPurple", "Glass2", "PlasticRedBig"]
     extents = [np.ptp(assets.mesh(f"Cylinder_{i}").xyz, 0) / 2 for i in range(1, 7)]
-    output = {}
-    for start in ("home", "lock", "aod"):
-        for end in ("home", "lock", "aod"):
-            if start == end:
-                continue
-            key = start + "2" + end
-            clip = assets.clips[key].read()
-            rows = sample(clip, np.linspace(0, clip.m_MuscleClip.m_StopTime, 61))
-            objects = []
-            for i, child in enumerate(names, 1):
-                node = f"Cylinder_{i}"
-                parent = path(node)
-                center = rows[parent, 1]
-                euler = rows[parent, 4]
-                scale = np.abs(rows[parent, 3])
-                half = extents[i - 1] * scale
-                rotation = rows.get((path(node + "/" + child), 4), np.zeros_like(center))
-                axis = rotate(euler, rotate(rotation, (0, 1, 0))).T
-                # Symmetric caps: orient adjacent axes consistently across
-                # 180-degree jumps in the authored child rotations.
-                for j in range(1, len(axis)):
-                    if axis[j] @ axis[j - 1] < 0:
-                        axis[j] *= -1
-                objects.append(np.column_stack((center, half[:, 0], axis, half[:, 1])))
-            output[key] = np.hstack(objects).round(5).tolist()
+    output = {"format": 2, "kind": "geometry", "ms": {}, "fov": assets.cameras[0]}
+    for key in TRANSITIONS + STATES:
+        rows = timeline(assets, key, output)
+        objects = []
+        for i, child in enumerate(names, 1):
+            node = f"Cylinder_{i}"
+            parent = path(node)
+            center = rows[parent, 1]
+            euler = rows[parent, 4]
+            scale = np.abs(rows[parent, 3])
+            half = extents[i - 1] * scale
+            rotation = rows.get((path(node + "/" + child), 4), np.zeros_like(center))
+            axis = rotate(euler, rotate(rotation, (0, 1, 0))).T
+            # A cylinder is symmetric. Keep the same hemisphere across
+            # neighbouring samples, including ambiguous 180-degree turns.
+            for j in range(1, len(axis)):
+                if axis[j] @ axis[j - 1] < 0:
+                    axis[j] *= -1
+            objects.append(np.column_stack((center, half[:, 0], axis, half[:, 1])))
+
+        def scalar(name):
+            return rows.get((0, path(name)), np.zeros((len(center), 1)))
+
+        for lamp in ("Directional Light Day", "Directional Light Night"):
+            axis = rotate(rows[path(lamp), 4], (0, 0, -1)).T
+            # Unity Light.m_Intensity
+            objects.append(np.hstack((axis, rows[path(lamp), 898800009])))
+        for name in ("GlassState", "GlassStateNight", "PlasticState", "PlasticStateNight"):
+            objects.extend(scalar(name + "." + c) for c in "rgb")
+            objects.append(scalar("stateValue") if name != "GlassStateNight"
+                           else rows[path("camCenter"), 1][:, 2:3])
+        for pane in ("glass1", "glass2"):
+            for state in ("AOD", "Lock", "Home"):
+                objects.extend(scalar(pane + "TexAnim" + state + "." + c) for c in "xyzw")
+        output[key] = np.hstack(objects).round(6).tolist()
     return output
 
 
-def filament_curves(data, times):
-    """Resample the camera keys in the supported Snow Mountain DSFK clips."""
-    if data[:4] != b"DSFK" or struct.unpack_from("<I", data, 38)[0] != 10:
-        raise ValueError("Unexpected Snow Mountain motion")
-    offset = 42
-    names = []
-    for _ in range(10):
-        size, = struct.unpack_from("<I", data, offset)
-        names.append(data[offset + 4:offset + 3 + size].decode("ascii"))
-        offset += 4 + size
-
-    # The component table names the ten camera tracks in a different order
-    # for each direction. Values are half floats, times use an unsigned
-    # exponent with eleven mantissa bits. Tangents are in frames.
-    offset = 0x338
-    curves = {}
-    for name in names:
-        n, = struct.unpack_from("<I", data, offset)
-        offset += 4
-        keys = []
-        for _ in range(n):
-            tick, mode, value, incoming, outgoing, _pad = struct.unpack_from("<HBeffH", data, offset)
-            offset += 15
-            t = (1 + tick % 2048 / 2048) * 2.0**(tick // 2048 - 15) if tick else 0
-            if mode != 2:
-                raise ValueError("Unknown key interpolation")
-            keys.append((t, value, incoming, outgoing))
-        offset += 1
-        if name not in ("POSTION.X", "Dark State"):
-            continue
-        if len(keys) < 2 or keys[0][0] != 0 or keys[-1][0] != 2:
-            raise ValueError("Incomplete mountain trajectory")
-        values = np.empty_like(times)
-        for left, right in zip(keys, keys[1:]):
-            a, x, _, slope = left
-            b, y, end, _ = right
-            region = (a <= times) & (times <= b)
-            u = (times[region] - a) / (b - a)
-            values[region] = x + (y - x) * (3 - 2*u)*u*u + (b - a)*30*u*(1-u)*(
-                slope*(1-u) - end*u)
-        curves[name] = values
-    return curves
-
-
 def mountain(assets):
-    """Two independent weights for the mountain flight and fading sky."""
-    output = {}
-    for key in ("home2lock", "home2aod", "lock2aod", "lock2home", "aod2home", "aod2lock"):
-        times = np.linspace(0, 2, 61)
-        if assets.clips:
-            curves = sample(assets.clips[key].read(), times)
-            pan = curves[0, 1][:, 0]
-            shade = curves[0, 1181962330][:, 0]
-        else:
-            data = assets.archive.read(f"assets/SnowMountain/assets/anim/{key}.ani")
-            curves = filament_curves(data, times)
-            pan = curves["POSTION.X"]  # spelling in the clip
-            shade = curves["Dark State"]
-        # Normalise the original horizontal camera travel to our wider lens.
-        # Black starts earlier on entry to AOD than when returning from it.
-        u = (pan - pan[0]) / (pan[-1] - pan[0])
-        if "aod" in key and shade[0] != shade[-1]:
-            shade = (shade - shade[0]) / (shade[-1] - shade[0])
-        elif key.endswith("aod"):
-            # Some Filament clips switch to black immediately. Let the
-            # horizon fade as it recedes to avoid a flash on the desktop.
-            shade = 1 - (1 - u)**3
-        else:
-            shade = u
-        rows = np.column_stack((u, shade))
-        if not np.isfinite(rows).all():
-            raise ValueError("Invalid camera values")
-        output[key] = rows.clip(0, 1).round(5).tolist()
+    """Keep world position, view target and all four controller weights."""
+    output = {"format": 2, "kind": "snowmountain", "ms": {}, "fov": 19.1}
+    if assets.clips:
+        output["fov"] = assets.cameras[0]
+        for key in TRANSITIONS:
+            curves = timeline(assets, key, output)
+            rows = [curves[0, 1]]
+            for name in ("lookAt.x", "lookAt.y", "lookAt.z", "darkState",
+                         "stateValue", "targetheightvalue", "rotValue"):
+                rows.append(curves[0, path(name)])
+            output[key] = np.hstack(rows).round(6).tolist()
+    else:
+        # The 2.7 player contains old DSFK clips but CameraCtrl actually
+        # approaches the target of each channel by 2.5 * dt every tick.
+        # Reproduce the 60 Hz reference on a continuous time base. The
+        # reduced-rate tail starts at 1.2 s. Never snap the remaining 5%.
+        # Positions are expressed here in the Unity edition's Z convention.
+        poses = {
+            "aod":  [79.3, -36.95, -180., 2.18, -9.7, .671, 1, 0, 0, 0],
+            "lock": [-3.02, -9.44, -64.5, 1.076, -2.55, .67, 0, .5, 1, 0],
+            "home": [-31.6, -10.6, -66.8, -.34, -4.12, .67, 0, 1, 1, 1],
+        }
+        output["follow"] = 2.5
+        for key in TRANSITIONS:
+            start, end = key.split("2")
+            output["ms"][key] = 3600
+            output[key] = [poses[start], poses[end]]
     return output

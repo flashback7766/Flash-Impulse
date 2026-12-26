@@ -95,7 +95,8 @@ ShellRoot {
         function wallpaper(): string {
             if (!WallpaperSource.superScene || !guard.camera.activeScene) return "inactive"
             const {pack, site} = WallpaperSource.choice
-            if (["geometry", "snowmountain"].includes(pack.family) && !guard.camera.tracks) return "missing tracks"
+            if (!WallpaperSource.motionReady || guard.camera.tracks?.kind !== pack.family
+                    || guard.camera.tracks?.format !== 2) return "missing tracks"
             return pack.key + ":" + site
         }
         function tapClock(): void { clockAction.activate() }

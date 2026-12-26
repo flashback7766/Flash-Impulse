@@ -14,16 +14,17 @@ ShaderEffect {
     readonly property bool glass: family === "geometry"
     readonly property bool peak: family === "snowmountain"
     readonly property bool planet: family === "earth" || family === "mars"
+    property Item terrain: null
     readonly property string base: "file://" + WallpaperSource.libraryDir + "/" + parts[0] + "/"
     readonly property string site: parts[1] || "1"
     readonly property string theme: parts[2] || "dark"
     readonly property string shader: planet ? "planet" : peak ? "mountain" : glass ? "geometry" : "saturn"
     readonly property var files: planet
-        ? ["world.jpg", "detail.jpg", "site-" + site + "-" + theme + ".jpg",
-           "depth-" + site + ".jpg", "approach-" + site + "-" + theme + ".jpg"]
+        ? ["world.jpg", "detail.jpg", terrain ? "sky.jpg" : "site-" + site + "-" + theme + ".jpg",
+           terrain ? "feather-" + site + ".png" : "depth-" + site + ".jpg", "approach-" + site + "-" + theme + ".jpg"]
         : peak ? ["site-" + site + ".jpg", "depth.png", "sky-" + site + ".jpg", "cloud.png"]
         : glass ? [] : ["world.jpg", "ring.png", "rocks.png", "stars.jpg"]
-    readonly property int resolution: controller.outputExtent * Screen.devicePixelRatio > 2560 ? 4096 : 2560
+    readonly property int resolution: controller.outputExtent * Screen.devicePixelRatio > 1550 ? 4096 : 2560
 
     component Texture: Image {
         required property int slot
@@ -32,8 +33,10 @@ ShaderEffect {
         mipmap: true
         asynchronous: true
         retainWhileLoading: true
-        sourceSize.width: filename.startsWith("site-") || filename === "depth.png" || filename === "world.jpg"
-            ? scene.resolution : filename === "detail.jpg" ? Math.min(3072, scene.resolution) : -1
+        sourceSize.width: filename === "world.jpg" && scene.planet
+            && scene.controller.outputExtent * Screen.devicePixelRatio > 2800 ? 8192 :
+            filename.startsWith("site-") || filename === "depth.png" || filename === "world.jpg"
+                || filename === "detail.jpg" ? scene.resolution : -1
         source: filename ? scene.base + filename : ""
         readonly property bool usable: !filename || status === Image.Ready
     }
@@ -58,7 +61,7 @@ ShaderEffect {
     readonly property vector2d contact: controller.contact
     readonly property real wave: controller.wave
     readonly property vector4d clockArea: controller.clockArea
-    readonly property real clockShade: controller.clockShade
+    readonly property real clockShade: terrain ? 0 : controller.clockShade
     readonly property real night: theme === "dark" ? 1 : 0
     readonly property real stage: controller.viewpoint?.x ?? 0
     readonly property real ambient: controller.viewpoint?.y ?? 0
@@ -69,7 +72,23 @@ ShaderEffect {
     // Keep the last frame in the outgoing slot while switching packs.
     property var shapes: null
     readonly property var bodies: glass ? controller.viewpoint?.bodies ?? shapes : null
-    Component.onCompleted: if (glass) shapes = WallpaperSource.tracks?.home2lock[0] ?? null
+    property var pose: !glass && !peak && WallpaperSource.sceneId === selection
+        ? controller.viewpoint?.pose ?? shapes : shapes
+    Component.onCompleted: shapes = WallpaperSource.tracks?.home2lock[0] ?? null
+    function cameraColumn(i: int): vector4d {
+        const data = pose
+        return data?.length === 24 ? Qt.vector4d(data[i], data[i+1], data[i+2], data[i+3])
+            : Qt.vector4d(0, 0, 0, 0)
+    }
+    readonly property vector4d view0: cameraColumn(0)
+    readonly property vector4d view1: cameraColumn(4)
+    readonly property vector4d view2: cameraColumn(8)
+    readonly property vector4d view3: cameraColumn(12)
+    readonly property vector4d view4: cameraColumn(16)
+    readonly property vector4d view5: cameraColumn(20)
+    readonly property real relief: terrain ? 1 : 0
+    readonly property vector2d skyMotion: terrain?.motion.sky ? Qt.vector2d(terrain.motion.sky[0],
+        terrain.effectTime * terrain.motion.sky[2] * Math.PI / 180) : Qt.vector2d(.75,0)
     function vector(offset: int): vector4d {
         const key = bodies
         return key ? Qt.vector4d(key[offset], key[offset + 1], key[offset + 2], key[offset + 3])

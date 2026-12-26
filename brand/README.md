@@ -46,11 +46,27 @@ resolved by `Quickshell.iconPath("flash-impulse")`.
 The [unified importer](import_wallpaper.py) and [Moon command](import_moon.py) point to the [same scripts delivered to Settings](../dots/.config/quickshell/flash-impulse/scripts/wallpapers). Keep APKs, ZIPs, decoded meshes, maps and generated thumbnails out of Git. Include only the port code, tests, release fingerprints and shell demonstrations.
 
 1. **Identify** the local APK with `python3 brand/import_wallpaper.py --inspect "/path/to/Wallpaper.apk"`. The [catalog](../dots/.config/quickshell/flash-impulse/scripts/wallpapers/catalog.json) indexes the exact streams passed to the decoders. A separate whole-file SHA-256 supplies the release name. Confirm the package identity, rendering assets and layout before adding a digest.
-2. **Prepare** maps with `uv run --no-build --no-project brand/import_wallpaper.py "/path/to/Wallpaper.apk"`. [Assets](../dots/.config/quickshell/flash-impulse/scripts/wallpapers/assets.py) handles Unity bundles and split files as well as Filament meshes and compressed textures. [Projection](../dots/.config/quickshell/flash-impulse/scripts/wallpapers/project.py) runs at import. [Tracks](../dots/.config/quickshell/flash-impulse/scripts/wallpapers/tracks.py) reads six directed transitions for Geometry and Snow Mountain. The importer checks its staged output and publishes the library index last.
+2. **Prepare** with `uv run --no-build --no-project brand/import_wallpaper.py "/path/to/Wallpaper.apk"`. [Assets](../dots/.config/quickshell/flash-impulse/scripts/wallpapers/assets.py) reads Unity bundles, split files and Filament data. [Bake](../dots/.config/quickshell/flash-impulse/scripts/wallpapers/bake.py) prepares textures and [Quick 3D meshes](../dots/.config/quickshell/flash-impulse/scripts/wallpapers/scene_mesh.py). The importer checks the staged files before publishing the library index. Reimporting a package upgrades an older map set under the existing key.
 3. **Select** through [WallpaperSource](../dots/.config/quickshell/flash-impulse/services/WallpaperSource.qml). `background.superWallpaper` is a pack key followed by a colon and a 1-based view number, with 0 reserved for automatic mountain lighting. An empty selection uses `background.moonSite`. A custom photo or video overrides both settings. [SceneSwitcher](../dots/.config/quickshell/flash-impulse/modules/ii/background/SceneSwitcher.qml) crossfades between two slots and drops the previous textures once the fade finishes.
-4. **Animate** with [SceneCamera](../dots/.config/quickshell/flash-impulse/modules/ii/lock/SceneCamera.qml) and the [native shader surface](../dots/.config/quickshell/flash-impulse/modules/ii/background/SuperScene.qml). The camera samples the current pose before reversing direction. On unlock it splits the same timeline between the secure surface and the desktop. A completed flight needs no per-frame camera timer.
+4. **Animate** with [SceneCamera](../dots/.config/quickshell/flash-impulse/modules/ii/lock/SceneCamera.qml). It samples the visible pose when a flight changes direction. The lock surface and the desktop share one timeline across the protocol handoff. [SceneSlot](../dots/.config/quickshell/flash-impulse/modules/ii/background/SceneSlot.qml) loads [ModelScene](../dots/.config/quickshell/flash-impulse/modules/ii/background/ModelScene.qml) for version 2 data and retains [SuperScene](../dots/.config/quickshell/flash-impulse/modules/ii/background/SuperScene.qml) for older packs.
 
-[Importer tests](../tests/test_super_wallpapers.py) and [camera tests](../tests/tst_superwallpapers.qml) run without private assets. For a new edition, use a temporary `XDG_DATA_HOME`, try a clean import and a second import, and check all six directions, light and dark previews, interruption, portrait framing and multi-output unlock.
+### Motion sources
+
+[Tracks](../dots/.config/quickshell/flash-impulse/scripts/wallpapers/tracks.py) decodes Unity Animator playback rates, streamed cubic curves and constant channels. [Camera](../dots/.config/quickshell/flash-impulse/scripts/wallpapers/camera.py) evaluates the planetary controllers and samples their paths at 120 Hz during import. [Clouds](../dots/.config/quickshell/flash-impulse/scripts/wallpapers/clouds.py) reads the particle settings. The live player interpolates at the window's presentation rate. Keep shader parameters and the [runtime reader](../dots/.config/quickshell/flash-impulse/services/SuperWallpapers.js) in step when changing a channel.
+
+| Package | Lock to desktop | Data to check |
+| --- | ---: | --- |
+| Earth 2.7 | 1,000 ms | EarthData anchors, live meridian, independent approach chart |
+| Earth 2.6 | 1,100–1,280 ms | Unity transforms, speed and tilt for each location |
+| Mars | 971–1,289 ms | Site-dependent camera travel, surface and chart thresholds |
+| Saturn | 1,600 ms | Four AOD, six lock and two home poses, two particle systems |
+| Snow Mountain 2.6 | 1,667 ms | Separate Animator channels for camera and target |
+| Snow Mountain 2.7 | 3,600 ms window | Follow the target with a decay rate of 2.5 per second. Motion settles asymptotically. |
+| Geometry | 2,000 ms | Six discs, material and light channels, three 10-second idle clips |
+
+These are playback times for the current data sets with animations enabled. Each direction has its own timing. Earth 2.7 coasts another 5° in three seconds once locked. The Earth and Mars landing rigs keep the local rotation axis and follow the site pitch for 4.5 seconds at 0.75 per second. Cloud, rock and Geometry loops follow the shell's continuous animation policy. A transition can run with idle animation paused.
+
+[Importer tests](../tests/test_super_wallpapers.py), [motion and mesh tests](../tests/test_wallpaper_motion.py) and [camera tests](../tests/tst_superwallpapers.qml) run without private assets. For a new edition, use a temporary `XDG_DATA_HOME`, try a clean import and a second import, and check all six directions, light and dark previews, interruption, portrait framing and multi-output unlock.
 
 The [isolated surface test](../tests/surfaces.sh) can use a local gallery entry.
 Choose a key from `--list` and append the view number. This example exercises
@@ -60,6 +76,12 @@ and a simulated password check. Running without the variable tests Orbit.
 ```bash
 python3 brand/import_wallpaper.py --list
 FLASH_TEST_WALLPAPER=earth-4da40c8b0a9b:4 bash tests/surfaces.sh
+```
+
+To exercise hardware rendering, set `FLASH_TEST_RENDER_NODE` to an accessible DRM render node in the same command. For example, on a machine with `/dev/dri/renderD128` run
+
+```bash
+FLASH_TEST_RENDER_NODE=/dev/dri/renderD128 FLASH_TEST_WALLPAPER=earth-4da40c8b0a9b:4 bash tests/surfaces.sh
 ```
 
 ## Moon
@@ -132,12 +154,12 @@ Run the block from the checkout root using Qt Shader Tools. Change the
 ```bash
 cd dots/.config/quickshell/flash-impulse/modules/ii/background
 qsb=/usr/lib/qt6/bin/qsb
-for shader in orbit moon planet saturn mountain geometry; do
+for shader in orbit moon planet saturn mountain geometry approach clockShade; do
     "$qsb" --glsl '300 es,150,330' --qsbversion 65 -o "$shader.frag.qsb" "$shader.frag"
 done
 ```
 
-Compare the settled scene with the static wallpaper and check interrupted
+Qt Quick 3D compiles the material snippets under `materials/` at runtime. Compare the settled scene with the static wallpaper and check interrupted
 wake and unlock transitions. Run the offscreen tests and the optional
 [headless session tests](../.github/CONTRIBUTING.md#additional-checks-by-change)
 before checking real monitors. Record the refresh rate and frame times for

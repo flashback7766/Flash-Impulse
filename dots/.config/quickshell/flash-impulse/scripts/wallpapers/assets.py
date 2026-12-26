@@ -80,6 +80,13 @@ class Assets:
         self.textures = {}
         self.meshes = {}
         self.clips = {}
+        self.speeds = {}
+        self.cameras = []
+        self.transforms = {}
+        self.camera_data = None
+        self.planet_speed = None
+        self.ring_data = None
+        self.land_data = {}
         if layout == "unity":
             self._unity(names)
             return
@@ -106,6 +113,38 @@ class Assets:
             env = UnityPy.load(data)
             for obj in env.objects:
                 kind = obj.type.name
+                if kind == "AnimatorController":
+                    controller = obj.read()
+                    names_by_id = dict(controller.m_TOS)
+                    for machine in controller.m_Controller.m_StateMachineArray:
+                        for state in machine.data.m_StateConstantArray:
+                            self.speeds[names_by_id[state.data.m_NameID]] = state.data.m_Speed
+                elif kind == "Camera":
+                    self.cameras.append(obj.read().field_of_view)
+                elif kind == "Transform":
+                    node = obj.read()
+                    name = node.m_GameObject.deref().peek_name()
+                    if name == "Caver2" and node.m_Father.m_PathID:
+                        # These five quads share a name, but have different
+                        # translations, scales and parents in each Unity scene.
+                        parent = node.m_Father.deref().read().m_GameObject.deref().peek_name()
+                        name = parent + "/" + name
+                    self.transforms[name] = node
+                elif kind == "MonoBehaviour" and obj.byte_size in (432, 440, 1496, 192, 52, 96):
+                    # Only serialised controller parameters on the verified
+                    # scene objects. No Android code or plugin is loaded.
+                    actor = obj.read(check_read=False).m_GameObject
+                    if not actor.m_PathID:
+                        continue
+                    label = actor.deref().peek_name() or ""
+                    if label == "Main Camera" and obj.byte_size in (432, 440, 1496):
+                        self.camera_data = obj.get_raw_data()[32:]
+                    elif label == "Sphere" and obj.byte_size == 52:
+                        self.planet_speed = struct.unpack_from("<f", obj.get_raw_data(), 32)[0]
+                    elif label == "Rings" and obj.byte_size == 96:
+                        self.ring_data = obj.get_raw_data()[32:]
+                    elif re.fullmatch("(?:mars|earth)[1-5]", label) and obj.byte_size == 192:
+                        self.land_data[int(label[-1])] = obj.get_raw_data()[32:]
                 if kind in ("Texture2D", "Mesh", "AnimationClip"):
                     key = obj.peek_name()
                     if kind == "Texture2D":

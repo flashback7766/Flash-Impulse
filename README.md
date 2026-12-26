@@ -61,7 +61,7 @@ Wake up above Earth, fly through Saturn’s rings or watch the light shift acros
   <img src="docs/screenshots/super-wallpapers.webp" width="100%" alt="Quickshell transitions for Earth, Mars, Saturn, Snow Mountain and Geometry">
 </picture>
 
-In **Super+I → Appearance → Wallpaper**, import your own APK or supported port ZIP. Pick a scene and switch between available editions, views and lighting. Orbit is ready to use without an import.
+Bring your own APK or supported port ZIP to **Super+I → Appearance → Wallpaper**. Install **Qt Quick 3D** for the 3D scenes. If you already have a gallery, import the same files again to enable the package camera paths, terrain and six Saturn views. Orbit is included.
 
 [See the gallery](docs/super-wallpapers.md#import) · [Tested Xiaomi and Ouxyl builds](docs/super-wallpapers.md#tested-packages) · [Inside the port](docs/super-wallpapers.md#inside-the-port)
 

@@ -9,14 +9,16 @@ Wake to the Earth above the horizon, then unlock and land on a shipwreck beach. 
   <img src="screenshots/super-wallpapers.webp" width="100%" alt="Earth, Mars, Saturn, Snow Mountain and Geometry in Quickshell">
 </picture>
 
-These frames come from the Quickshell scenes in an isolated session with a fixed clock. [Open a still](screenshots/super-wallpapers.jpg) · [Watch the Moon flight](moon.md#take-a-flight)
+Captured in Quickshell with a fixed clock. The preview runs at 30 fps with extra time on AOD between flights to make the grid loop. [Open the still](screenshots/super-wallpapers.jpg) · [Watch the Moon flight](moon.md#take-a-flight)
 
 ## Import
 
-1. Install [uv](https://docs.astral.sh/uv/) for your user. The importer uses Python 3.12 or 3.13 and may download Python and wheels on the first run. The five new scenes use EGL and OpenGL 3.3 during preparation. The desktop uses the Qt Quick graphics backend.
+1. Install [uv](https://docs.astral.sh/uv/) and **Qt Quick 3D** (`qt6-quick3d` on Arch). On first use, `uv` may download Python 3.12 or 3.13 and the required wheels. The map generator needs EGL and OpenGL 3.3.
 2. Open **Super+I → Appearance → Wallpaper**. Choose **Import wallpapers** or the **+ APK / ZIP** tile. Select one or more local files from the [table below](#tested-packages). Leave Settings open until you see the number of packages ready. You can switch pages during import.
 3. Enable **Interactive wallpaper**. If you use a photo or video, switch to the default wallpaper first. Keep the path to your custom file if you want to restore it later.
 4. Pick a scene. When several editions have distinct assets, select a version below the gallery. The next row selects a landing site, camera view, palette or lighting. Select **Orbit** to return to the included wallpaper. Your imported packs stay available.
+
+**Upgrading an existing gallery?** Import the same APKs or ZIPs again. The importer rebuilds missing 3D files under the existing pack keys. Older maps still open before you upgrade. Look for six Saturn views once the new files are ready.
 
 ![English gallery with two editions of Earth and five landing sites](screenshots/super-settings-en.jpg)
 
@@ -30,8 +32,8 @@ Choose one edition per scene to start. The links identify releases. Use files yo
 | --- | --- | --- | --- |
 | Earth | [2.7.584](https://xmfirmwareupdater.com/apps/com.miui.miwallpaper.earth/207000584/), 2.6.558 | 2.6.561 | Cove, Terraces, Ice, Shipwreck, Ridge |
 | Mars | [2.6.579](https://xmfirmwareupdater.com/apps/com.miui.miwallpaper.mars/206000579/) | 2.6.561 | Highlands, Canyon, Crater, Valley, Dunes |
-| Saturn | [2.6.578](https://xmfirmwareupdater.com/apps/com.miui.miwallpaper.saturn/206000578/) | 2.6.561 | Rings, Orbit view, Polar view |
-| Snow Mountain | [2.7.584](https://xmfirmwareupdater.com/apps/com.miui.miwallpaper.snowmountain/207000584/), 2.6.572 | 2.6.561 | Local time or seven fixed lighting conditions |
+| Saturn | [2.6.578](https://xmfirmwareupdater.com/apps/com.miui.miwallpaper.saturn/206000578/) | 2.6.561 | Six lock views and two approaches through the rings |
+| Snow Mountain | [2.7.584](https://xmfirmwareupdater.com/apps/com.miui.miwallpaper.snowmountain/207000584/), [2.6.572](https://mobileosupdates.com/apps/com.miui.miwallpaper.snowmountain/206000572) | 2.6.561 | Local time or seven fixed lighting conditions |
 | Geometry | [2.7.578](https://xmfirmwareupdater.com/apps/com.miui.miwallpaper.geometry/207000578/) | 2.7.561 | Rose, Glacier |
 | [Moon](moon.md) | [2.7.584](https://xmfirmwareupdater.com/apps/com.miui.miwallpaper.moon/207000584/) | 2.6.557, [2.6.563 fix1](moon.md#setup) | Five landing sites, 15 lock views |
 
@@ -58,23 +60,34 @@ python3 brand/import_wallpaper.py --list
 
 The installed copy is `~/.config/quickshell/flash-impulse/scripts/wallpapers/import_wallpaper.py`. Inspection and listing work with standard Python. An import skips complete packs. Add `--force` before the paths to regenerate them. A bad selection leaves successful imports available and gives the command a nonzero exit status.
 
-The new maps and `library.json` live in `${XDG_DATA_HOME:-$HOME/.local/share}/flash-impulse/wallpapers/`. All tested editions of the five new scenes together use about 249 MiB here. Moon keeps its existing `../moon/` directory (about 56 MiB) and works even if it predates the library. The original packages are only needed for reimport.
+Packs and `library.json` live in `${XDG_DATA_HOME:-$HOME/.local/share}/flash-impulse/wallpapers/`. Our 11 packs across the five newer scenes used about 890 MiB on disk. Moon keeps its own `../moon/` directory, about 56 MiB. Keep the APKs for reimport.
 
 ## Inside the port
 
-- **Earth and Mars** use a lit sphere in orbit. As the camera descends it blends into an intermediate map and then the projected terrain with depth. The importer handles both Unity and Filament data.
-- **Saturn** renders the planet, ring shadows, stars and foreground rocks at different depths. The three camera views were designed for the desktop.
-- **Snow Mountain** separates the sky, terrain, depth and clouds. It reads the camera and exposure curves from the Unity or Filament package.
-- **Geometry** follows six sets of motion tracks from Unity. Qt shades the moving forms in two palettes designed for Flash-Impulse.
-- **[Moon](moon.md#inside-the-port)** retains its own camera, phases and occasional spacecraft.
+From left to right, **AOD, lock screen and desktop**. Each row follows one gallery selection through all three states.
 
-The flight paths and framing are adapted to monitor proportions. The lock and desktop share one camera timeline across screens. A wake or unlock during a flight continues from its current pose. The outgoing pack is released after the transition. [Renderer and shader notes](../brand/README.md#super-wallpapers)
+![Earth, Mars, Saturn, Snow Mountain and Geometry at three stages of unlocking](screenshots/super-flight.jpg)
+
+AOD, lock and desktop are three separate destinations. Each pair has a forward and return path. Unlocking directly from AOD plays its own flight. The monitors share one timeline, and an interrupted flight starts from the camera pose already on screen.
+
+| Scene | Source data | What to look for |
+| --- | --- | --- |
+| Earth and Mars | Site anchors, camera poses, globe rotation, terrain and the intermediate chart | The globe spins up on wake. Earth 2.7 turns another 5° in three seconds on the lock screen. Descent starts from the current meridian, followed by 4.5 seconds of tilt over the terrain. |
+| Saturn | Four AOD poses, six lock views, two close views, ring colours, rock shapes and placements | The camera rolls and changes aim on the way through the rings. Each gallery view has a repeatable route. |
+| Snow Mountain | Unity keyframes or the 2.7 target follower, two terrain layers, occlusion masks and cloud sheets | Camera and target move independently. AOD leaves a lit peak. The sky and clouds return on wake. |
+| Geometry | Six Unity Animator transitions and three idle loops, meshes, lights, glass and plastic tracks | The discs tilt and change thickness as highlights travel across the surfaces. |
+| [Moon](moon.md#inside-the-port) | Its own camera rig and five terrain sites | Watch for phase changes and the occasional spacecraft. |
+
+**How motion is ported.** For authored Unity sequences the importer reads the curves and playback rates. For procedural animation Flash-Impulse implements the player’s camera calculations using the parameters for that release. Earth 2.7, for instance, spends the first second of a two-second desktop-to-AOD transition moving and holds the second. Android code never runs during import or playback.
+
+Framing is adapted to wide screens. Qt renders the materials and lighting. Random particle placements use repeatable seeds so a change of surface preserves the frame. Expect differences from a phone in reflections, particles, colour and framing. Finite flights have a separate motion policy from idle loops in game and battery-saving modes. [Renderer and test notes](../brand/README.md#super-wallpapers)
 
 ## Troubleshooting
 
 | Symptom | Check |
 | --- | --- |
 | Only Orbit appears | Check **Interactive wallpaper** and the default image. After a first command-line import, reopen Settings. A custom photo or video takes priority. |
+| The scene looks flat or Saturn has only three views | Check for Qt Quick 3D. Import the original file again. If the new files are present, check the Quickshell log for `ModelScene.qml` errors. |
 | Unknown wallpaper data | Run `--inspect` and compare the edition with the table. For a new version, report the package name, build number and short identifier. Keep the APK private. |
 | Import fails before preview generation | Check that `uv` is on the session’s PATH and can fetch wheels. For an EGL error, check the OpenGL driver in your desktop session. |
 | A preview or a map is missing | Repeat the command with `--force`. If the shell still has stale images, save your work in shell panels and [reload while unlocked](desktop-recovery.md). |

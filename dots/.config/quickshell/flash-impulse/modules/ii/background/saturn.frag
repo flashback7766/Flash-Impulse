@@ -1,11 +1,60 @@
 #version 440
 #extension GL_GOOGLE_include_directive : enable
+#define CAMERA
+#define RINGS
 #include "super.glsl"
 
 TEX(1) map1;
 TEX(2) map2;
 TEX(3) map3;
 TEX(4) map4;
+
+vec3 projectedRings(float radius, float spread) {
+    // Radii and UV range of the Circle mesh under the 2.6x Rings node.
+    float s = (radius/2.6 - .491) / .5026;
+    float w = max(.0001,spread / 1.30676);
+    return textureGrad(map2,vec2(clamp(s,0.,1.),.5),vec2(w,0.),vec2(0.)).rgb
+        * smoothstep(-w,w,s)*(1.-smoothstep(1.-w,1.+w,s));
+}
+vec3 saturnView(vec2 p) {
+    vec3 eye = view0.xyz;
+    vec3 ray = cameraRay(p-.01*pointer*(1.-stage));
+    float along = -dot(eye,ray);
+    vec3 chord = eye+along*ray;
+    float d = length(chord);
+    float px = max(.00001, fwidth(d));
+    float z = sqrt(max(0.,1.-d*d));
+    vec3 n = normalize(chord-z*ray);
+    vec2 uv = globeUV(n);
+    vec3 sun = normalize(view3.xyz);
+    float aod = view5.x;
+    vec3 sky = texture(map4,.5+rot(skyMotion.y)*cover(p)*.70).rgb;
+    vec3 rgb = sky*skyMotion.x*(1.-aod);
+    float edge = smoothstep(1.-px,1.+px,d);
+    float light = smoothstep(-.23,.96,dot(n,sun));
+    float shadowT = -n.y / (abs(sun.y) < .0001 ? .0001 : sun.y);
+    float rShadow = length(n+shadowT*sun);
+    vec3 shadowBand = projectedRings(rShadow,fwidth(rShadow));
+    vec3 disk = textureGrad(map1,uv,seam(dFdx(uv)),seam(dFdy(uv))).rgb;
+    float eclipse = shadowT > 0. ? shadowBand.b : 0.;
+    vec3 tint = mix(vec3(1.50,1.04,.88),vec3(.88,1.02,1.23),night);
+    vec3 globe = disk*tint*(.14+.97*light)*(1.-.55*eclipse);
+    globe += vec3(.35,.41,.48)*pow(1.-z,3.)*(.19+.65*light);
+    rgb += vec3(.18,.27,.32)*exp(-70.*abs(d-1.))*.35;
+    if (along > 0.) rgb = mix(globe,rgb,edge);
+    float t = -eye.y / (abs(ray.y) < .000001 ? .000001 : ray.y);
+    vec3 hit = eye + t*ray;
+    float radius = length(hit);
+    vec3 band = projectedRings(radius,fwidth(radius));
+    if (t > 0. && band.b > 0.) {
+        vec3 base = band.rgg*view4.rgb*mix(vec3(1.75,1.14,.96),vec3(1.05,1.12,1.24),night);
+        float parallelLight = dot(hit,sun);
+        float lit = parallelLight > 0. ? 1. : mix(.17,1.,smoothstep(.93,1.035,length(hit-sun*parallelLight)));
+        float coverage = t > along-z ? edge : 1.;
+        rgb = mix(rgb,base*lit,band.b*coverage*view4.a);
+    }
+    return rgb*(1.-.35*aod);
+}
 
 vec3 rings(float r) {
     return texture(map2,vec2(clamp((r-1.19)*.804,.0,1.),.5)).rgb
@@ -14,6 +63,10 @@ vec3 rings(float r) {
 
 void main() {
     vec2 p = plane();
+    if (view3.w > 0.) {
+        finish(saturnView(p));
+        return;
+    }
     float home = 1.-stage;
     float t = smoothstep(0.,1.,stage);
     float approach = sin(PI*stage);

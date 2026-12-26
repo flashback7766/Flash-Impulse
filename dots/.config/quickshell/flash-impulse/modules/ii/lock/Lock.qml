@@ -244,7 +244,17 @@ LockScreen {
         id: travel
         activeScene: WallpaperSource.superScene
         tracks: WallpaperSource.tracks
-        durationScale: WallpaperSource.lockMs(1000) / 1000
+        // Keep the exact idle pose while the drawer owns the screen. A
+        // CPU-only renderer should only draw the finite transitions.
+        enableLoops: Impulse.continuous && Quickshell.env("LIBGL_ALWAYS_SOFTWARE") !== "1"
+            && (GlobalStates.screenLocked || (!GlobalStates.desktopSuspended
+                && !GlobalStates.searchOpen && !GlobalStates.overviewOpen && !GlobalStates.sessionOpen
+                && !allFullscreen))
+        readonly property bool allFullscreen: Quickshell.screens.length > 0
+            && Quickshell.screens.every(screen => Hyprland.workspaces.values.some(workspace =>
+                workspace.active && workspace.monitor?.name === screen.name
+                && workspace.toplevels.values.some(window => window.wayland?.fullscreen)))
+        durationScale: tracks?.format === 2 ? (WallpaperSource.animateLock ? 1 : 0) : WallpaperSource.lockMs(1000) / 1000
     }
     MoonCamera {
         id: lunar

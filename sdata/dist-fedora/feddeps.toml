@@ -156,6 +156,7 @@ packages = [
   "qt6-qtimageformats",
   "qt6-qtpositioning",
   "qt6-qtquicktimeline",
+  "qt6-qtquick3d",
   "qt6-qtsensors",
   "qt6-qttools",
   "qt6-qttranslations",

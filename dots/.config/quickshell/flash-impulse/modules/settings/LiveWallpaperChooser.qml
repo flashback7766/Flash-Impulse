@@ -19,7 +19,7 @@ ColumnLayout {
             : WallpaperSource.packs.some(pack => pack.family === id)))
     readonly property var versions: WallpaperSource.packs.filter(pack => pack.family === family)
     readonly property var activePack: versions.find(pack => pack.key === WallpaperSource.choice?.pack.key) ?? versions[0]
-    readonly property var labels: WallpaperNames.sites(family)
+    readonly property var labels: WallpaperNames.sites(family, activePack?.count)
     readonly property int activeSite: WallpaperSource.moon ? WallpaperSource.moonSite : WallpaperSource.choice?.site ?? 0
     readonly property int lunarSite: WallpaperSource.moonSite > 0 && WallpaperSource.moonSite <= 5
         ? WallpaperSource.moonSite
@@ -44,7 +44,7 @@ ColumnLayout {
             cfg.moonSite = id === "moon" ? number : 0
             cfg.superWallpaper = ""
         } else if (pack) {
-            cfg.superWallpaper = pack.key + ":" + number
+            cfg.superWallpaper = pack.key + ":" + Math.min(number, pack.count)
         }
     }
     function openPackages() {
@@ -212,7 +212,7 @@ ColumnLayout {
         visible: gallery.visible && root.labels.length > 0
         Layout.fillWidth: true
         Layout.bottomMargin: Impulse.gap
-        columns: Math.min(root.labels.length, width >= 510 ? (root.labels.length === 8 ? 4 : 5)
+        columns: Math.min(root.labels.length, width >= 510 ? (root.labels.length === 8 ? 4 : root.labels.length === 6 ? 3 : 5)
             : width >= 365 ? 3 : 2)
         rowSpacing: Impulse.iconGap
         columnSpacing: Impulse.iconGap

@@ -20,6 +20,16 @@ layout(std140, binding = 0) uniform buf {
     U float variant;
     U float accent;
     U float zoom;
+#ifdef CAMERA
+    U vec4 view0; U vec4 view1; U vec4 view2;
+    U vec4 view3; U vec4 view4; U vec4 view5;
+#endif
+#ifdef LAND
+    U float relief;
+#endif
+#ifdef RINGS
+    U vec2 skyMotion;
+#endif
 #ifdef GLASS
     U vec4 body1; U vec4 body2; U vec4 body3;
     U vec4 body4; U vec4 body5; U vec4 body6;
@@ -42,6 +52,20 @@ const float qt_Opacity = 1.0;
 const float PI = 3.14159265;
 float sat(float x) { return clamp(x, 0., 1.); }
 mat2 rot(float a) { return mat2(cos(a),sin(a),-sin(a),cos(a)); }
+#ifdef CAMERA
+// Source eye, right, up, forward and sunlight are already in globe space.
+vec3 cameraRay(vec2 p) {
+    vec3 right = normalize(vec3(view0.w, view1.xy));
+    vec3 up = normalize(vec3(view1.zw,view2.x));
+    return normalize(view2.yzw + (right*p.x-up*p.y) * (2.*tan(radians(view3.w)*.5)));
+}
+vec2 globeUV(vec3 n) {
+    return vec2(.5+atan(n.z,n.x)/(2.*PI), .5-asin(clamp(n.y,-1.,1.))/PI);
+}
+vec2 seam(vec2 delta) {
+    return vec2(delta.x - round(delta.x), delta.y);
+}
+#endif
 float hash(vec2 uv) {
     vec3 p = fract(vec3(uv.xyx) * vec3(.1031,.1030,.0973));
     p += dot(p,p.yzx + 33.33);

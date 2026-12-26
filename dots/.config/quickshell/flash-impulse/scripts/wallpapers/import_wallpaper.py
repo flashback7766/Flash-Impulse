@@ -29,7 +29,7 @@ from packages import fingerprint
 CATALOG = json.loads((HERE / "catalog.json").read_text())
 MAX_SIZE = 320 * 1024**2
 NESTED = re.compile(r"system/priv-app/(SuperWallpaper[a-zA-Z]+)/\1\.apk")
-COUNTS = {"earth": 5, "mars": 5, "moon": 5, "saturn": 3, "geometry": 2, "snowmountain": 7}
+COUNTS = {"earth": 5, "mars": 5, "moon": 5, "saturn": 6, "geometry": 2, "snowmountain": 7}
 VERSION = 1
 
 
@@ -90,24 +90,43 @@ def prepare(archive, files, layout, family, folder):
 
 def expected(family):
     for index in range(1, COUNTS[family] + 1):
+        if family in ("earth", "mars", "saturn"):
+            yield f"motion-{index}.json"
         for theme in ("light", "dark"):
             yield f"preview-{index}-{theme}.jpg"
             if family in ("earth", "mars"):
                 yield f"approach-{index}-{theme}.jpg"
                 yield f"site-{index}-{theme}.jpg"
+            elif family == "geometry":
+                yield f"glass-{index}-{theme}.png"
         if family in ("earth", "mars"):
             yield f"depth-{index}.jpg"
+            yield f"feather-{index}.png"
+            for part in range(max(1, index - 2) if family == "earth" else 1):
+                yield f"land-{index}-{part}.mesh"
+                for theme in ("light", "dark"):
+                    yield f"land-{index}-{part}-{theme}.jpg"
         elif family in ("moon", "snowmountain"):
             yield f"site-{index}.jpg"
             if family == "snowmountain":
                 yield f"sky-{index}.jpg"
+                yield f"center-{index}.jpg"
+                yield f"core-{index}.jpg"
+                yield f"clouds-{index}.mesh"
+                yield f"clouds-{index}.png"
+    if family == "snowmountain":
+        yield from (f"sheet-{i}.png" for i in (1, 3, 4, 5))
+    if family == "geometry":
+        yield from (f"disc-{i}.mesh" for i in range(1, 7))
     yield from {
         "moon": ["globe.jpg", "satellite.png", "moon.json"],
-        "earth": ["world.jpg", "detail.jpg"],
-        "mars": ["world.jpg", "detail.jpg"],
+        "earth": ["world.jpg", "detail.jpg", "sky.jpg"],
+        "mars": ["world.jpg", "detail.jpg", "sky.jpg"],
         "geometry": ["motion.json"],
-        "saturn": ["world.jpg", "ring.png", "rocks.png", "stars.jpg"],
-        "snowmountain": ["cloud.png", "depth.png", "motion.json"]
+        "saturn": ["world.jpg", "ring.png", "rocks.png", "stars.jpg", "rock.jpg", "rock-normal.jpg",
+                   "rock-1.mesh", "rock-2.mesh", "dust.png", "dust-1.mesh", "dust-2.mesh"],
+        "snowmountain": ["cloud.png", "depth.png", "ridge-0.mesh", "ridge-1.mesh", "motion.json",
+                         "center-mask.png", "core-mask.png"]
     }[family]
 
 

@@ -1,24 +1,53 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import "../../../services/SuperWallpapers.js" as Motion
 
-// Share one timeline across outputs. Geometry carries six authored motions.
-// The other renderers map the two weights to their own camera and lighting.
+// One clock drives every screen and both sides of a session-lock handoff.
 NumberAnimation {
     id: camera
     target: camera
     property: "progress"
     to: 1
+    easing.type: Easing.Linear
     property bool activeScene: false
+    property bool enableLoops: false
     property real durationScale: 1
     property var tracks: null
-    readonly property bool mountain: tracks?.home2lock[0].length === 2
+    readonly property bool glass: tracks?.kind === "geometry" || tracks?.home2lock[0].length === 48
+    readonly property bool oldPeak: tracks?.home2lock[0].length === 2
     property real progress: 1
+    property real idleTime: 0
     property real cut: 0
+    property int span: 0
+    property real sunTime: .5
     property var origin: null
     property point destination: Qt.point(0, 0)
     property string clip: ""
+    readonly property string stateKey: name(destination.x, destination.y)
+    readonly property var light: Motion.daylight(tracks, clip, sunTime)
     readonly property var frame: activeScene ? at(progress) : null
     readonly property var handoff: cut ? at(cut) : null
+
+    property NumberAnimation idle: NumberAnimation {
+        // EarthMrePlayer stops after 5 degrees on the lock screen, then
+        // runs landAutoRot for 4.5 s after the descent. Only Unity's
+        // on-lock rotation and the actual ambient clips loop indefinitely.
+        readonly property bool landing: !!camera.tracks?.ground && camera.stateKey === "home"
+        readonly property bool coast: !!camera.tracks?.filament && camera.stateKey === "lock"
+        target: camera
+        property: "idleTime"
+        from: 0
+        to: coast ? 5 / 360 : 1
+        duration: Math.max(1, Math.round((landing ? 4500 : coast ? 3000 :
+            camera.tracks?.clouds || camera.tracks?.effect ? 3600000 :
+            camera.tracks?.spin ? 360000 / camera.tracks.spin :
+            camera.tracks?.ms?.[camera.stateKey] ?? 10000) * camera.durationScale))
+        loops: landing || coast ? 1 : Animation.Infinite
+        running: camera.activeScene && camera.durationScale > 0 && camera.progress === 1 && !camera.cut
+            && (landing || camera.tracks?.kind === "geometry" || (!!camera.tracks?.spin && camera.stateKey === "lock")
+                || ((!!camera.tracks?.clouds || !!camera.tracks?.effect) && camera.stateKey !== "aod"))
+        paused: running && !camera.enableLoops
+    }
 
     onActiveSceneChanged: if (!activeScene) {
         stop()
@@ -26,60 +55,82 @@ NumberAnimation {
         clip = ""
         destination = Qt.point(0, 0)
         cut = 0
+        span = 0
         progress = 1
+        idleTime = 0
     }
 
     function name(x, y) {
         return y ? "aod" : x ? "lock" : "home"
     }
-    function geometry(t, blend) {
-        if (!tracks || mountain) return null
-        const keys = tracks[clip]
-        if (!keys) return tracks.home2lock[0]
-        if (t <= 0) return origin?.bodies ?? keys[0]
-        if (t >= 1) return keys[60]
-        const position = t * 60
-        const index = Math.floor(position)
-        const u = position - index
-        const a = keys[index], b = keys[index + 1]
-        const previous = origin?.bodies
-        // On interruption, fade the difference between the snapshot and
-        // the authored path. Never jump to one of the three resting poses.
-        const correction = previous ? (1 - blend) * (1 - blend) : 0
-        const row = new Array(48)
-        for (let i = 0; i < 48; ++i) {
-            const value = a[i] + (b[i] - a[i]) * u
-            row[i] = correction ? value + (previous[i] - keys[0][i]) * correction : value
-        }
-        return row
-    }
     function at(t: real): var {
-        const x = origin?.x ?? 0, y = origin?.y ?? 0
-        let u = t * t * (3 - 2 * t)
-        let exposure = u
-        const keys = mountain && tracks[clip]
-        if (keys) {
-            const index = Math.min(59, Math.floor(t * 60))
-            const v = t * 60 - index
-            const a = keys[index], b = keys[index + 1]
-            u = a[0] + (b[0] - a[0]) * v
-            exposure = a[1] + (b[1] - a[1]) * v
+        const x = origin?.x ?? 0, y = origin?.y ?? 0, sky = origin?.sky ?? y
+        const path = tracks?.[clip]
+        if (t <= 0 && path && origin) return origin
+        const rest = tracks?.[stateKey]
+        let row = null
+        let u = t, exposure = t
+        if (rest && t >= 1) {
+            row = Motion.sample(rest, idleTime, null, 0)
+        } else if (path) {
+            // An interrupted clip starts at the actual visible pose. For
+            // a normal flight the correction is zero at matching endpoints.
+            const prev = glass ? origin?.bodies : origin?.pose
+            let carry = Math.max(0, 1 - t * 4)
+            carry = carry * carry * (3 - 2 * carry)
+            if (tracks.follow) {
+                // 2.7 Mountain follows each new target from the last pose.
+                // Match its reference tick without coupling speed to refresh.
+                const decay = Math.pow(1 - tracks.follow / 60, t * tracks.ms[clip] * .06)
+                u = exposure = t >= 1 ? 1 : 1 - decay
+                carry = 1 - u
+            }
+            row = Motion.sample(path, u, prev, carry)
+            if (light) row = Motion.orbit(tracks, clip, light, row, prev, t, carry,
+                stateKey === "lock" && t >= 1 ? idleTime : 0)
+            if (oldPeak) {
+                u = row[0]
+                exposure = row[1]
+                row = null
+            }
+        } else if (tracks) {
+            row = tracks.home2lock[0]
+        } else {
+            u = exposure = t * t * (3 - 2 * t)
         }
-        const sky = origin?.sky ?? y
+        const restSeconds = t >= 1 && stateKey !== "aod" ? idleTime * 3600 : 0
+        const elapsed = t * span / 1000
+        // LandscapeRotate follows its local pitch by 0.75 * dt per tick.
+        // The next departure must start with exactly the displayed tilt.
+        const ground = !tracks?.ground ? 0 : stateKey === "home" && t >= 1
+            ? 1 - Math.pow(1 - .75 / 60, 270 * (durationScale ? idleTime : 1))
+            : (origin?.ground ?? 0) * (1 - u)
         return { x: x + (destination.x - x) * u, y: y + (destination.y - y) * u,
-                 sky: sky + (destination.y - sky) * exposure, bodies: geometry(t, u) }
+                 sky: sky + (destination.y - sky) * exposure, bodies: glass ? row : null,
+                 ground,
+                 effectTime: tracks?.clouds || tracks?.effect ? (origin?.effectTime ?? 0) + elapsed + restSeconds : 0,
+                 dustTime: !tracks?.effect ? 0 : stateKey === "home"
+                    ? Math.max(0, elapsed - .5) + restSeconds : (origin?.dustTime ?? 0) + elapsed,
+                 pose: glass || oldPeak ? null : row }
     }
 
     function fly(x: real, y: real, exitMs = 0) {
         if (!activeScene || (x === destination.x && y === destination.y && !cut)) return
-        stop()
         const snapshot = frame
+        stop()
         const distance = Math.max(Math.abs(x - snapshot.x), Math.abs(y - snapshot.y), Math.abs(y - snapshot.sky))
-        const span = Math.round((tracks ? 1840 : 1660) * durationScale * Math.sqrt(distance))
-        clip = name(destination.x, destination.y) + "2" + name(x, y)
+        const key = stateKey + "2" + name(x, y)
+        const authored = tracks?.ms?.[key]
+        span = Math.round((authored ?? (tracks ? 1840 : 1660) * Math.sqrt(distance)) * durationScale)
+        if (tracks?.light) {
+            const now = new Date()
+            sunTime = ((now.getHours() * 60 + now.getMinutes()) * 60 + now.getSeconds()) / 86400
+        }
+        clip = key
         origin = snapshot
         destination = Qt.point(x, y)
         progress = span ? 0 : 1
+        idleTime = 0
         // Authentication owns protocol release. Continue at the exact same
         // pose on the desktop without extending the secure exit deadline.
         cut = span ? Math.min(1, exitMs / span) : 0

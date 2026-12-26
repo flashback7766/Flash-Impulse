@@ -36,7 +36,10 @@ Singleton {
     onRevisionChanged: {
         library.reload()
         manifest.reload()
-        if (motion.path) motion.reload()
+        if (motion.path) {
+            motion.resolved = ""
+            motion.reload()
+        }
     }
     readonly property var packs: Super.library(library.text())
     readonly property string selection: Config.options.background.superWallpaper
@@ -55,14 +58,27 @@ Singleton {
         ? choice.pack.key + ":" + site + ":" + (darkOrbit ? "dark" : "light") + ":" + revision : ""
     FileView {
         id: motion
-        path: live && (choice?.pack.family === "geometry" || choice?.pack.family === "snowmountain")
-            ? libraryDir + "/" + choice.pack.key + "/motion.json" : ""
+        // A new path is visible before its read completes. The scene loader
+        // must not select a renderer using the previous pack's timestamps.
+        property string resolved: ""
+        property var parsed: null
+        path: superScene ? libraryDir + "/" + choice.pack.key + "/motion"
+            + (family === "geometry" || family === "snowmountain" ? "" : "-" + site) + ".json" : ""
         printErrors: false
-        blockLoading: true
+        preload: true
         watchChanges: true
         onFileChanged: reload()
+        onLoaded: {
+            parsed = Super.tracks(text(), family)
+            resolved = path
+        }
+        onLoadFailed: {
+            parsed = null
+            resolved = path
+        }
     }
-    readonly property var tracks: motion.path ? Super.tracks(motion.text(), family === "geometry" ? 48 : 2) : null
+    readonly property bool motionReady: !motion.path || motion.resolved === motion.path
+    readonly property var tracks: motion.path && motionReady ? motion.parsed : null
     FileView {
         id: manifest
         path: moonDir + "/moon.json"

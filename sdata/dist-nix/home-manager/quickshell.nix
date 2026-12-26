@@ -37,6 +37,7 @@ in pkgs.stdenv.mkDerivation {
     qt6.qtimageformats #qt6-imageformats
     qt6.qtmultimedia #qt6-multimedia
     qt6.qtpositioning #qt6-positioning
+    qt6.qtquick3d #qt6-quick3d
     qt6.qtquicktimeline #qt6-quicktimeline
     qt6.qtsensors #qt6-sensors
     qt6.qtsvg #qt6-svg

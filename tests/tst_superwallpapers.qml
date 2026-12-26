@@ -8,6 +8,7 @@ TestCase {
     SceneCamera { id: camera }
     function init() {
         camera.activeScene = false
+        camera.enableLoops = false
         camera.tracks = null
         camera.durationScale = 1
         camera.activeScene = true
@@ -120,5 +121,148 @@ TestCase {
         compare(camera.running, false)
         camera.activeScene = false
         compare(camera.frame, null)
+    }
+
+    function pack(kind) {
+        const stride = { geometry: 96, snowmountain: 10, earth: 24, mars: 24, saturn: 24 }[kind]
+        const tracks = { format: 2, kind, fov: 60, ms: {} }
+        if (kind === "earth" || kind === "mars") {
+            tracks.spin = 2
+            tracks.filament = kind === "earth"
+            tracks.land = Array(12).fill(1)
+            tracks.tilt = 30
+            tracks.arc = -2.52
+        }
+        if (kind === "saturn") {
+            tracks.sphere = [1,0,0,0,1,0,0,0,1]
+            tracks.effect = 1
+            tracks.sky = [.75,1,.3]
+        }
+        if (stride === 24) {
+            const e = [0,0,0, 0,90,0, 0,0,0, 0,0,0, 1,1]
+            tracks.light = { home: e, lock: e, aod: e }
+        }
+        const names = ["home", "lock", "aod"]
+        for (const a of names) for (const b of names) {
+            if (a === b && kind !== "geometry") continue
+            const key = a === b ? a : a+"2"+b
+            tracks.ms[key] = a === b ? 10000 : 1300
+            const start = Array(stride).fill(0), end = Array(stride).fill(0)
+            end[0] = 1
+            if (stride === 24) {
+                start[14] = end[14] = -1
+                start[15] = end[15] = 60
+                start[20] = Number(a === "aod")
+                end[20] = Number(b === "aod")
+                end[21] = end[22] = 1
+                start[23] = a === "home" ? 170 : 0
+                end[23] = b === "home" ? 170 : start[23]-10
+            }
+            tracks[key] = [start, end]
+        }
+        return tracks
+    }
+
+    function test_native_rigs() {
+        for (const kind of ["geometry", "snowmountain", "earth", "mars", "saturn"]) {
+            init()
+            const input = pack(kind)
+            camera.tracks = Super.tracks(JSON.stringify(input), kind)
+            verify(!!camera.tracks, kind)
+            for (const [x,y] of [[1,1], [1,0], [0,0], [1,0], [1,1], [0,0]]) {
+                const old = camera.frame
+                camera.fly(x, y)
+                compare(camera.at(0), old)
+                compare(camera.span, 1300)
+                for (const t of [.0001, .17, .49, .85, 1]) {
+                    const point = camera.at(t)
+                    verify((point.pose ?? point.bodies).every(n => Number.isFinite(n)))
+                }
+                camera.complete()
+            }
+            compare(JSON.stringify(camera.tracks), JSON.stringify(input))
+            input.home2lock[0].pop()
+            compare(Super.tracks(JSON.stringify(input), kind), null)
+        }
+        const peak = pack("snowmountain")
+        peak.follow = 2.5
+        peak.ms.home2lock = 3600
+        camera.activeScene = false
+        camera.tracks = Super.tracks(JSON.stringify(peak), peak.kind)
+        camera.activeScene = true
+        camera.fly(1,0)
+        fuzzyCompare(camera.at(1/216).pose[0], 2.5/60, .00001)
+        camera.complete()
+    }
+
+    function test_orbit_rebase_and_handoff() {
+        const input = pack("earth")
+        camera.tracks = input
+        camera.fly(1,0)
+        camera.complete()
+        compare(camera.frame.pose[23], 160)
+        camera.idleTime = .25
+        compare(camera.frame.pose[23], 70)
+        camera.fly(0,0,260)
+        // No jump from the previous flight's final rotation weight.
+        fuzzyCompare(camera.at(.00001).pose[23], 70.001, .0001)
+        compare(camera.at(.5).pose[23], 120)
+        const match = camera.handoff
+        camera.startFlight()
+        compare(camera.frame, match)
+        camera.stop()
+        camera.progress = .34
+        const visible = camera.frame
+        camera.fly(1,1)
+        compare(camera.at(0), visible)
+        fuzzyCompare(camera.at(.00001).pose[23], visible.pose[23], .001)
+        camera.complete()
+        const raw = JSON.stringify(input)
+        for (const bad of [{ spin: 0 }, { tilt: 91 }, { light: {} }, { arc: 1e25 }, { land: [] }])
+            compare(Super.tracks(JSON.stringify(Object.assign(JSON.parse(raw), bad)), "earth"), null)
+    }
+
+    function test_landing_pitch_and_coast() {
+        const earth = pack("earth")
+        for (const invalid of [null, [1,0,0], [0,0,0,10], [1,0,0,90], [1,0,0,-10]]) {
+            earth.ground = invalid
+            compare(Super.tracks(JSON.stringify(earth), "earth"), null)
+        }
+        earth.ground = [-1, 0, 0, 10]
+        camera.tracks = Super.tracks(JSON.stringify(earth), "earth")
+        verify(camera.tracks !== null)
+        camera.fly(1, 0)
+        camera.complete()
+        compare(camera.idle.duration, 3000)
+        compare(camera.idle.loops, 1)
+        fuzzyCompare(camera.idle.to * 360, 5, .00001)
+        camera.fly(0, 0)
+        camera.complete()
+        compare(camera.idle.duration, 4500)
+        compare(camera.idle.loops, 1)
+        camera.idleTime = 1/270
+        fuzzyCompare(camera.frame.ground, .75/60, .00001)
+        camera.idleTime = .45
+        const displayed = camera.frame
+        verify(displayed.ground > .7 && displayed.ground < .9)
+        camera.fly(1, 1)
+        compare(camera.at(0), displayed)
+        fuzzyCompare(camera.at(.00001).ground, displayed.ground, .0001)
+        camera.complete()
+        compare(camera.frame.ground, 0)
+        camera.durationScale = 0
+        camera.fly(0, 0)
+        fuzzyCompare(camera.frame.ground, 1 - Math.pow(1 - .75/60, 270), .00001)
+        compare(camera.idle.running, false)
+    }
+
+    function test_sun_and_short_arc() {
+        const track = pack("saturn")
+        compare(Super.angle(358), -2)
+        compare(Super.angle(-358), 2)
+        const pair = Super.daylight(track, "lock2aod", .5)
+        const sun = Super.localLight(track, 0, pair, 1)
+        fuzzyCompare(sun[0], -Math.SQRT1_2, .00001)
+        fuzzyCompare(sun[2], -Math.SQRT1_2, .00001)
     }
 }
